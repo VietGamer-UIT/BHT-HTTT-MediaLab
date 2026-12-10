@@ -1,29 +1,45 @@
-"""Local-first ingestion helpers for BHT lecture and social-video projects.
+"""Local-first document and media ingestion for MediaLab.
 
-This module deliberately uses deterministic filesystem/metadata signals. It does
-not claim to understand a video's meaning; uncertain files remain visible for
-human review and can always be re-enabled at the ingest gate.
+Document extraction is deterministic and offline. It reads text-bearing formats
+without running embedded scripts/macros or extracting archive members to disk.
+Scanned PDFs and image-only documents are reported for human review; OCR is not
+silently invoked.
 """
 
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import re
 import statistics
 import unicodedata
 import zipfile
+from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from typing import Any
 from xml.etree import ElementTree as ET
 
-INGEST_SCHEMA_VERSION = 2
-MAX_DOCX_XML_BYTES = 8 * 1024 * 1024
-MAX_DOCX_TEXT_CHARS = 1_000_000
+INGEST_SCHEMA_VERSION = 3
+MAX_ARCHIVE_XML_BYTES = 8 * 1024 * 1024
+MAX_DOCUMENT_TEXT_CHARS = 1_000_000
+MAX_PDF_PAGES = 250
 
 WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 W = f"{{{WORD_NS}}}"
 DOCX_BODY = "word/document.xml"
+PPTX_NS = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+ODT_TEXT_NS = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+
+TEXT_EXTENSIONS = {
+    ".txt", ".text", ".md", ".markdown", ".rst", ".tex",
+    ".csv", ".tsv", ".json", ".yaml", ".yml",
+    ".srt", ".vtt", ".rtf", ".html", ".htm",
+}
+ARCHIVE_DOCUMENTS = {".docx", ".docm", ".pptx", ".pptm", ".odt"}
+PDF_EXTENSIONS = {".pdf"}
+DOCUMENT_EXTENSIONS = TEXT_EXTENSIONS | ARCHIVE_DOCUMENTS | PDF_EXTENSIONS
+UNSUPPORTED_DOCUMENT_EXTENSIONS = {".doc", ".ppt", ".xls", ".pages", ".key", ".indd"}
 
 # Never recurse into generated workspaces when a user drops a parent folder.
 GENERATED_DIRS = {
@@ -45,6 +61,10 @@ def is_generated_output_path(relative_name: str) -> bool:
     return any(part.casefold() in GENERATED_DIRS for part in parts[:-1])
 
 
+def is_document_path(path: Path) -> bool:
+    return Path(path).suffix.casefold() in DOCUMENT_EXTENSIONS | UNSUPPORTED_DOCUMENT_EXTENSIONS
+
+
 def classify_media(
     relative_name: str,
     *,
@@ -54,8 +74,7 @@ def classify_media(
 ) -> dict[str, Any]:
     """Return a conservative, explainable classification for one media asset."""
     path = PurePosixPath(relative_name.replace("\\", "/"))
-    stem = path.stem
-    suspect = bool(EXPORT_NAME.search(stem))
+    suspect = bool(EXPORT_NAME.search(path.stem))
     ratio = width / max(height, 1)
     orientation = "portrait" if ratio < 0.92 else "landscape" if ratio > 1.08 else "square"
 
@@ -70,34 +89,24 @@ def classify_media(
             ),
             "orientation": orientation,
         }
-
     return {
         "role": "source_candidate",
         "include_by_default": True,
         "classification_label": "Nguồn cần kiểm tra",
-        "classification_reason": (
-            "Chưa thấy dấu hiệu đây là bản xuất. Hãy xem thumbnail và thứ tự trước khi duyệt."
-        ),
+        "classification_reason": "Chưa thấy dấu hiệu đây là bản xuất. Hãy xem thumbnail và thứ tự trước khi duyệt.",
         "orientation": orientation,
     }
 
 
 def apply_batch_classification(items: list[dict[str, Any]]) -> None:
-    """Flag a likely long-form export mixed into a batch of shorter source clips.
-
-    A landscape/portrait outlier is only auto-disabled when the batch has at least
-    three videos and that outlier is at least 3x the median duration (and >= 180s).
-    The file stays visible and can be explicitly re-enabled by the user.
-    """
+    """Flag a likely long-form export mixed into a batch of shorter source clips."""
     videos = [item for item in items if item.get("kind") == "video"]
     if len(videos) < 3:
         return
-
     orientations = [item.get("orientation") for item in videos]
     dominant = max(set(orientations), key=orientations.count)
     if orientations.count(dominant) / len(orientations) < 0.7:
         return
-
     median_duration = statistics.median(float(item["seconds"]) for item in videos)
     threshold = max(180.0, median_duration * 3.0)
     for item in videos:
@@ -114,7 +123,83 @@ def apply_batch_classification(items: list[dict[str, Any]]) -> None:
             })
 
 
-def _paragraph_text(node: ET.Element) -> str:
+def _normalise_text(text: str, source: str) -> str:
+    text = unicodedata.normalize("NFC", text.replace("\x00", " "))
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    text = text.strip()
+    if not text:
+        raise ValueError(f"{source}: không tìm thấy văn bản (có thể tài liệu chỉ chứa hình ảnh).")
+    if len(text) > MAX_DOCUMENT_TEXT_CHARS:
+        raise ValueError(f"{source}: văn bản vượt giới hạn {MAX_DOCUMENT_TEXT_CHARS:,} ký tự.")
+    return text
+
+
+def _read_text(path: Path) -> str:
+    data = path.read_bytes()
+    if len(data) > MAX_DOCUMENT_TEXT_CHARS * 4:
+        raise ValueError("File văn bản quá lớn để đọc an toàn.")
+    for encoding in ("utf-8-sig", "utf-16", "cp1258", "cp1252"):
+        try:
+            return data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    raise ValueError("Không nhận diện được bảng mã văn bản. Hãy lưu file bằng UTF-8.")
+
+
+class _VisibleHTML(HTMLParser):
+    """Strip markup and suppress script/style/template contents."""
+    BLOCKS = {"p", "div", "br", "li", "tr", "td", "th", "h1", "h2", "h3", "h4", "section"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.hidden = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in {"script", "style", "noscript", "template"}:
+            self.hidden += 1
+        elif not self.hidden and tag in self.BLOCKS:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in {"script", "style", "noscript", "template"} and self.hidden:
+            self.hidden -= 1
+        elif not self.hidden and tag in self.BLOCKS:
+            self.parts.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        if not self.hidden:
+            self.parts.append(data)
+
+
+def _rtf_text(raw: str) -> str:
+    """Small, conservative RTF text reader; ignores pictures and formatting controls."""
+    raw = re.sub(r"\\'([0-9a-fA-F]{2})", lambda m: bytes([int(m.group(1), 16)]).decode("cp1252", "replace"), raw)
+    raw = re.sub(r"\\u(-?\d+)\??", lambda m: chr(int(m.group(1)) % 65536), raw)
+    raw = re.sub(r"\\(par|line|row|cell)\b ?|\\tab\b ?", "\n", raw)
+    raw = re.sub(r"\\(?![{}\\])[a-zA-Z]+-?\d* ?", "", raw)
+    raw = raw.replace(r"\{", "{").replace(r"\}", "}").replace(r"\\", "\\")
+    raw = re.sub(r"\{\\\*?[^{}]*\}", " ", raw)
+    return re.sub(r"[{}]", " ", raw)
+
+
+def _read_archive_member(path: Path, member: str) -> bytes:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            info = archive.getinfo(member)
+            if info.file_size > MAX_ARCHIVE_XML_BYTES:
+                raise ValueError(f"{path.name}: phần {member} vượt giới hạn 8 MB.")
+            if info.compress_size and info.file_size / info.compress_size > 250:
+                raise ValueError(f"{path.name}: tỷ lệ nén bất thường, đã từ chối đọc.")
+            return archive.read(info)
+    except KeyError as exc:
+        raise ValueError(f"{path.name}: thiếu thành phần {member}.") from exc
+    except (zipfile.BadZipFile, OSError) as exc:
+        raise ValueError(f"{path.name}: file Office/ODT bị hỏng.") from exc
+
+
+def _word_paragraph(node: ET.Element) -> str:
     pieces: list[str] = []
     for child in node.iter():
         if child.tag == f"{W}t":
@@ -126,60 +211,126 @@ def _paragraph_text(node: ET.Element) -> str:
     return "".join(pieces).strip()
 
 
-def extract_docx_text(path: Path) -> str:
-    """Extract paragraphs and table cells from a .docx without extracting files."""
-    path = Path(path)
-    if path.suffix.casefold() != ".docx":
-        raise ValueError(f"Không phải file DOCX: {path.name}")
-
-    try:
-        with zipfile.ZipFile(path) as archive:
-            try:
-                info = archive.getinfo(DOCX_BODY)
-            except KeyError as exc:
-                raise ValueError("DOCX không có word/document.xml.") from exc
-
-            if info.file_size > MAX_DOCX_XML_BYTES:
-                raise ValueError("Nội dung DOCX quá lớn để đọc an toàn (tối đa 8 MB XML).")
-            if info.compress_size and info.file_size / info.compress_size > 250:
-                raise ValueError("DOCX có tỷ lệ nén bất thường; đã từ chối đọc.")
-            xml = archive.read(info)
-    except (zipfile.BadZipFile, OSError) as exc:
-        raise ValueError("File DOCX bị hỏng hoặc không phải gói Word hợp lệ.") from exc
-
-    try:
-        root = ET.fromstring(xml)
-    except ET.ParseError as exc:
-        raise ValueError("Không đọc được cấu trúc Word trong DOCX.") from exc
-
+def _docx_text(path: Path) -> str:
+    root = ET.fromstring(_read_archive_member(path, DOCX_BODY))
     body = root.find(f".//{W}body")
     if body is None:
         raise ValueError("DOCX không có nội dung tài liệu.")
-
     blocks: list[str] = []
     for block in list(body):
         if block.tag == f"{W}p":
-            paragraph = _paragraph_text(block)
-            if paragraph:
-                blocks.append(paragraph)
+            value = _word_paragraph(block)
+            if value:
+                blocks.append(value)
         elif block.tag == f"{W}tbl":
             for row in block.findall(f"./{W}tr"):
-                cells: list[str] = []
+                cells = []
                 for cell in row.findall(f"./{W}tc"):
-                    paragraphs = [
-                        text for text in (_paragraph_text(p) for p in cell.findall(f".//{W}p"))
-                        if text
-                    ]
-                    cells.append("\n".join(paragraphs))
+                    paragraphs = [_word_paragraph(p) for p in cell.findall(f".//{W}p")]
+                    cells.append("\n".join(v for v in paragraphs if v))
                 if any(cells):
                     blocks.append(" | ".join(cells))
+    return _normalise_text("\n".join(blocks), path.name)
 
-    text = unicodedata.normalize("NFC", "\n".join(blocks)).strip()
-    if not text:
-        raise ValueError("Không tìm thấy văn bản trong DOCX (có thể tài liệu chỉ chứa hình ảnh).")
-    if len(text) > MAX_DOCX_TEXT_CHARS:
-        raise ValueError("Văn bản DOCX vượt giới hạn 1.000.000 ký tự.")
-    return text
+
+def _pptx_text(path: Path) -> str:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            names = sorted(
+                (n for n in archive.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
+                key=lambda n: int(re.search(r"slide(\d+)", n).group(1)),
+            )
+    except (zipfile.BadZipFile, OSError) as exc:
+        raise ValueError(f"{path.name}: presentation bị hỏng.") from exc
+    blocks = []
+    for name in names[:500]:
+        root = ET.fromstring(_read_archive_member(path, name))
+        values = [node.text or "" for node in root.iter(f"{PPTX_NS}t")]
+        if values:
+            blocks.append(" | ".join(values))
+    return _normalise_text("\n\n".join(blocks), path.name)
+
+
+def _odt_text(path: Path) -> str:
+    root = ET.fromstring(_read_archive_member(path, "content.xml"))
+    blocks = []
+    for node in root.iter():
+        if node.tag in (f"{ODT_TEXT_NS}p", f"{ODT_TEXT_NS}h"):
+            value = "".join(node.itertext()).strip()
+            if value:
+                blocks.append(value)
+    return _normalise_text("\n".join(blocks), path.name)
+
+
+def _pdf_text(path: Path) -> str:
+    try:
+        from pypdf import PdfReader
+    except ImportError as exc:
+        raise ValueError("Đọc PDF cần gói pypdf. Cài lại MediaLab bằng setup.cmd.") from exc
+    try:
+        reader = PdfReader(str(path), strict=False)
+        if reader.is_encrypted:
+            try:
+                unlocked = reader.decrypt("")
+            except Exception:
+                unlocked = 0
+            if not unlocked:
+                raise ValueError("PDF có mật khẩu; không tự mở khóa.")
+        if len(reader.pages) > MAX_PDF_PAGES:
+            raise ValueError(f"PDF có hơn {MAX_PDF_PAGES} trang; hãy tách tài liệu.")
+        blocks = []
+        for index, page in enumerate(reader.pages, 1):
+            text = (page.extract_text() or "").strip()
+            if text:
+                blocks.append(f"[Trang {index}]\n{text}")
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError(f"Không đọc được nội dung PDF: {exc}") from exc
+    return _normalise_text("\n\n".join(blocks), path.name)
+
+
+def extract_script_text(path: Path) -> str:
+    """Extract text from supported documents without executing embedded content."""
+    path = Path(path)
+    ext = path.suffix.casefold()
+    if ext in TEXT_EXTENSIONS:
+        raw = _read_text(path)
+        if ext in {".html", ".htm"}:
+            parser = _VisibleHTML()
+            parser.feed(raw)
+            raw = "".join(parser.parts)
+        elif ext == ".rtf":
+            raw = _rtf_text(raw)
+        return _normalise_text(raw, path.name)
+    if ext in {".docx", ".docm"}:
+        try:
+            return _docx_text(path)
+        except ET.ParseError as exc:
+            raise ValueError(f"{path.name}: cấu trúc Word XML không hợp lệ.") from exc
+    if ext in {".pptx", ".pptm"}:
+        try:
+            return _pptx_text(path)
+        except ET.ParseError as exc:
+            raise ValueError(f"{path.name}: cấu trúc PowerPoint XML không hợp lệ.") from exc
+    if ext == ".odt":
+        try:
+            return _odt_text(path)
+        except ET.ParseError as exc:
+            raise ValueError(f"{path.name}: cấu trúc OpenDocument XML không hợp lệ.") from exc
+    if ext == ".pdf":
+        return _pdf_text(path)
+    if ext in UNSUPPORTED_DOCUMENT_EXTENSIONS:
+        raise ValueError(
+            f"{path.name}: định dạng cũ/độc quyền chưa hỗ trợ trực tiếp. "
+            "Hãy lưu thành DOCX, PDF có text layer hoặc TXT."
+        )
+    raise ValueError(f"{path.name}: định dạng tài liệu chưa được hỗ trợ.")
+
+
+# Backwards-compatible public name for callers and existing tests.
+def extract_docx_text(path: Path) -> str:
+    return extract_script_text(path)
 
 
 def inventory_signature(entries: list[dict[str, Any]]) -> str:
