@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 from pathlib import Path
@@ -12,6 +13,7 @@ from lecture.cuts import plain
 from lecture.project import Project, ffmpeg, to_output
 from lecture.render import encoder
 from lib.branding import load_brand
+from lecture.thumbnail import choose_thumbnail_candidates, extract_thumbnail
 
 HOOKS = re.compile(
     r"vi du|luu y|quan trong|tom lai|nho (la|rang|ky)|sai lam|hay (bi )?nham|meo|bi quyet|tai sao|vi sao|khac nhau|cong thuc|dinh nghia"
@@ -71,8 +73,33 @@ def propose_text(project: Project) -> None:
     for line in lines:
         if TOPICS.search(plain(line["text"])) and line["start"] - chapters[-1]["time"] >= gap and report["duration"] - line["start"] > 30:
             chapters.append({"time": round(line["start"], 1), "title": _short(line["text"], 50)})
-    project.save("publish", {"title": title, "description": "", "hashtags": [], "chapters": chapters,
-                             "thumbnail_time": round(min(report["duration"] * 0.25, 600), 1)})
+
+    source = project.load("source")
+    intro_seconds = float(project.load("cues", {}).get("offset", 0.0))
+    brand = load_brand()
+    outro_seconds = float((brand or {}).get("outro", {}).get("seconds", 0.0))
+    candidates = []
+    try:
+        candidates = choose_thumbnail_candidates(
+            project.renders / "final.mp4",
+            intro_seconds=intro_seconds,
+            outro_seconds=outro_seconds,
+            limit=5,
+        )
+    except (RuntimeError, OSError) as exc:
+        # Thumbnail scoring is advisory. The original video render must remain usable.
+        project.save("thumbnail_warning", {"reason": str(exc)})
+
+    fallback = min(max(intro_seconds + 1.0, report["duration"] * 0.35), max(0.0, report["duration"] - outro_seconds - 1.0))
+    thumbnail_time = candidates[0]["time"] if candidates else fallback
+    project.save("publish", {
+        "title": title,
+        "description": "",
+        "hashtags": [],
+        "chapters": chapters,
+        "thumbnail_time": round(thumbnail_time, 2),
+        "thumbnail_candidates": candidates,
+    })
 
 
 # --- drawing ----------------------------------------------------------------
@@ -154,12 +181,8 @@ def build_package(project: Project, log: Log) -> Path:
             shutil.copy2(project.renders / name, folder / name.replace("final", "video"))
     if (project.renders / "clips").is_dir() and any((project.renders / "clips").iterdir()):
         shutil.copytree(project.renders / "clips", folder / "clips")
-    ass = project.work / "thumbnail.ass"
-    _ass(ass, (1280, 720), {"T": (74, colors["text"], 1, 46)}, [(0, 9, "T", text["title"])])
-    ffmpeg("-ss", text["thumbnail_time"], "-i", project.renders / "final.mp4", "-frames:v", "1", "-vf",
-           f"scale=1280:720,drawbox=y=470:h=250:w=iw:color={colors['background'].replace('#', '0x')}@0.88:t=fill,"
-           f"drawbox=y=470:h=8:w=iw:color={colors['accent'].replace('#', '0x')}:t=fill,setpts=0,ass={ass.name}",
-           "-q:v", "2", folder / "thumbnail.jpg", cwd=project.work)
+    # The thumbnail is a clean still from the finished picture, not a title card.
+    extract_thumbnail(project.renders / "final.mp4", text["thumbnail_time"], folder / "thumbnail.jpg")
     blocks = [text["description"].strip()]
     # YouTube only shows chapters when there are at least three, starting at 0:00.
     if len(text["chapters"]) >= 3:
@@ -169,4 +192,44 @@ def build_package(project: Project, log: Log) -> Path:
     (folder / "noi-dung-dang.txt").write_text(
         f"TIÊU ĐỀ\n{text['title']}\n\nMÔ TẢ\n" + "\n\n".join(b for b in blocks if b)
         + ("\n\nCLIP NGẮN\n" + "\n".join(clips) if clips else "") + "\n", encoding="utf-8")
+
+    report = project.load("report")
+    checks = report.get("checks", [])
+    problems = report.get("problems", [])
+    ready = bool(checks) and all(item.get("ok") is True for item in checks) and not problems
+    source = project.load("source")
+    assets = []
+    for path in sorted(folder.rglob("*")):
+        if path.is_file():
+            assets.append({
+                "path": path.relative_to(folder).as_posix(),
+                "size_bytes": path.stat().st_size,
+            })
+    manifest = {
+        "product": "MediaLab",
+        "publication_status": "ready_for_human_approval" if ready else "needs_review",
+        "human_review_required": True,
+        "source": {
+            "documents": [
+                {"name": doc.get("name"), "format": doc.get("format"), "words": doc.get("words")}
+                for doc in source.get("documents", [])
+            ],
+            "skipped": source.get("skipped", []),
+        },
+        "output": {
+            "duration_seconds": report.get("duration"),
+            "resolution": report.get("resolution"),
+            "aspect_ratio": source.get("output_ratio", "auto"),
+        },
+        "thumbnail": {
+            "selected_time_seconds": text["thumbnail_time"],
+            "candidates": text.get("thumbnail_candidates", []),
+            "strategy": "clean_still_scored_by_sharpness_contrast_and_exposure",
+        },
+        "quality": {"checks": checks, "problems": problems},
+        "assets": assets,
+    }
+    (folder / "media-manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     return folder
