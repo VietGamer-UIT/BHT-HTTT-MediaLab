@@ -130,6 +130,7 @@ const VIEWS={
   const choices=[["keep","Giữ nguyên x1"],["cut","Cắt bỏ"],["fast:2","Tua nhanh x2"],["fast:4","Tua nhanh x4"],["fast:8","Tua nhanh x8"]];
   function draw(){
    list.replaceChildren(...d.cuts.filter(c=>kind==="all"||(kind==="off"?!c.enabled:c.kind===kind)).map(c=>{
+    const selected=c.action==="fast"?`fast:${c.speed||8}`:c.action||"cut";
     const row=h("div",{className:"item"+(c.enabled?"":" off")},
      h("input",{type:"checkbox",checked:c.enabled,"aria-label":"Áp dụng xử lý cho đoạn này",onchange(e){c.enabled=e.target.checked;row.classList.toggle("off",!c.enabled);save()}}),
      h("div",{className:"grow"},
@@ -138,7 +139,7 @@ const VIEWS={
       h("div",{className:"bar",style:{margin:"4px 0 0"}},
        timeInput(c.start,v=>{c.start=v;save()},"Từ"),"đến",timeInput(c.end,v=>{c.end=v;save()},"Đến"),
        h("button",{onclick(){skip.checked=false;video.currentTime=Math.max(0,c.start-2);video.play()}},"Nghe đoạn này"),
-       h("select",{value:c.action==="fast"?`fast:${c.speed||8}`:c.action||"cut",
+       h("select",{
         style:{padding:"6px",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px"},
         "aria-label":"Cách xử lý",
         onchange(e){
@@ -147,7 +148,7 @@ const VIEWS={
          else{c.action=value;delete c.speed}
          save()
         }},
-        ...choices.map(([value,label])=>h("option",{value},label))
+        ...choices.map(([value,label])=>h("option",{value,selected:value===selected},label))
        )
       )
      )
