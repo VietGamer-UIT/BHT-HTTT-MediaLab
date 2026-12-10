@@ -1,8 +1,8 @@
-# BHT-HTTT-MediaLab
+# MediaLab
 
 **Công cụ biên tập video học thuật và nội dung truyền thông cho Ban Học tập Khoa Hệ thống Thông tin, UIT.**
 
-BHT MediaLab nhận video hoặc thư mục footage (có thể kèm ảnh và kịch bản `.docx`), sau đó hỗ trợ sắp xếp nguồn, phiên âm tiếng Việt, xử lý khoảng lặng, thêm nhận diện Ban Học tập và tạo gói video để thành viên tự đăng. Kịch bản DOCX được đọc và lưu local làm ngữ cảnh tham chiếu; chưa tự động sửa ASR theo kịch bản.
+MediaLab là bộ công cụ biên tập video học thuật và nội dung truyền thông của Ban Học tập Khoa Hệ thống Thông tin, UIT. Thành viên đưa footage, ảnh và tài liệu kịch bản vào một thư mục; MediaLab phân loại nguồn, đọc tài liệu, phiên âm tiếng Việt có glossary chuyên ngành, đề xuất cắt, dựng đúng tỷ lệ, áp dụng nhận diện BHT, chọn thumbnail từ cảnh trong video và tạo gói xuất bản để duyệt.
 
 > **Trạng thái:** bản pilot nội bộ. Mã nguồn có kiểm thử tự động, nhưng chưa được xác minh trên nhiều máy Windows và chưa có kết luận từ pilot với video quay bảng/bục giảng thực tế.
 
@@ -28,16 +28,16 @@ Chi tiết từng bước và cách xử lý lỗi nằm trong các tài liệu 
 
 Pipeline `lecture-edit` chạy trên máy Windows của thành viên. Trang duyệt local mở tại địa chỉ `127.0.0.1`; cửa sổ lệnh cần tiếp tục chạy trong lúc xử lý.
 
-1. **Nhận file:** đọc kịch bản DOCX nếu có, kiểm tra danh sách media, xác nhận file nguồn/bản xuất, sắp xếp thứ tự, chọn loại video, khai báo thuật ngữ và xác nhận quyền đăng.
+1. **Nhận file:** đọc tài liệu kịch bản, kiểm tra danh sách media, xác nhận file nguồn/bản xuất, sắp xếp thứ tự, chọn loại nội dung và tỷ lệ đầu ra, xác nhận quyền đăng.
 2. **Phân tích:** tạo bản phiên âm và nhận diện hoạt động trên màn hình.
 3. **Duyệt xử lý:** với từng đoạn, chọn giữ nguyên x1, cắt bỏ hoặc tua nhanh x2/x4/x8. Dữ liệu cũ `action: fast` không có tốc độ vẫn được hiểu là x8.
 4. **Che riêng tư:** chỉ chạy khi thành viên bật tùy chọn. Cần tự kiểm tra cả tên, chat và người tham gia.
 5. **Xem bản full:** nghe/xem hết video và xem các cảnh báo của bước kiểm chứng.
 6. **Chọn clip và gói đăng:** sửa tiêu đề, mô tả, chapter và tải gói kết quả.
 
-Intro và outro chính thức của Ban Học tập được thêm bắt buộc vào video thành phẩm của pipeline này. Thành viên có thể chọn vị trí logo; video slide mặc định không chèn thêm watermark vì slide có thể đã có logo.
+Intro/outro chính thức của Ban Học tập được thêm vào video thành phẩm. Logo mặc định ở chính giữa phía trên với safe zone; video slide có thể tắt watermark để không che nội dung đã có nhận diện. Tỷ lệ đầu ra hỗ trợ tự nhận diện, dọc 9:16, ngang 16:9 và vuông 1:1.
 
-## Kết quả
+## Định dạng tài liệu kịch bản\n\nMediaLab đọc nội dung văn bản từ `.txt`, `.md`, `.markdown`, `.rst`, `.tex`, `.csv`, `.tsv`, `.json`, `.yaml`, `.yml`, `.srt`, `.vtt`, `.rtf`, `.html`, `.htm`, `.docx`, `.docm`, `.pptx`, `.pptm`, `.odt` và `.pdf` có text layer. Tài liệu được đọc local; macro/script nhúng không được chạy. PDF scan chỉ có ảnh chưa được OCR nên sẽ báo không trích xuất được văn bản. Các định dạng Office cũ như `.doc`, `.ppt`, `.xls` cần lưu lại thành định dạng mới hoặc PDF có text layer.\n\n## Kết quả
 
 Đầu ra nằm trong `projects/<ten-du-an>/renders/package/`:
 
@@ -57,7 +57,7 @@ Công cụ **không tự đăng** lên YouTube, Facebook hoặc TikTok. Thành v
 - Không commit `.env`, token, credential, model, cache, video, audio hoặc dữ liệu cá nhân.
 - Việc đưa file vào công cụ **không đồng nghĩa** với việc người trình bày/người xuất hiện đã đồng ý đăng. Người dùng phải xác nhận tại bước Nhận file.
 - Che khuôn mặt/tên là tính năng hỗ trợ, không phải bảo đảm ẩn danh tuyệt đối. Thành viên phải xem lại toàn bộ video.
-- Phụ đề tự động có thể sai tên riêng, thuật ngữ và tiếng Anh; DOCX hiện mới là ngữ cảnh tham chiếu, chưa thay thế bước kiểm tra phụ đề thủ công.
+- Phụ đề tự động vẫn có thể sai tên riêng và câu nói. Glossary giữ một số thuật ngữ kỹ thuật theo cách viết chuẩn, nhưng thành viên phải kiểm tra SRT trước khi đăng.
 
 ## Giới hạn đã biết
 
@@ -76,7 +76,7 @@ Công cụ **không tự đăng** lên YouTube, Facebook hoặc TikTok. Thành v
 
 ## Nguồn mã và giấy phép
 
-BHT MediaLab được phát triển dựa trên [OpenMontage](https://github.com/OpenMontageInc/OpenMontage), giữ lại lịch sử và attribution của dự án nguồn. Đây là repository phục vụ BHT, không phải bản phát hành chính thức của OpenMontage. Nội dung README gốc của dự án nguồn được giữ nguyên tại [README_OPENMONTAGE.md](README_OPENMONTAGE.md).
+MediaLab được phát triển dựa trên [OpenMontage](https://github.com/OpenMontageInc/OpenMontage), giữ lại lịch sử và attribution của dự án nguồn. Đây là repository phục vụ BHT, không phải bản phát hành chính thức của OpenMontage. Nội dung README gốc của dự án nguồn được giữ nguyên tại [README_OPENMONTAGE.md](README_OPENMONTAGE.md).
 
 Mã nguồn được phân phối theo [GNU AGPL-3.0](LICENSE). Khi phân phối bản sửa đổi hoặc cung cấp dịch vụ qua mạng, cần tuân thủ các nghĩa vụ của giấy phép. Tài liệu và kiến trúc gốc OpenMontage vẫn được giữ trong repository.
 
