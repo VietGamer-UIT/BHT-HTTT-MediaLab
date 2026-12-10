@@ -63,6 +63,21 @@ jobs:
           PY
           node --check /tmp/lecture-review.js
 
+      - name: Set up Node for Remotion composition checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: npm
+          cache-dependency-path: remotion-composer/package-lock.json
+
+      - name: Install Remotion composer dependencies
+        working-directory: remotion-composer
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Type-check Remotion compositions
+        working-directory: remotion-composer
+        run: npx tsc --noEmit
+
       - name: Run lint smoke checks
         run: make lint
 
