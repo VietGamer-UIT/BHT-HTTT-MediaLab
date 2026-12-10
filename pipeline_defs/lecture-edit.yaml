@@ -1,0 +1,60 @@
+name: lecture-edit
+version: "1.0"
+description: >
+  Cleans up long recordings of lectures and online training (Microsoft Teams,
+  classroom video, several hours each). Keeps nearly the whole session: removes
+  only dead air, waiting and technical trouble, hides participants' tiles,
+  levels the sound, adds branding, then prepares short vertical clips and a
+  ready-to-upload package. Runs locally and free through `python -m lecture`;
+  an agent only improves the proposals.
+category: talking_head
+stability: beta
+default_checkpoint_policy: guided
+
+required_skills:
+  - pipelines/lecture-edit/director
+  - meta/checkpoint-protocol
+
+stages:
+  - name: ingest
+    skill: pipelines/lecture-edit/director
+    checkpoint_required: true
+    human_approval_default: true
+    success_criteria:
+      - The speakers agreed to publication and the recording type is set
+  - name: analyze
+    skill: pipelines/lecture-edit/director
+    checkpoint_required: true
+    human_approval_default: false
+    success_criteria:
+      - Transcript, screen activity and face tiles cover the whole recording
+  - name: cuts
+    skill: pipelines/lecture-edit/director
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Every enabled cut is dead air, waiting or technical trouble, never teaching
+  - name: privacy
+    skill: pipelines/lecture-edit/director
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Every participant face and name label is covered; the lecturer and slides are not
+  - name: render
+    skill: pipelines/lecture-edit/director
+    checkpoint_required: true
+    human_approval_default: true
+    success_criteria:
+      - Measured duration matches the cut list and the human watched the result
+  - name: clips
+    skill: pipelines/lecture-edit/director
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Each clip is a complete thought that makes sense without the lecture
+  - name: package
+    skill: pipelines/lecture-edit/director
+    checkpoint_required: true
+    human_approval_default: true
+    success_criteria:
+      - Video, subtitles, thumbnail, text and clips are in renders/package

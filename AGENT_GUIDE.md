@@ -248,6 +248,7 @@ If the folder has tracks, the proposal and asset stages should present them as o
 | `animated-explainer` | Topic to fully generated explainer | production |
 | `talking-head` | Footage-led speaker videos | beta |
 | `screen-demo` | Screen recordings and walkthroughs | production |
+| `lecture-edit` | Cleaning up hours-long lecture, training and Teams recordings (source footage in, full session out) | beta |
 | `clip-factory` | Many clips from one long source | beta |
 | `podcast-repurpose` | Podcast highlights and derivatives | beta |
 | `cinematic` | Trailer, teaser, and mood-led edits | production |
@@ -638,6 +639,10 @@ Tool rules:
 - Every production tool must inherit from `BaseTool`.
 - Tool discovery flows through the registry, not ad hoc imports.
 - Support-envelope reporting is the source of truth for capability, status, and resource requirements.
+
+## Brand Profile
+
+`video_compose` (`operation="render"`) adds the intro, outro and watermark from `branding.default_profile` in `config.yaml` to every final render, on any runtime. **Do not author intro/outro scenes in a project.** Subtract the profile's `intro.seconds + outro.seconds` from the target duration, take colors, font and narration defaults from the same `brand.yaml`, and override per video only when the user asks, with `edit_decisions.metadata.branding` (`false` or another profile path). Implementation: `lib/branding.py`.
 
 ## Style Playbooks
 

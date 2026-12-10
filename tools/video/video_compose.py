@@ -43,6 +43,7 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import unquote, urlsplit
 
+from lib.branding import apply_branding
 from tools.base_tool import (
     BaseTool,
     Determinism,
@@ -1121,7 +1122,7 @@ class VideoCompose(BaseTool):
         # art-direction declaration must exist. The distinctness review
         # ("could this be any other product's video?") stays human; what we
         # automate here is the *doctrine bypass*, not the taste call.
-        final_review = self._run_final_review(
+        final_review = self._brand_and_review(
             output_path=output_path,
             edit_decisions=edit_decisions,
             proposal_packet=inputs.get("proposal_packet"),
@@ -1780,7 +1781,7 @@ class VideoCompose(BaseTool):
 
         # --- Post-render: mandatory final self-review ---
         if render_result.success and output_path.exists():
-            final_review = self._run_final_review(
+            final_review = self._brand_and_review(
                 output_path,
                 edit_decisions,
                 inputs.get("proposal_packet"),
@@ -1917,7 +1918,7 @@ class VideoCompose(BaseTool):
 
         # Post-render: mandatory final self-review (identical contract to the Remotion path).
         if output_path.exists():
-            final_review = self._run_final_review(
+            final_review = self._brand_and_review(
                 output_path,
                 edit_decisions,
                 inputs.get("proposal_packet"),
@@ -1977,7 +1978,7 @@ class VideoCompose(BaseTool):
         render_result = self._compose(compose_inputs)
 
         if render_result.success and output_path.exists():
-            final_review = self._run_final_review(
+            final_review = self._brand_and_review(
                 output_path,
                 edit_decisions,
                 inputs.get("proposal_packet"),
@@ -2371,6 +2372,15 @@ class VideoCompose(BaseTool):
             )
 
         return result
+
+    def _brand_and_review(
+        self, output_path: Path, edit_decisions: dict[str, Any], *args: Any, **kwargs: Any
+    ) -> dict[str, Any]:
+        """Apply the shared brand profile, then self-review what will ship."""
+        branding = apply_branding(output_path, edit_decisions)
+        review = self._run_final_review(output_path, edit_decisions, *args, **kwargs)
+        review["metadata"] = {"branding": branding}
+        return review
 
     def _run_final_review(
         self,

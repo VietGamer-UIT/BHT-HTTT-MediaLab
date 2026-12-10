@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from lib.models import piper_voice
 from tools.base_tool import (
     BaseTool,
     Determinism,
@@ -104,7 +105,7 @@ class PiperTTS(BaseTool):
         False means "can't confirm", not "unsupported":
         provider_routing then applies its generic free-form-model policy.
         """
-        return Path(model).is_file() or any(
+        return Path(model).is_file() or piper_voice(model) is not None or any(
             (directory / f"{model}.onnx").is_file()
             for directory in (Path.cwd(), self._voice_data_dir())
         )
@@ -138,10 +139,11 @@ class PiperTTS(BaseTool):
         output_path = Path(inputs.get("output_path", "tts_output.wav"))
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
+        model = inputs.get("model", "en_US-lessac-medium")
         proc = subprocess.run(
             [
                 "piper",
-                "--model", inputs.get("model", "en_US-lessac-medium"),
+                "--model", model if Path(model).is_file() else piper_voice(model) or model,
                 "--data-dir", str(self._voice_data_dir()),
                 "--speaker", str(inputs.get("speaker_id", 0)),
                 "--length-scale", str(inputs.get("length_scale", 1.0)),

@@ -1,0 +1,242 @@
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from lecture import analyze, cuts, join, project as project_module, render, server, stages, verify
+from lecture.project import FPS, Project, keep_ranges, to_output
+
+VOICE, ROOM = -20.0, -65.0
+
+
+def level(*spans, total):
+    """50 ms loudness track with speech in the given (start, end) seconds."""
+    result = np.full(int(total * 20), ROOM)
+    for a, b in spans:
+        result[int(a * 20): int(b * 20)] = VOICE
+    return result
+
+
+def words(text, start, end):
+    parts = text.split()
+    step = (end - start) / len(parts)
+    return [{"w": " " + p, "s": round(start + i * step, 2), "e": round(start + (i + 1) * step, 2), "p": 1}
+            for i, p in enumerate(parts)]
+
+
+def test_timeline_merges_overlapping_cuts_and_maps_times():
+    keeps = keep_ranges(100 * FPS, [(10, 20), (15, 30), (95, 100)])
+    assert keeps == [(0, 10 * FPS), (30 * FPS, 95 * FPS)]
+    assert to_output(keeps, 5) == 5
+    assert to_output(keeps, 25) == 10  # inside a cut: the join
+    assert to_output(keeps, 40) == 20
+
+
+def test_parts_cover_every_frame_once():
+    keeps = [(0, 100_000), (100_500, 100_510)] + [(200_000 + i * 100, 200_050 + i * 100) for i in range(90)]
+    parts = render.plan_parts(keeps)
+    assert sum(b - a for p in parts for a, b, _ in p) == sum(b - a for a, b in keeps)
+    assert all(sum(map(project_module.frames_of, p)) <= render.PART_FRAMES for p in parts)
+
+
+def test_fast_stretches_keep_every_later_moment_in_place():
+    keeps = project_module.speed_up([(0, 1000), (2000, 30_000)], [(100, 500), (900, 2100), (3000, 29_000)])
+    length = sum(map(project_module.frames_of, keeps))
+    assert [k[2] for k in keeps] == [1, 8, 1, 8, 8, 1, 8, 1]
+    assert sum(project_module.frames_of(k) for p in render.plan_parts(keeps) for k in p) == length
+    assert to_output(keeps, 100 / FPS) == pytest.approx(100 / FPS)
+    assert to_output(keeps, 500 / FPS) == pytest.approx(150 / FPS)
+    assert to_output(keeps, 29_999 / FPS) == pytest.approx((length - 1) / FPS)
+
+
+def test_cuts_remove_dead_air_and_trouble_but_not_teaching():
+    track = level((0, 5), (80, 90), (91, 95), (120, 140), total=150)
+    said = (words("Hôm nay chúng ta học về khóa chính.", 0, 5)
+            + words("Khóa ngoại trỏ tới khóa chính của bảng khác và dùng để liên kết các bảng.", 80, 90)
+            + words("Mạng bị lag để mình chia sẻ lại màn hình.", 91, 95)
+            + words("Câu lệnh tiếp theo.", 120, 140))
+    still = [0.0] * 75
+    found = cuts.propose(track, said, still, 2.0)
+    enabled = [(c["start"], c["end"], c["kind"]) for c in found if c["enabled"]]
+    assert (5.4, 79.6, "waiting") in enabled
+    assert any(k == "technical" and 90.9 <= a and b <= 95.2 for a, b, k in enabled)
+    assert not any(a < 89.9 and b > 80.1 for a, b, _ in enabled)
+
+
+def test_for_you_is_not_mistaken_for_waiting():
+    said = words("Mình sẽ giải đáp cho các bạn.", 0, 4) + words("Các bạn đợi mình xíu nha.", 10, 13)
+    texts = [c["text"] for c in cuts.propose(level((0, 4), (10, 13), total=14), said, [0.0] * 7, 2.0) if c["text"]]
+    assert texts == ["Các bạn đợi mình xíu nha."]
+
+
+def test_gentle_mode_never_cuts_words():
+    track = level((0, 5), (8, 12), (30, 40), total=40)
+    said = words("Hôm nay học khóa chính.", 0, 5) + words("Các bạn nghe rõ không?", 8, 12) + words("Ta tiếp tục.", 30, 40)
+    found = [c for c in cuts.propose(track, said, [0.0] * 20, 2.0, gentle=True) if c["enabled"]]
+    assert [(c["start"], c["end"]) for c in found] == [(12.6, 29.4)]
+
+
+def test_silence_with_screen_activity_is_sped_up_not_removed():
+    track = level((0, 5), (60, 90), total=90)
+    moving = [0.05] * 45
+    silent = [c for c in cuts.propose(track, words("a b", 0, 5) + words("c d", 60, 90), moving, 2.0) if c["start"] == 5.4]
+    assert silent and silent[0]["action"] == "fast"
+
+
+def test_invented_sentences_in_silence_are_dropped():
+    track = level((0, 5), total=30)
+    real, fake = words("Cảm ơn các bạn.", 0, 5), words("Hãy subscribe cho kênh La La School.", 20, 24)
+    assert analyze.drop_invented(real + fake, track) == real
+    glued = [{**w, "s": 5, "e": 5} for w in fake]
+    assert analyze.drop_invented(real + glued, track) == real
+    spoken = words("Hãy subscribe cho kênh Ghiền Mì Gõ để không bỏ lỡ những video hấp dẫn chúc các bạn thi tốt", 0, 5)
+    assert "".join(w["w"] for w in analyze.drop_invented(spoken, track)).strip() == "chúc các bạn thi tốt"
+
+
+def test_subtitles_drop_cut_words_and_never_overlap():
+    said = words("một hai ba bốn năm", 0, 5) + words(" ".join(["chữ"] * 60) + ".", 20, 38)
+    cues = render.subtitle_cues(said, keep_ranges(40 * FPS, [(5, 20)]), 2.5)
+    assert cues[0]["start"] == 2.5
+    assert sum(len(c["text"].split()) for c in cues) == 65
+    assert all(a["end"] <= b["start"] for a, b in zip(cues, cues[1:]))
+    assert all(len(c["text"].split()) > 5 for c in cues[1:])
+    assert all(len(line) <= 45 for c in cues for line in c["text"].split("\n"))
+
+
+def test_tile_stays_masked_while_the_face_is_briefly_lost():
+    face = {"x": 0.8, "y": 0.1, "w": 0.05, "h": 0.12}
+    faces = [{**face, "t": t} for t in (0, 2, 4, 100, 102)]
+    masks = analyze.face_tiles(faces, 200, 16 / 9)
+    assert len(masks) == 1 and masks[0]["start"] == 0 and masks[0]["end"] == 106
+    assert masks[0]["x"] < 0.8 and masks[0]["x"] + masks[0]["w"] > 0.85
+
+
+@pytest.fixture
+def recording(tmp_path, monkeypatch):
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg is not installed")
+    monkeypatch.setattr(project_module, "PROJECTS_DIR", tmp_path / "projects")
+    monkeypatch.setenv("LECTURE_ENCODER", "x264")
+    source = tmp_path / "Bài giảng 1.mp4"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=15:d=12", "-f", "lavfi", "-i",
+        "sine=440:d=12", "-c:v", "libx264", "-g", "150", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(source),
+    ], check=True)
+    made = Project.create(source)
+    assert made.slug == "bai-giang-1"
+    made.save("options", {"hide": True, "consent": True, "branding": False})
+    return made
+
+
+def test_gate_needs_consent_and_order(recording):
+    assert stages.advance(recording, print) == "ingest"
+    recording.save("options", {"hide": False})
+    with pytest.raises(ValueError, match="đồng ý"):
+        stages.approve(recording, "ingest")
+    with pytest.raises(ValueError, match="lượt"):
+        stages.approve(recording, "render")
+
+
+def test_every_kind_of_video_gets_the_intro_but_slides_get_no_logo(recording):
+    made = {k: stages.clean(recording, "options", {"type": k}) for k in ("board", "paper", "slides", "other")}
+    assert all(m["cards"] for m in made.values())
+    assert [k for k, m in made.items() if not m["logo"]] == ["slides"]
+
+
+@pytest.fixture(autouse=True)
+def no_download(monkeypatch):
+    """Tests stay offline: the ffmpeg fallback cleans the voice."""
+    monkeypatch.setattr("lecture.voice.denoiser", lambda: None)
+
+
+def test_render_matches_the_cut_list_and_hides_the_mask(recording, monkeypatch, tmp_path):
+    monkeypatch.setattr(render, "scan", lambda *_: (np.zeros(0), []))
+    recording.save("cuts", {"cuts": [{"start": 2, "end": 5.5, "enabled": True}, {"start": 8, "end": 9, "enabled": False},
+                                     {"start": 9.2, "end": 11.6, "enabled": True, "action": "fast"}]})
+    recording.save("masks", {"masks": [{"x": 0.5, "y": 0, "w": 0.5, "h": 0.5, "start": 0, "end": 12, "enabled": True}]})
+    recording.save("transcript", {"words": words("một hai ba.", 6, 9)})
+    recording.work.mkdir()
+    render.render(recording, print)
+    report = recording.load("report")
+    assert report["problems"] == [] and report["duration"] == pytest.approx(6.4, abs=0.1)
+    # The checks must also catch a bad video: cut a word out and drop the sound.
+    recording.save("transcript", {"words": words("một hai ba.", 6, 9) + words("mất rồi.", 3, 4)})
+    final = recording.renders / "final.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(final), "-af", "volume=0", "-c:v", "copy", str(tmp_path / "m.mp4")], check=True)
+    original = final.read_bytes()
+    final.write_bytes((tmp_path / "m.mp4").read_bytes())
+    failed = " ".join(c["text"] for c in verify.verify(recording, recording.keeps(), {}, print) if not c["ok"])
+    assert "0/3 từ" in failed and "mất rồi" in failed
+    final.write_bytes(original)
+    assert recording.load("cues")["cues"][0]["start"] == pytest.approx(2.5, abs=0.05)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", "4", "-i", str(recording.renders / "final.mp4"), "-frames:v", "1",
+                          "-vf", "scale=64:36", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+    frame = np.frombuffer(raw, np.uint8).reshape(36, 64)
+    assert frame[2:15, 35:62].max() < 24 < frame[2:15, 2:30].max()
+
+
+def test_a_messy_folder_becomes_one_recording(tmp_path, monkeypatch):
+    raw = tmp_path / "Video thô 'bài 1'"
+    raw.mkdir()
+
+    def clip(name, color, tone, *extra, size="640x360"):
+        sound = ["-f", "lavfi", "-i", f"sine=f={tone}:d=3"] if tone else []
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color={color}:s={size}:r=25:d=3", *sound, *extra, str(raw / name)], check=True)
+
+    clip("zz.mov", "red", 400, "-metadata", "creation_time=2026-12-20T01:00:00Z")
+    clip("VID_20261220_090000.mkv", "green", 0, size="360x640")
+    clip("aa.avi", "blue", 500, "-af", "volume=-30dB")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=white:s=900x900", "-frames:v", "1", str(raw / "anh.png")], check=True)
+    shutil.copy(raw / "zz.mov", raw / "zz (1).mov")
+    (raw / "hong.mp4").write_bytes(b"not a video")
+    monkeypatch.setattr("lecture.project.PROJECTS_DIR", tmp_path / "projects")
+    project = Project.create(raw)
+    source = project.load("source")
+    assert len(source["items"]) == 4 and len(source["skipped"]) == 2
+    ids = {Path(i["name"]).suffix: i["id"] for i in source["items"]}
+    order = [{"id": ids[s], "enabled": s != ".avi"} for s in (".mov", ".png", ".mkv", ".avi")]
+    project.save("options", stages.clean(project, "options", {"order": order}))
+    join.join(project, print)
+    joined = project.load("source")
+    assert joined["duration"] == pytest.approx(11, abs=0.1) and joined["still"] == [[3, 8], [8, 11]]
+    for at, rgb in ((1.5, (254, 0, 0)), (5, (255, 255, 255)), (9.5, (0, 127, 0))):
+        pixel = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(at), "-i", str(project.source), "-frames:v", "1", "-vf",
+                                "crop=2:2", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout[:3]
+        assert [v > 90 for v in pixel] == [v > 90 for v in rgb]  # same clip; its exposure is evened out
+    cut = {"start": 2, "end": 9, "enabled": True}
+    assert [(c["start"], c["end"]) for c in join.spare([cut], joined["still"])] == [(2, 3)]
+    # Adding a clip later asks for the order again.
+    clip("them.mp4", "gray", 300)
+    assert len(Project.create(raw).load("source")["items"]) == 5
+
+
+def test_hiding_people_is_opt_in(recording, monkeypatch):
+    seen = []
+    for name in ("_prepare",):
+        monkeypatch.setattr(stages, name, lambda project, stage, log: seen.append(stage))
+    recording.save("options", {"consent": True})
+    recording.save("cuts", {"cuts": []})
+    stages.advance(recording, print)
+    stages.approve(recording, "ingest")
+    assert stages.advance(recording, print) == "cuts"
+    stages.approve(recording, "cuts")
+    assert stages.advance(recording, print) == "render"
+
+
+def test_edited_numbers_cannot_reach_ffmpeg_as_text(recording):
+    mask = {"x": "0:t=fill,movie=secret", "y": 0, "w": 1, "h": 1, "start": 0, "end": 5}
+    with pytest.raises(ValueError):
+        stages.clean(recording, "masks", {"masks": [mask]})
+
+
+def test_review_page_is_local_and_only_edits_the_open_gate(recording):
+    stages.advance(recording, print)
+    client = TestClient(server.create_app(recording), base_url="http://127.0.0.1:8765")
+    assert client.get("/api/state").json()["current"] == "ingest"
+    assert client.get("/api/state", headers={"host": "evil.example"}).status_code == 403
+    assert client.post("/api/approve/ingest", content="{}", headers={"content-type": "text/plain"}).status_code == 415
+    assert client.post("/api/data/cuts", json={"cuts": []}).status_code == 409
+    assert client.get("/media/..%2Fproject.json").status_code == 404

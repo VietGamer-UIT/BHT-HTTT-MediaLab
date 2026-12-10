@@ -31,3 +31,8 @@ paths:
   styles_dir: styles
   skills_dir: skills
   output_dir: output
+
+branding:
+  # Intro, outro and watermark added by video_compose to every final render.
+  # null disables it; a video overrides it with edit_decisions.metadata.branding.
+  default_profile: assets/branding/ban-hoc-tap-httt/brand.yaml

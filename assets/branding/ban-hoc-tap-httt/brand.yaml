@@ -1,0 +1,40 @@
+# Brand profile applied by video_compose to every render (see lib/branding.py).
+# Enabled globally through `branding.default_profile` in config.yaml.
+name: Ban Học tập
+department: Khoa Hệ thống Thông tin
+tagline: ""   # optional line on the intro card
+
+# Official logo. Relative to this file; PNG with transparency (or SVG).
+# While the file is missing, a plain text identity is used instead.
+logo: logo.png
+
+colors:
+  background: "#0B1B33"
+  surface: "#14294A"
+  primary: "#4CC2FF"
+  accent: "#FFB84D"
+  text: "#F5F8FC"
+  muted: "#9DB2CE"
+
+font: "'Segoe UI', 'Be Vietnam Pro', 'Noto Sans', sans-serif"
+
+intro:
+  enabled: true
+  video: intro.mp4   # the club's own animation; remove this line to draw a card instead
+  seconds: 4.0
+outro:
+  enabled: true
+  video: intro.mp4
+  seconds: 4.0
+  text: Cảm ơn bạn đã theo dõi
+watermark:
+  enabled: true
+  opacity: 0.8
+  width_ratio: 0.2      # fraction of the frame width
+  margin_ratio: 0.045   # distance from the top-right corner
+
+# Defaults for agents choosing narration (local only).
+narration:
+  language: vi
+  provider: piper
+  voice: vi_VN-vais1000-medium   # found under OPENMONTAGE_MODELS_DIR

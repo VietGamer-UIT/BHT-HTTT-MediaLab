@@ -1,0 +1,12 @@
+# Only what `python -m lecture` needs (see .github/README.md). setup.cmd installs it.
+pyyaml>=6.0
+pydantic>=2.0
+jsonschema>=4.20
+python-dotenv>=1.0
+numpy>=1.24
+fastapi>=0.110
+uvicorn>=0.29
+faster-whisper>=1.2
+av<17                      # 19 broke faster-whisper
+opencv-python-headless>=4.8
+msvc-runtime; sys_platform == "win32"   # new Windows machines lack the C++ runtime

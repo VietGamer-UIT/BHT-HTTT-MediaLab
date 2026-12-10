@@ -142,7 +142,9 @@ class Transcriber(BaseTool):
         try:
             import ctranslate2
 
-            if ctranslate2.get_cuda_device_count() > 0:
+            from lib.models import cuda_usable
+
+            if ctranslate2.get_cuda_device_count() > 0 and cuda_usable():
                 supported = ctranslate2.get_supported_compute_types("cuda")
                 for candidate in ("float16", "int8_float16", "float32"):
                     if candidate in supported:
@@ -164,6 +166,8 @@ class Transcriber(BaseTool):
                 language=language,
                 word_timestamps=True,
                 vad_filter=True,
+                hotwords=inputs.get("hotwords") or None,
+                condition_on_previous_text=inputs.get("condition_on_previous_text", True),
             )
 
             parsed_segments = []

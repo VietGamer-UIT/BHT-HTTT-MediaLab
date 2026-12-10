@@ -1,0 +1,141 @@
+"""Run the pipeline from where it stands to the next approval gate."""
+
+from __future__ import annotations
+
+import shutil
+from typing import Any
+
+from lecture import publish
+from lecture.analyze import Log, analyze
+from lecture.cuts import propose_cuts
+from lecture.join import join
+from lecture.project import Project, gated, stages
+from lecture.render import render
+
+# The artifact a person reviews (and may edit) at each gate.
+REVIEWED = {"ingest": "options", "cuts": "cuts", "privacy": "masks", "clips": "clips", "package": "publish"}
+
+
+def _check_space(project: Project) -> None:
+    need = project.load("source")["size_bytes"] * 3 + 3 * 10**9
+    free = shutil.disk_usage(project.dir).free
+    if free < need:
+        raise RuntimeError(f"Ổ đĩa còn {free / 1e9:.0f} GB trống, cần khoảng {need / 1e9:.0f} GB để dựng video này.")
+
+
+def _prepare(project: Project, stage: str, log: Log) -> None:
+    def missing(name: str) -> bool:
+        return not (project.artifacts / f"{name}.json").is_file()
+
+    if stage == "analyze":
+        _check_space(project)
+        join(project, log)
+        analyze(project, log)
+    elif stage == "cuts" and missing("cuts"):  # never overwrite a reviewed list
+        propose_cuts(project)
+    elif stage == "render":
+        render(project, log)
+    elif stage == "clips" and missing("clips"):
+        publish.propose_clips(project)
+    elif stage == "package":
+        if missing("publish"):
+            publish.propose_text(project)
+        publish.render_clips(project, log)
+        publish.build_package(project, log)
+
+
+def current(project: Project) -> str | None:
+    return next((s for s in stages() if project.status(s) != "completed"), None)
+
+
+def advance(project: Project, log: Log) -> str | None:
+    """Work until a person is needed. Returns the stage waiting, or None when done."""
+    while stage := current(project):
+        if project.status(stage) == "awaiting_human":
+            return stage
+        project.mark(stage, "in_progress")
+        try:
+            _prepare(project, stage, log)
+        except Exception:
+            project.mark(stage, "failed")
+            raise
+        if stage == "privacy" and not project.load("options").get("hide"):
+            # The person already chose "no hiding" in the options they approved at ingest.
+            project.mark(stage, "completed", approved=True)
+            continue
+        if gated(stage):
+            project.mark(stage, "awaiting_human")
+            return stage
+        project.mark(stage, "completed")
+    return None
+
+
+def approve(project: Project, stage: str, log: Log = print) -> None:
+    if current(project) != stage or project.status(stage) != "awaiting_human":
+        raise ValueError(f"Bước '{stage}' chưa tới lượt duyệt.")
+    if stage in REVIEWED:
+        name = REVIEWED[stage]
+        project.save(name, clean(project, name, project.load(name, {})))
+    if stage == "ingest" and not project.load("options").get("consent"):
+        raise ValueError("Cần xác nhận người xuất hiện trong video đã đồng ý cho đăng.")
+    if stage == "package":
+        publish.build_package(project, log)  # the text may have changed during review
+    project.mark(stage, "completed", approved=True)
+
+
+def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
+    """Validate an edited artifact. Its numbers end up inside ffmpeg commands."""
+    length = project.load("source")["duration"]
+
+    def span(item: dict[str, Any], limit: float) -> dict[str, Any]:
+        start, end = max(0.0, float(item["start"])), min(limit, float(item["end"]))
+        if not end > start:
+            raise ValueError(f"Mốc thời gian không hợp lệ: {item['start']} - {item['end']}")
+        return {"start": round(start, 2), "end": round(end, 2), "enabled": bool(item.get("enabled", True))}
+
+    if name == "options":
+        kind = data.get("type") if data.get("type") in ("board", "paper", "slides", "other") else "board"
+        # The club's slides already carry the logo.
+        logo = data.get("logo", "" if kind == "slides" else "top-right")
+        if logo not in ("", "top-left", "top-center", "top-right", "bottom-left", "bottom-right"):
+            raise ValueError("Vị trí logo không hợp lệ.")
+        result = {"type": kind, "logo": logo, "cards": data.get("cards", True) is True,
+                  "pace": "tight" if data.get("pace") == "tight" else "full",
+                  "hide": data.get("hide") is True, "consent": data.get("consent") is True,
+                  "terms": str(data.get("terms", ""))[:500]}
+        if "branding" in data:
+            result["branding"] = data["branding"]
+        items = {i["id"] for i in project.load("source").get("items", [])}
+        if items:
+            order = [{"id": o["id"], "enabled": o.get("enabled") is not False} for o in data.get("order") or []]
+            if order and sorted(o["id"] for o in order) != sorted(items):
+                raise ValueError("Danh sách file đã đổi. Tải lại trang.")
+            if order:
+                result["order"] = order
+        return result
+    if name == "cuts":
+        rows = [{**span(c, length), "kind": str(c.get("kind", "manual")), "reason": str(c.get("reason", "")),
+                 "text": str(c.get("text", "")), "action": "fast" if c.get("action") == "fast" else "cut"}
+                for c in data["cuts"]]
+        rows.sort(key=lambda c: c["start"])
+        return {"cuts": [{"id": f"c{i}", **c} for i, c in enumerate(rows, 1)]}
+    if name == "masks":
+        rows = []
+        for m in data["masks"]:
+            x, y = (min(0.99, max(0.0, float(m[k]))) for k in "xy")
+            w, h = min(1 - x, max(0.01, float(m["w"]))), min(1 - y, max(0.01, float(m["h"])))
+            rows.append({**span(m, length), "x": round(x, 4), "y": round(y, 4), "w": round(w, 4), "h": round(h, 4),
+                         "seen": int(m.get("seen", 0)), "previews": [float(p) for p in m.get("previews", [])],
+                         "source": str(m.get("source", "manual"))})
+        return {"masks": [{"id": f"m{i}", **m} for i, m in enumerate(rows, 1)]}
+    final = project.load("report")["duration"]
+    if name == "clips":
+        return {"clips": [{"id": f"k{i}", **span(c, final), "title": str(c["title"])[:120]}
+                          for i, c in enumerate(data["clips"], 1)]}
+    if name == "publish":
+        chapters = sorted(({"time": max(0.0, float(c["time"])), "title": str(c["title"]).strip()}
+                           for c in data["chapters"] if str(c["title"]).strip()), key=lambda c: c["time"])
+        return {"title": str(data["title"]).strip()[:100], "description": str(data["description"]),
+                "hashtags": [str(t).lstrip("#").strip() for t in data["hashtags"] if str(t).strip("# ")],
+                "chapters": chapters, "thumbnail_time": min(final - 0.1, max(0.0, float(data["thumbnail_time"])))}
+    raise ValueError(name)

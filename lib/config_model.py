@@ -62,6 +62,10 @@ class PathsConfig(BaseModel):
     output_dir: str = "output"
 
 
+class BrandingConfig(BaseModel):
+    default_profile: Optional[str] = None
+
+
 class OpenMontageConfig(BaseModel):
     """Top-level runtime configuration."""
 
@@ -70,6 +74,7 @@ class OpenMontageConfig(BaseModel):
     checkpoint: CheckpointConfig = Field(default_factory=CheckpointConfig)
     output: OutputConfig = Field(default_factory=OutputConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
+    branding: BrandingConfig = Field(default_factory=BrandingConfig)
 
     @classmethod
     def load(cls, config_path: Optional[Path] = None) -> "OpenMontageConfig":

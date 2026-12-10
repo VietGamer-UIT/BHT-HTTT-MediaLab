@@ -129,3 +129,14 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "live_api" in item.keywords:
             item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def _no_default_branding(monkeypatch):
+    """Compose tests fake the rendered MP4, so there is nothing to brand.
+
+    lib/branding.py has its own tests in tests/lib/test_branding.py.
+    """
+    from tools.video import video_compose
+
+    monkeypatch.setattr(video_compose, "apply_branding", lambda *args, **kwargs: None)

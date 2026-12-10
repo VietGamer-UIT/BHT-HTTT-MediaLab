@@ -174,6 +174,12 @@ Stage director skills teach the agent HOW to execute each pipeline stage. Each s
 | Compose Director | `pipelines/talking-head/compose-director.md` | `compose` | Enhancement chain, render |
 | Publish Director | `pipelines/talking-head/publish-director.md` | `publish` | Metadata, export packaging |
 
+### Lecture Edit Pipeline (`pipelines/lecture-edit/`)
+
+| Skill | File | Stage | Purpose |
+|---|---|---|---|
+| Director | `pipelines/lecture-edit/director.md` | `all` | Improves the proposals of `python -m lecture` before each approval |
+
 ### Screen Demo Pipeline (`pipelines/screen-demo/`) — v2.0
 
 | Skill | File | Stage | Key Capabilities |
