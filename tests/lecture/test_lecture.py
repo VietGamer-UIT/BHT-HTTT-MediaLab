@@ -223,6 +223,31 @@ def test_render_matches_the_cut_list_and_hides_the_mask(recording, monkeypatch, 
     assert frame[2:15, 35:62].max() < 24 < frame[2:15, 2:30].max()
 
 
+
+def test_render_uses_the_real_bht_brand_profile_once(recording, monkeypatch):
+    monkeypatch.setattr(render, "scan", lambda *_: (np.zeros(0), []))
+    recording.save("options", {
+        "type": "board",
+        "logo": "top-right",
+        "cards": False,
+        "branding": False,
+        "consent": True,
+    })
+    recording.save("cuts", {"cuts": []})
+    recording.save("masks", {"masks": []})
+    recording.save("transcript", {"words": words("Bài học thử nghiệm.", 6, 9)})
+
+    render.render(recording, print)
+
+    report = recording.load("report")
+    assert report["problems"] == []
+    assert report["duration"] == pytest.approx(20.0, abs=0.15)
+    assert recording.load("cues")["offset"] == pytest.approx(4.0)
+    assert recording.load("cues")["cues"][0]["start"] == pytest.approx(10.0, abs=0.05)
+    assert (recording.renders / "final.mp4").is_file()
+    assert (recording.renders / "final.srt").is_file()
+
+
 def test_a_messy_folder_becomes_one_recording(tmp_path, monkeypatch):
     raw = tmp_path / "Video thô 'bài 1'"
     raw.mkdir()
