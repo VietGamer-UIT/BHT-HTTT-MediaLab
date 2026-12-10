@@ -90,11 +90,24 @@ Sau khi dựng, máy đọc lại toàn bộ video để tìm file hỏng, hình
 - Tên và khuôn mặt người tham gia được giữ nguyên, trừ khi bạn chọn che. Khi che, máy có thể sót mặt nhỏ hoặc mờ và không nhận ra tên người.
 - Công cụ mới được thử với bản ghi màn hình và buổi học trên Teams, chưa thử với video quay bảng thật.
 
-## Hướng phát triển
+## AI Explainer · beta
 
-Đợt training cuối kỳ 1 (20/12/2026 đến 03/01/2027) cần hai loại video cho mỗi môn: một video dài tổng quan lý thuyết và 2 đến 3 video ngắn từ 3 đến 5 phút để giải dạng bài tập. Bản hiện tại dựng được cả hai từ video quay sẵn.
+MediaLab hiện có workflow `bht-explainer` để làm video giải thích kiến thức bằng motion graphics, không cần quay người đứng giảng. Thành viên chuẩn bị lesson JSON đã duyệt, dữ liệu/nguồn, hình minh họa được phép sử dụng và audio nếu có.
 
-Bước tiếp theo là tạo video ngắn từ đề bài và lời giải mà không cần quay. Video dạng này dẫn người xem qua từng bước, nói tới số liệu nào thì làm nổi số liệu đó, có thanh tiến trình và phụ đề. Phần này chưa làm.
+Lệnh chạy trên máy đã cài dependencies:
+
+```powershell
+python -m tools.video.bht_lesson .\lesson.json --output .\renders\lesson.mp4 --srt .\renders\lesson.srt --write-inputs .\renders\render-inputs.json --render
+```
+
+Có ba chế độ voice:
+- `supplied_audio`: dùng file thu âm đã có, khai báo `voice_path`.
+- `local_piper`: tạo voice offline bằng Piper; bắt buộc chọn model tiếng Việt `vi_VN-...` đã cài và khai báo `voice_model`.
+- `silent`: chỉ dùng cho preview không lời.
+
+Output mặc định theo `output_profile`: `vertical_9_16`, `landscape_16_9` hoặc `square_1_1`. Chart phải lấy dữ liệu từ facts có provenance; asset phải có quyền sử dụng. Thời gian phụ đề được ước lượng theo script/voice duration, chưa phải forced alignment, nên thành viên phải đồng bộ và đọc lại trước khi đăng. Video chưa tự động upload.
+
+Workflow hiện ở mức beta; cần chạy và xem hết video trên Windows/RTX 4060, kiểm tra logo/font/subtitle thực tế và duyệt bởi Ban trước khi sử dụng rộng rãi.
 
 ## Tùy chọn
 
