@@ -347,7 +347,7 @@ def _write_srt(sections: list[dict[str, Any]], durations: list[float], output: P
         for sentence, weight in zip(sentences, weights):
             sentence_duration = duration * weight / total_weight
             cues.append(
-                f"{cue_index}\\n{stamp(sentence_cursor)} --> {stamp(sentence_cursor + sentence_duration)}\\n{sentence}"
+                f"{cue_index}\n{stamp(sentence_cursor)} --> {stamp(sentence_cursor + sentence_duration)}\n{sentence}"
             )
             cue_index += 1
             sentence_cursor += sentence_duration
@@ -456,6 +456,16 @@ def build_render_inputs(
     if audio_path:
         result["audio_path"] = audio_path
     return result
+
+
+def render_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Execute the existing local VideoCompose tool; never switch providers."""
+    from tools.video.video_compose import VideoCompose
+
+    result = VideoCompose().execute(payload)
+    if not result.success:
+        raise RuntimeError(result.error or "VideoCompose render thất bại.")
+    return result.data or {}
 
 
 def main() -> int:
