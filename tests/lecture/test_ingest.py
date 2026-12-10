@@ -54,7 +54,7 @@ def test_docx_extraction_rejects_invalid_or_image_only_documents(tmp_path):
     invalid.write_bytes(b"not a zip")
     image_only = tmp_path / "image-only.docx"
     with zipfile.ZipFile(image_only, "w") as archive:
-        archive.writestr("word/document.xml", "<document/>")
+        archive.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:sectPr/></w:body></w:document>')
 
     with pytest.raises(ValueError, match="hỏng"):
         extract_docx_text(invalid)
