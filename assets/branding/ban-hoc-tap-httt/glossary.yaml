@@ -1,0 +1,59 @@
+# Canonical BHT/MediaLab technical vocabulary.
+# Add aliases only when the correction is unambiguous in the subject context.
+terms:
+  - canonical: source footage
+    aliases: ["source footages"]
+  - canonical: source file
+    aliases: ["source files"]
+  - canonical: raw footage
+    aliases: []
+  - canonical: B-roll
+    aliases: ["B roll", "Broll"]
+  - canonical: jump cut
+    aliases: ["jumpcut", "jump cuts"]
+  - canonical: motion graphics
+    aliases: ["motion graphic"]
+  - canonical: voice-over
+    aliases: ["voice over", "voiceover"]
+  - canonical: screen recording
+    aliases: ["screenrecording"]
+  - canonical: thumbnail
+    aliases: ["thumb nail"]
+  - canonical: timeline
+    aliases: []
+  - canonical: storyboard
+    aliases: []
+  - canonical: rough cut
+    aliases: ["roughcut"]
+  - canonical: color grading
+    aliases: ["colour grading"]
+  - canonical: keyframe
+    aliases: ["key frame"]
+  - canonical: frame rate
+    aliases: ["framerate"]
+  - canonical: aspect ratio
+    aliases: []
+  - canonical: subtitle
+    aliases: ["subtitles"]
+  - canonical: caption
+    aliases: ["captions"]
+  - canonical: sound design
+    aliases: []
+  - canonical: retention
+    aliases: []
+  - canonical: workflow
+    aliases: ["work flow"]
+  - canonical: hook
+    aliases: []
+  - canonical: call to action
+    aliases: ["call-to-action", "CTA"]
+  - canonical: A/B test
+    aliases: ["AB test"]
+  - canonical: FFmpeg
+    aliases: ["FF Mpeg", "FF-MPEG"]
+  - canonical: Whisper
+    aliases: []
+  - canonical: ASR
+    aliases: ["A S R"]
+  - canonical: OCR
+    aliases: ["O C R"]
