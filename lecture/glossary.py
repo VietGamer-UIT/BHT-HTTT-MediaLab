@@ -35,11 +35,17 @@ def load_glossary(path: Path = GLOSSARY_PATH) -> list[dict[str, Any]]:
 def glossary_hotwords(user_terms: str = "", script_text: str = "", path: Path = GLOSSARY_PATH) -> str:
     """Build a restrained hotword hint list from user terms and terms present in the script."""
     selected = [value.strip() for value in re.split(r"[,;\n]+", user_terms) if value.strip()]
-    script_tokens = set(normalise_tokens(script_text))
+    script_tokens = normalise_tokens(script_text)
+
+    def contains_phrase(phrase: list[str]) -> bool:
+        if not phrase or len(phrase) > len(script_tokens):
+            return False
+        return any(script_tokens[index:index + len(phrase)] == phrase
+                   for index in range(len(script_tokens) - len(phrase) + 1))
+
     for entry in load_glossary(path):
         canonical = entry["canonical"]
-        tokens = normalise_tokens(canonical)
-        if tokens and any(token in script_tokens for token in tokens):
+        if contains_phrase(normalise_tokens(canonical)):
             selected.append(canonical)
     # Whisper expects a string, not an unbounded dump of the full glossary.
     unique = list(dict.fromkeys(selected))
