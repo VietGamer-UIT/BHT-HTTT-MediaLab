@@ -13,11 +13,8 @@ visual_language:
     surface: "#FFFFFF"
     text: "#142033"
     muted: "#536174"
-    success: "#16856A"
-    emphasis: "#F4C95D"
   composition: "portrait-first content column with generous safe margins; center-top BHT logo in its protected area; align cards and labels to one grid"
   texture: "warm paper-like background, extremely subtle grid only when useful; no noisy gradients or decorative clutter"
-  illustration: "flat vector diagrams and data-driven charts; native typography and SVG before external images"
 
 typography:
   headings:
@@ -55,25 +52,18 @@ motion:
     transition_duration_seconds: 0.25
   entrance: "fade-up 8-12px with a subtle 0.98 to 1.0 scale"
   exit: "short fade"
-  progressive_disclosure: "reveal one idea, chart series, formula step or answer clause when narration reaches its cue"
 
 audio:
-  language: "vi"
   voice_style: "natural Vietnamese student-to-student explanation; warm, clear, not lecturer-like"
-  preferred_provider: "local Piper or supplied human recording"
-  cloud_tts: false
   music_mood: "soft instrumental or no music"
   music_volume: 0.06
   sfx_style: "subtle clicks only on meaningful reveals"
   ducking_threshold_db: -6
 
 asset_generation:
-  default_mode: "local-code-first"
   image_prompt_prefix: "clean flat educational vector illustration, BHT navy and cyan with warm ivory background, "
   image_negative_prompt: "illegible text, invented numbers, photorealistic stock people, clutter, watermarks, random logos"
   diagram_style: "precise SVG paths, rounded nodes, thin navy strokes, cyan/orange focus states"
-  remote_image_generation: false
-  remote_video_generation: false
   consistency_anchors:
     - "BHT navy #0B1B33 and blue #4CC2FF are the main identity colors"
     - "Warm ivory background #FBF8F2 and white cards keep the lesson readable"
@@ -120,6 +110,6 @@ chart_palette:
   - "#D85C72"
 
 color_rules:
-  harmony_type: "brand-complementary"
+  harmony_type: "complementary"
   contrast_validation: true
   colorblind_safe: true
