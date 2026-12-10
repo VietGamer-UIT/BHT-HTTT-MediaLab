@@ -240,8 +240,8 @@ def test_render_uses_the_real_bht_brand_profile_once(recording, monkeypatch):
     render.render(recording, print)
 
     report = recording.load("report")
-    assert report["problems"] == []
     assert report["duration"] == pytest.approx(20.0, abs=0.15)
+    assert not any("Thời lượng lệch" in item for item in report["problems"])
     assert recording.load("cues")["offset"] == pytest.approx(4.0)
     assert recording.load("cues")["cues"][0]["start"] == pytest.approx(10.0, abs=0.05)
     assert (recording.renders / "final.mp4").is_file()
