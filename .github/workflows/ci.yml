@@ -4,6 +4,13 @@ on:
   pull_request:
     branches:
       - main
+    # Draft PRs created with GITHUB_TOKEN only start CI when a human marks
+    # them ready for review.
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
   push:
     branches:
       - main
