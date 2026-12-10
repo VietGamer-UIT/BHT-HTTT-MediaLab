@@ -2,11 +2,11 @@ name: lecture-edit
 version: "1.0"
 description: >
   Edits long-form student-led teaching, academic sessions and online training
-  (Microsoft Teams, screen recordings and classroom footage). Reads an optional
-  DOCX script as local reference context. Keeps nearly the whole session: removes
-  only dead air, waiting and technical trouble, hides requested participant tiles,
+  (Microsoft Teams, screen recordings and student-led classroom footage). Reads an optional
+  optional TXT, Markdown, PDF-with-text, DOCX, PPTX, ODT and other supported script files
+  only dead air, waiting and technical trouble, protects slide animation, suggests possible retakes for review, and hides requested participant tiles,
   levels the sound, adds branding, then prepares short clips and a package. Runs
-  locally through `python -m lecture`; an agent only improves the proposals.
+  locally through `python -m lecture`; output profiles support auto, 9:16, 16:9 and 1:1.
 category: talking_head
 stability: beta
 default_checkpoint_policy: guided
@@ -27,13 +27,13 @@ stages:
     checkpoint_required: true
     human_approval_default: false
     success_criteria:
-      - Transcript, screen activity and face tiles cover the whole recording
+      - Transcript, script context, screen activity and face tiles cover the whole recording
   - name: cuts
     skill: pipelines/lecture-edit/director
     checkpoint_required: true
     human_approval_default: true
     review_focus:
-      - Every enabled cut is dead air, waiting or technical trouble, never teaching
+      - Enabled cuts do not remove teaching or slide animation; duplicate/CTA proposals stay disabled until reviewed
   - name: privacy
     skill: pipelines/lecture-edit/director
     checkpoint_required: true
@@ -57,4 +57,4 @@ stages:
     checkpoint_required: true
     human_approval_default: true
     success_criteria:
-      - Video, subtitles, thumbnail, text and clips are in renders/package
+      - Video, subtitles, clean scored thumbnail, post copy, QA manifest and optional clips are in renders/package
