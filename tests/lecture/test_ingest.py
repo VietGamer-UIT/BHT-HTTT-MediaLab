@@ -235,7 +235,6 @@ def test_media_inventory_ingests_multiple_script_formats_and_keeps_them_out_of_c
     assert not is_document_path(source / "source.mp4")
 
 
-@pytest.mark.skipif(not __import__("importlib").util.find_spec("pypdf"), reason="pypdf is not installed")
 def test_pdf_with_text_layer_is_extracted(tmp_path):
     from pypdf import PdfWriter
     from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
