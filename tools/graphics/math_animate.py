@@ -94,7 +94,7 @@ _ALLOWED_IMPORT_ROOTS = frozenset({
 _BLOCKED_ATTRS = _BLOCKED_IMPORTS | frozenset({
     "posix", "nt", "io", "_io", "ctypeslib", "load", "loadtxt", "genfromtxt",
     "fromfile", "tofile", "memmap", "save", "savez", "savez_compressed",
-    "savetxt", "DataSource", "datasets", "misc", "testing", "f2py",
+    "savetxt", "open_memmap", "DataSource", "datasets", "misc", "testing", "f2py",
     "distutils", "get_type_hints", "ForwardRef", "evaluate_forward_ref",
     "Formatter",
 })
