@@ -96,10 +96,13 @@ def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
     if name == "options":
         kind = data.get("type") if data.get("type") in ("board", "paper", "slides", "other") else "board"
         # The club's slides already carry the logo.
-        logo = data.get("logo", "" if kind == "slides" else "top-right")
+        logo = data.get("logo", "" if kind == "slides" else "top-center")
         if logo not in ("", "top-left", "top-center", "top-right", "bottom-left", "bottom-right"):
             raise ValueError("Vị trí logo không hợp lệ.")
-        result = {"type": kind, "logo": logo, "cards": True,
+        output_ratio = data.get("output_ratio", "auto")
+        if output_ratio not in ("auto", "vertical", "landscape", "square"):
+            raise ValueError("Tỷ lệ video chỉ được chọn tự động, dọc 9:16, ngang 16:9 hoặc vuông 1:1.")
+        result = {"type": kind, "logo": logo, "output_ratio": output_ratio, "cards": True,
                   "pace": "tight" if data.get("pace") == "tight" else "full",
                   "hide": data.get("hide") is True, "consent": data.get("consent") is True,
                   "terms": str(data.get("terms", ""))[:500]}
