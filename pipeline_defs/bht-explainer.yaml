@@ -85,7 +85,7 @@ stages:
     skill: pipelines/bht-explainer/asset-director
     required_artifacts_in: [script, scene_plan]
     produces: [asset_manifest]
-    tools_available: [diagram_gen, math_animate, code_snippet]
+    tools_available: []
     checkpoint_required: true
     human_approval_default: true
     review_focus:
