@@ -18,7 +18,7 @@ Trong repo BHT, mở **Settings → Actions → General → Workflow permissions
 
 1. Mở draft PR do workflow tạo và xem toàn bộ Files changed.
 2. Kiểm tra xem thay đổi upstream có ảnh hưởng pipeline `lecture-edit`, branding, bộ cài Windows hoặc các dependency BHT không.
-3. Khi sẵn sàng chạy kiểm thử, bấm **Ready for review**. CI được cấu hình chạy ở sự kiện này vì PR được tạo bằng `GITHUB_TOKEN` không tự kích hoạt workflow `pull_request`.
+3. Khi đã xem diff và sẵn sàng chạy kiểm thử, bấm **Ready for review**. PR do `GITHUB_TOKEN` tạo có thể khiến các lần chạy từ sự kiện mở/cập nhật PR phải chờ phê duyệt; sự kiện `ready_for_review` do người dùng thao tác là đường kích hoạt CI rõ ràng sau bước review.
 4. Chỉ merge sau khi CI xanh và người phụ trách đã xem diff. Không bật auto-merge.
 
 Nếu workflow được chạy lại khi PR đã mở, action sẽ cập nhật cùng PR và đưa nó về draft để đội tiếp tục duyệt. Sau mỗi lần cập nhật, bấm **Ready for review** lại để chạy CI.
