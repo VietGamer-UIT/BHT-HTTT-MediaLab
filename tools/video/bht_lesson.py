@@ -11,6 +11,8 @@ from __future__ import annotations
 import argparse
 import json
 import re
+
+import yaml
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -83,7 +85,12 @@ def _prepare_voice(lesson: dict[str, Any], lesson_dir: Path) -> tuple[str | None
     if voice_mode == "local_piper":
         model = str(lesson.get("voice_model") or "").strip()
         if not model:
-            raise ValueError("voice_mode=local_piper cần khai báo voice_model.")
+            brand_path = ROOT / "assets" / "branding" / "ban-hoc-tap-httt" / "brand.yaml"
+            brand_data = yaml.safe_load(brand_path.read_text(encoding="utf-8")) if brand_path.is_file() else {}
+            model = str((brand_data or {}).get("narration", {}).get("voice") or "").strip()
+        if not model:
+            raise ValueError("Không tìm thấy voice tiếng Việt mặc định trong BHT brand profile; khai báo voice_model trong lesson.")
+
         model_name = Path(model).name.casefold()
         if not model_name.startswith("vi_vn-"):
             raise ValueError(
