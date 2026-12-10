@@ -7,7 +7,7 @@ Use an installed local runtime that can be validated: HyperFrames, Remotion or t
 - Use the approved `bht-educational-motion` playbook and BHT brand profile.
 - Apply official intro/outro and center-top logo once through the brand composition layer.
 - Render 1080×1920, 1920×1080 or 1080×1080 at 30 fps as approved.
-- Include Vietnamese subtitles, narration audio and optional local BGM.
+- Include Vietnamese subtitles and narration audio. A separate BGM track is not mixed by the lesson adapter yet; use only a pre-mixed, approved local narration file until a dedicated audio-mix stage exists.
 - Render charts, labels and formulas from structured data and true text, not rasterized generated text.
 
 ## Before render
