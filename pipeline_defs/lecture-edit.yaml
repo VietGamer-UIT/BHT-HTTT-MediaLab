@@ -1,12 +1,15 @@
 name: lecture-edit
 version: "1.0"
 description: >
-  Edits long-form student-led teaching, academic sessions and online training
-  (Microsoft Teams, screen recordings and student-led classroom footage). Reads an optional
-  optional TXT, Markdown, PDF-with-text, DOCX, PPTX, ODT and other supported script files
-  only dead air, waiting and technical trouble, protects slide animation, suggests possible retakes for review, and hides requested participant tiles,
-  levels the sound, adds branding, then prepares short clips and a package. Runs
-  locally through `python -m lecture`; output profiles support auto, 9:16, 16:9 and 1:1.
+  Edits student-led teaching, academic sessions and online training from video
+  footage or screen recordings. Reads optional scripts in TXT, Markdown, PDF
+  with a text layer, DOCX, PPTX, ODT, RTF and other supported formats. Keeps
+  teaching content intact, removes or speeds up reviewed dead air, preserves
+  changing slide animations, and suggests repeated sentences or CTAs for human
+  review without cutting them automatically. Supports vertical 9:16, landscape
+  16:9 and square 1:1 output, BHT branding, subtitles, scored clean thumbnails,
+  optional short clips and a local QA manifest. Runs on the member's computer
+  through `python -m lecture`; publication still requires human approval.
 category: talking_head
 stability: beta
 default_checkpoint_policy: guided
