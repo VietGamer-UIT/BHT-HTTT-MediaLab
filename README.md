@@ -76,7 +76,7 @@ Công cụ **không tự đăng** lên YouTube, Facebook hoặc TikTok. Thành v
 
 ## Nguồn mã và giấy phép
 
-BHT MediaLab được phát triển dựa trên [OpenMontage](https://github.com/OpenMontageInc/OpenMontage), giữ lại lịch sử và attribution của dự án nguồn. Đây là repository phục vụ BHT, không phải bản phát hành chính thức của OpenMontage.
+BHT MediaLab được phát triển dựa trên [OpenMontage](https://github.com/OpenMontageInc/OpenMontage), giữ lại lịch sử và attribution của dự án nguồn. Đây là repository phục vụ BHT, không phải bản phát hành chính thức của OpenMontage. Nội dung README gốc của dự án nguồn được giữ nguyên tại [README_OPENMONTAGE.md](README_OPENMONTAGE.md).
 
 Mã nguồn được phân phối theo [GNU AGPL-3.0](LICENSE). Khi phân phối bản sửa đổi hoặc cung cấp dịch vụ qua mạng, cần tuân thủ các nghĩa vụ của giấy phép. Tài liệu và kiến trúc gốc OpenMontage vẫn được giữ trong repository.
 
