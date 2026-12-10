@@ -102,7 +102,7 @@ python -m tools.video.bht_lesson .\lesson.json --output .\renders\lesson.mp4 --s
 
 Có ba chế độ voice:
 - `supplied_audio`: dùng file thu âm đã có, khai báo `voice_path`.
-- `local_piper`: tạo voice offline bằng Piper; bắt buộc chọn model tiếng Việt `vi_VN-...` đã cài và khai báo `voice_model`.
+- `local_piper`: tạo voice offline bằng Piper; mặc định dùng voice tiếng Việt trong BHT brand profile. Có thể override bằng `voice_model` khác bắt đầu `vi_VN-`.
 - `silent`: chỉ dùng cho preview không lời.
 
 ### Cài voice offline Piper (tùy chọn)
