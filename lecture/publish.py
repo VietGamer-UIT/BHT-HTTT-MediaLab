@@ -169,7 +169,7 @@ def _clock(seconds: float) -> str:
 def build_package(project: Project, log: Log) -> Path:
     """Everything needed to upload by hand, in one folder."""
     log("Đóng gói")
-    text, colors = project.load("publish"), _colors(project)
+    text = project.load("publish")
     folder = project.renders / "package"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
