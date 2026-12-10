@@ -20,7 +20,7 @@ Nếu chưa có footage được phép sử dụng, hoãn tình huống thứ ha
 - [ ] Xác định thành viên và máy thử (Windows 10/11 x64).
 - [ ] Ghi CPU, RAM, GPU, dung lượng trống và phiên bản Windows.
 - [ ] Tạo một bản sao video test ngắn, không chứa dữ liệu không liên quan.
-- [ ] Xác nhận quyền dùng dữ liệu thử và nơi lưu file local; không mặc định có giảng viên trong video.
+- [ ] Xác nhận quyền dùng dữ liệu thử và nơi lưu file local; không giả định có giảng viên trong video.
 - [ ] Tải ZIP từ repository chính thức; không yêu cầu thành viên cài Git/GitHub hoặc tự sửa code.
 
 ## Kịch bản thử
