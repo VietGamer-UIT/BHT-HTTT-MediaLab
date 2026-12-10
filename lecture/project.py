@@ -15,7 +15,8 @@ from lib.paths import PROJECTS_DIR
 from lib.pipeline_loader import load_pipeline
 
 PIPELINE = "lecture-edit"
-FAST = 8  # silent writing plays at this speed
+FAST = 8  # legacy action='fast' means x8 unless an explicit speed is stored
+SPEEDS = (2, 4, 8)
 FPS = 30  # every cut lands on this grid, so picture and sound stay aligned
 
 
@@ -139,9 +140,8 @@ class Project:
     def keeps(self) -> list[tuple[int, int, int]]:
         """Kept ranges as (first frame, end frame, speed) of the source, at FPS."""
         total = int(self.load("source")["duration"] * FPS)
-        cuts = [c for c in self.load("cuts", {"cuts": []})["cuts"] if c["enabled"]]
-        fast = [(round(c["start"] * FPS), round(c["end"] * FPS)) for c in cuts if c.get("action") == "fast"]
-        return speed_up(keep_ranges(total, [(c["start"], c["end"]) for c in cuts if c.get("action") != "fast"]), fast)
+        cuts = self.load("cuts", {"cuts": []})["cuts"]
+        return keeps_from_cuts(total, cuts)
 
 
 def keep_ranges(total: int, cuts: Iterable[tuple[float, float]]) -> list[tuple[int, int]]:
@@ -155,20 +155,123 @@ def keep_ranges(total: int, cuts: Iterable[tuple[float, float]]) -> list[tuple[i
     return [(a, b) for a, b in result if b > a]
 
 
-def speed_up(keeps: list[tuple[int, int]], fast: list[tuple[int, int]]) -> list[tuple[int, int, int]]:
-    """Split the kept ranges so that each `fast` stretch plays at FAST times the speed."""
-    result = []
-    for a, b in keeps:
-        for start, end in sorted(fast):
-            start, end = max(a, start), min(b, end)
-            if end - start < FPS:
+
+def merge_intervals(intervals: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Merge overlapping or adjacent half-open frame intervals."""
+    merged: list[list[int]] = []
+    for start, end in sorted((int(a), int(b)) for a, b in intervals if b > a):
+        if merged and start <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return [(start, end) for start, end in merged]
+
+
+def subtract_intervals(intervals: Iterable[tuple], blocked: Iterable[tuple[int, int]]) -> list[tuple]:
+    """Subtract blocked frame intervals while preserving any interval metadata."""
+    exclusions = merge_intervals(blocked)
+    result: list[tuple] = []
+    for interval in sorted(intervals, key=lambda item: (item[0], item[1])):
+        start, end, *metadata = interval
+        cursor = int(start)
+        end = int(end)
+        for left, right in exclusions:
+            if right <= cursor:
                 continue
-            if start > a:
-                result.append((a, start, 1))
-            result.append((start, end, FAST))
-            a = end
-        if b > a:
-            result.append((a, b, 1))
+            if left >= end:
+                break
+            if left > cursor:
+                result.append((cursor, min(left, end), *metadata))
+            cursor = max(cursor, right)
+            if cursor >= end:
+                break
+        if cursor < end:
+            result.append((cursor, end, *metadata))
+    return result
+
+
+def _normalise_fast(fast: Iterable[tuple]) -> list[tuple[int, int, int]]:
+    """Normalize legacy (start, end) and explicit (start, end, speed) intervals."""
+    rows: list[tuple[int, int, int]] = []
+    for item in fast:
+        if len(item) == 2:
+            start, end = item
+            speed = FAST
+        elif len(item) >= 3:
+            start, end, speed = item[:3]
+        else:
+            raise ValueError("Đoạn tua nhanh cần có mốc bắt đầu và kết thúc.")
+        if type(speed) is not int or speed not in SPEEDS:
+            raise ValueError(f"Tốc độ tua nhanh chỉ được chọn x2, x4 hoặc x8 (nhận {speed!r}).")
+        start, end = int(start), int(end)
+        if end > start:
+            rows.append((start, end, speed))
+
+    merged: list[list[int]] = []
+    for start, end, speed in sorted(rows):
+        if merged and start < merged[-1][1]:
+            if speed != merged[-1][2]:
+                raise ValueError("Hai đoạn tua nhanh chồng lấn nhưng chọn tốc độ khác nhau. Hãy chỉnh lại mốc thời gian.")
+            merged[-1][1] = max(merged[-1][1], end)
+        elif merged and start == merged[-1][1] and speed == merged[-1][2]:
+            merged[-1][1] = end
+        else:
+            merged.append([start, end, speed])
+    return [(start, end, speed) for start, end, speed in merged]
+
+
+def keeps_from_cuts(total: int, cuts: list[dict[str, Any]]) -> list[tuple[int, int, int]]:
+    """Build the final timeline. Explicit keep overrides cut/fast; cut wins over fast."""
+    enabled = [cut for cut in cuts if cut.get("enabled", True)]
+    removed: list[tuple[int, int]] = []
+    overrides: list[tuple[int, int]] = []
+    fast: list[tuple[int, int, int]] = []
+
+    for cut in enabled:
+        start = max(0, round(float(cut["start"]) * FPS))
+        end = min(total, round(float(cut["end"]) * FPS))
+        if end <= start:
+            continue
+        action = cut.get("action", "cut")
+        if action == "keep":
+            overrides.append((start, end))
+        elif action == "cut":
+            removed.append((start, end))
+        elif action == "fast":
+            fast.append((start, end, cut.get("speed", FAST)))
+        else:
+            raise ValueError(f"Cách xử lý đoạn không hợp lệ: {action!r}")
+
+    overrides = merge_intervals(overrides)
+    removed = subtract_intervals(merge_intervals(removed), overrides)
+    fast = subtract_intervals(fast, overrides)
+    fast = subtract_intervals(fast, removed)
+    normalized_fast = _normalise_fast(fast)
+
+    keeps = keep_ranges(total, [(start / FPS, end / FPS) for start, end in removed])
+    return speed_up(keeps, normalized_fast)
+
+
+def speed_up(keeps: list[tuple[int, int]], fast: list[tuple]) -> list[tuple[int, int, int]]:
+    """Split kept ranges into normal-speed and explicitly sped-up frame ranges.
+
+    Two-item legacy intervals retain the historical x8 behavior.
+    """
+    result: list[tuple[int, int, int]] = []
+    intervals = _normalise_fast(fast)
+    for start_keep, end_keep in keeps:
+        cursor = start_keep
+        for start, end, speed in intervals:
+            if end <= cursor or start >= end_keep:
+                continue
+            first, last = max(cursor, start), min(end_keep, end)
+            if first > cursor:
+                result.append((cursor, first, 1))
+            if last > first:
+                result.append((first, last, speed))
+                cursor = last
+        if end_keep > cursor:
+            result.append((cursor, end_keep, 1))
     return result
 
 

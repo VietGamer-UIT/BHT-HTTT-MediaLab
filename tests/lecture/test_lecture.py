@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from lecture import analyze, cuts, join, project as project_module, render, server, stages, verify
-from lecture.project import FPS, Project, keep_ranges, to_output
+from lecture.project import FPS, Project, frames_of, keep_ranges, keeps_from_cuts, speed_of, speed_up, to_output
 
 VOICE, ROOM = -20.0, -65.0
 
@@ -50,6 +50,45 @@ def test_fast_stretches_keep_every_later_moment_in_place():
     assert to_output(keeps, 100 / FPS) == pytest.approx(100 / FPS)
     assert to_output(keeps, 500 / FPS) == pytest.approx(150 / FPS)
     assert to_output(keeps, 29_999 / FPS) == pytest.approx((length - 1) / FPS)
+
+
+
+def test_speed_controls_support_x2_x4_x8_and_legacy_fast_defaults_to_x8():
+    keeps = speed_up(
+        [(0, 1200)],
+        [(100, 200, 2), (300, 500, 4), (700, 900, 8), (1000, 1050)],
+    )
+    assert keeps == [
+        (0, 100, 1), (100, 200, 2), (200, 300, 1), (300, 500, 4),
+        (500, 700, 1), (700, 900, 8), (900, 1000, 1), (1000, 1050, 8),
+        (1050, 1200, 1),
+    ]
+    assert [speed_of(k) for k in keeps] == [1, 2, 1, 4, 1, 8, 1, 8, 1]
+    assert frames_of((100, 200, 2)) == 50
+    assert frames_of((300, 500, 4)) == 50
+    assert frames_of((700, 900, 8)) == 25
+    assert frames_of((1000, 1050, 8)) == 7
+    assert to_output(keeps, 150 / FPS) == pytest.approx(125 / FPS)
+    assert to_output(keeps, 400 / FPS) == pytest.approx(275 / FPS)
+
+
+def test_keep_action_overrides_cut_and_speed_is_segment_local():
+    keeps = keeps_from_cuts(100, [
+        {"start": 10 / FPS, "end": 20 / FPS, "enabled": True, "action": "cut"},
+        {"start": 15 / FPS, "end": 17 / FPS, "enabled": True, "action": "keep"},
+        {"start": 30 / FPS, "end": 40 / FPS, "enabled": True, "action": "fast", "speed": 2},
+        {"start": 40 / FPS, "end": 50 / FPS, "enabled": True, "action": "fast"},
+        {"start": 60 / FPS, "end": 70 / FPS, "enabled": False, "action": "cut"},
+    ])
+    assert keeps == [
+        (0, 10, 1), (15, 17, 1), (20, 30, 1),
+        (30, 40, 2), (40, 50, 8), (50, 100, 1),
+    ]
+
+
+def test_conflicting_overlapping_fast_speeds_are_rejected():
+    with pytest.raises(ValueError, match="chồng lấn"):
+        speed_up([(0, 100)], [(10, 60, 2), (50, 80, 4)])
 
 
 def test_cuts_remove_dead_air_and_trouble_but_not_teaching():
@@ -141,8 +180,10 @@ def test_gate_needs_consent_and_order(recording):
 
 
 def test_every_kind_of_video_gets_the_intro_but_slides_get_no_logo(recording):
-    made = {k: stages.clean(recording, "options", {"type": k}) for k in ("board", "paper", "slides", "other")}
-    assert all(m["cards"] for m in made.values())
+    made = {k: stages.clean(recording, "options", {"type": k, "cards": False, "branding": False})
+            for k in ("board", "paper", "slides", "other")}
+    assert all(m["cards"] is True for m in made.values())
+    assert all("branding" not in m for m in made.values())
     assert [k for k, m in made.items() if not m["logo"]] == ["slides"]
 
 
@@ -154,14 +195,18 @@ def no_download(monkeypatch):
 
 def test_render_matches_the_cut_list_and_hides_the_mask(recording, monkeypatch, tmp_path):
     monkeypatch.setattr(render, "scan", lambda *_: (np.zeros(0), []))
-    recording.save("cuts", {"cuts": [{"start": 2, "end": 5.5, "enabled": True}, {"start": 8, "end": 9, "enabled": False},
-                                     {"start": 9.2, "end": 11.6, "enabled": True, "action": "fast"}]})
+    recording.save("cuts", {"cuts": [
+        {"start": 2, "end": 5.5, "enabled": True, "action": "cut"},
+        {"start": 8, "end": 9, "enabled": False, "action": "cut"},
+        {"start": 0.5, "end": 1.5, "enabled": True, "action": "fast", "speed": 2},
+        {"start": 9.2, "end": 11.6, "enabled": True, "action": "fast", "speed": 4},
+    ]})
     recording.save("masks", {"masks": [{"x": 0.5, "y": 0, "w": 0.5, "h": 0.5, "start": 0, "end": 12, "enabled": True}]})
     recording.save("transcript", {"words": words("một hai ba.", 6, 9)})
     recording.work.mkdir()
-    render.render(recording, print)
+    render.render(recording, print, _brand_loader=lambda: None)
     report = recording.load("report")
-    assert report["problems"] == [] and report["duration"] == pytest.approx(6.4, abs=0.1)
+    assert report["problems"] == [] and report["duration"] == pytest.approx(6.2, abs=0.1)
     # The checks must also catch a bad video: cut a word out and drop the sound.
     recording.save("transcript", {"words": words("một hai ba.", 6, 9) + words("mất rồi.", 3, 4)})
     final = recording.renders / "final.mp4"
@@ -224,6 +269,50 @@ def test_hiding_people_is_opt_in(recording, monkeypatch):
     assert stages.advance(recording, print) == "cuts"
     stages.approve(recording, "cuts")
     assert stages.advance(recording, print) == "render"
+
+
+
+def test_cuts_accept_only_x2_x4_x8_and_keep_legacy_fast_at_x8(recording):
+    cleaned = stages.clean(recording, "cuts", {"cuts": [
+        {"start": 1, "end": 2, "enabled": True, "action": "fast", "speed": 2},
+        {"start": 3, "end": 4, "enabled": True, "action": "fast", "speed": 4},
+        {"start": 5, "end": 6, "enabled": True, "action": "fast"},
+        {"start": 7, "end": 8, "enabled": True, "action": "keep"},
+        {"start": 9, "end": 10, "enabled": True, "action": "cut"},
+    ]})
+    assert [row.get("speed") for row in cleaned["cuts"][:3]] == [2, 4, 8]
+    assert [row["action"] for row in cleaned["cuts"]] == ["fast", "fast", "fast", "keep", "cut"]
+    with pytest.raises(ValueError, match="x2, x4 hoặc x8"):
+        stages.clean(recording, "cuts", {"cuts": [
+            {"start": 1, "end": 2, "enabled": True, "action": "fast", "speed": 3}
+        ]})
+    with pytest.raises(ValueError, match="chồng lấn"):
+        stages.clean(recording, "cuts", {"cuts": [
+            {"start": 1, "end": 4, "enabled": True, "action": "fast", "speed": 2},
+            {"start": 3, "end": 5, "enabled": True, "action": "fast", "speed": 4},
+        ]})
+
+
+def test_bht_brand_validation_requires_logo_intro_and_outro(tmp_path):
+    profile = tmp_path / "brand.yaml"
+    logo = tmp_path / "logo.png"
+    intro = tmp_path / "intro.mp4"
+    outro = tmp_path / "outro.mp4"
+    profile.write_text("name: Ban Học tập\n", encoding="utf-8")
+    for path in (logo, intro, outro):
+        path.write_bytes(b"fixture")
+    brand = {
+        "name": "Ban Học tập",
+        "department": "Khoa Hệ thống Thông tin",
+        "profile_path": str(profile),
+        "logo_path": str(logo),
+        "intro": {"enabled": True, "seconds": 4, "video": "intro.mp4"},
+        "outro": {"enabled": True, "seconds": 4, "video": "outro.mp4"},
+    }
+    assert render.validate_bht_brand(brand) is brand
+    outro.unlink()
+    with pytest.raises(RuntimeError, match="outro"):
+        render.validate_bht_brand(brand)
 
 
 def test_edited_numbers_cannot_reach_ffmpeg_as_text(recording):
