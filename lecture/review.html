@@ -105,25 +105,40 @@ const VIEWS={
    const cut=!keep&&active.some(c=>(c.action||"cut")==="cut");
    const fast=!keep&&!cut?active.find(c=>c.action==="fast"):null;
    video.playbackRate=fast?Number(fast.speed||8):1;
-   if(cut)video.currentTime=Math.max(...active.filter(c=>(c.action||"cut")==="cut").map(c=>c.end));
+   if(cut){
+    const end=Math.max(...active.filter(c=>(c.action||"cut")==="cut").map(c=>c.end));
+    const nextKeep=d.cuts.filter(c=>c.enabled&&c.action==="keep"&&c.start>video.currentTime&&c.start<end&&c.end>video.currentTime).reduce((n,c)=>Math.min(n,c.start),end);
+    video.currentTime=nextKeep;
+   }
   };
   const head=h("p",{className:"num"}),list=h("div",{className:"list"});
   function sum(){
-   const rows=d.cuts.filter(c=>c.enabled&&Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.end>c.start);
-   const points=[0,total,...rows.flatMap(c=>[Math.max(0,c.start),Math.min(total,c.end)])].sort((a,b)=>a-b);
-   let shortened=0;
+   const totalFrames=Math.floor(total*30);
+   const rows=d.cuts.filter(c=>c.enabled&&Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.end>c.start)
+    .map(c=>({...c,start:Math.max(0,Math.min(totalFrames,Math.round(c.start*30))),end:Math.max(0,Math.min(totalFrames,Math.round(c.end*30)))}))
+    .filter(c=>c.end>c.start);
+   const points=[...new Set([0,totalFrames,...rows.flatMap(c=>[c.start,c.end])])].sort((a,b)=>a-b);
+   const segments=[];
+   let conflict=false;
    for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i];
     if(b<=a)continue;
     const active=rows.filter(c=>c.start<b&&c.end>a);
-    if(active.some(c=>c.action==="keep"))continue;
-    if(active.some(c=>(c.action||"cut")==="cut"))shortened+=b-a;
-    else{
-     const fast=active.find(c=>c.action==="fast");
-     if(fast){const speed=Number(fast.speed||8);shortened+=(b-a)*(1-1/speed)}
-    }
+    const keep=active.some(c=>c.action==="keep");
+    const cut=!keep&&active.some(c=>(c.action||"cut")==="cut");
+    const fasts=!keep&&!cut?active.filter(c=>c.action==="fast"):[];
+    const speeds=[...new Set(fasts.map(c=>Number(c.speed||8)))];
+    if(speeds.length>1){conflict=true;continue}
+    const mode=keep?"keep":cut?"cut":speeds.length?"fast":"normal";
+    const speed=speeds[0]||1;
+    const last=segments[segments.length-1];
+    if(last&&last.mode===mode&&last.speed===speed)last.end=b;
+    else segments.push({start:a,end:b,mode,speed});
    }
-   head.textContent=`Rút ngắn ${span(shortened)} trong ${span(total)}, còn ${span(total-shortened)}.`;
+   if(conflict){head.textContent="Có đoạn tua nhanh chồng lấn nhưng khác tốc độ. Hãy chỉnh lại mốc thời gian.";return}
+   const outputFrames=segments.reduce((sum,s)=>sum+(s.mode==="cut"?0:s.mode==="fast"?Math.ceil((s.end-s.start)/s.speed):s.end-s.start),0);
+   const shortened=(totalFrames-outputFrames)/30;
+   head.textContent="Rút ngắn "+span(shortened)+" trong "+span(totalFrames/30)+", còn "+span(outputFrames/30)+".";
   }
   let kind="all",sel;
   const KIND={silence:"Khoảng lặng",waiting:"Chờ, giải lao",technical:"Lỗi kỹ thuật",manual:"Tự thêm"};
