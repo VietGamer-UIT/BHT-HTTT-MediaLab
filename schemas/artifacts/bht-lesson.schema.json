@@ -449,20 +449,6 @@
           "voice_path"
         ]
       }
-    },
-    {
-      "if": {
-        "properties": {
-          "voice_mode": {
-            "const": "local_piper"
-          }
-        }
-      },
-      "then": {
-        "required": [
-          "voice_model"
-        ]
-      }
     }
   ]
 }
