@@ -1,0 +1,143 @@
+name: OpenMontage upstream sync
+
+on:
+  schedule:
+    # Every Monday at 09:17 Viet Nam time (02:17 UTC).
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+
+# Keep write access limited to the workflow that opens the PR.
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: openmontage-upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Prepare upstream update PR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out BHT main
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Fetch OpenMontage upstream
+        run: |
+          git remote add upstream https://github.com/OpenMontageInc/OpenMontage.git
+          git fetch --no-tags upstream main
+
+      - name: Check for updates and protect BHT-specific files
+        id: guard
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "has_updates=false" >> "$GITHUB_OUTPUT"
+            echo "OpenMontage upstream is already included in BHT main." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if ! merge_base="$(git merge-base HEAD upstream/main)"; then
+            echo "::error::BHT main and OpenMontage main no longer share a Git history."
+            exit 1
+          fi
+
+          mapfile -t changed_files < <(git diff --name-only "$merge_base...upstream/main")
+          protected_files=()
+
+          for path in "${changed_files[@]}"; do
+            case "$path" in
+              .env.example|.gitignore|AGENT_GUIDE.md|config.yaml|edit.cmd|setup.cmd|setup.ps1|requirements-lecture.txt|lib/branding.py|lib/config_model.py|lib/models.py|skills/INDEX.md|tests/conftest.py|tests/contracts/test_runtime_presentation_contract.py|tests/lib/test_branding.py|tests/tools/test_transcriber_device_selection.py|tools/analysis/transcriber.py|tools/audio/piper_tts.py|tools/video/video_compose.py|.github/CODEOWNERS|.github/FUNDING.yml|.github/ISSUE_TEMPLATE/config.yml|.github/README.md|.github/workflows/ci.yml|.github/workflows/upstream-sync.yml|docs/UPSTREAM_SYNC.md|pipeline_defs/lecture-edit.yaml|remotion-composer/src/BrandCard.tsx|assets/branding/ban-hoc-tap-httt/*|lecture/*|skills/pipelines/lecture-edit/*|tests/lecture/*)
+                protected_files+=("$path")
+                ;;
+            esac
+          done
+
+          if (("${#protected_files[@]}" > 0)); then
+            {
+              echo "## Upstream sync paused: BHT-owned files changed"
+              echo
+              echo "No merge or pull request was created. Review these paths manually:"
+              printf -- '- `%s`\\n' "${protected_files[@]}"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=Protected BHT files changed::OpenMontage touched files customized by BHT. Manual review is required."
+            exit 1
+          fi
+
+          echo "has_updates=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "## OpenMontage updates found"
+            echo
+            echo "- Common ancestor: `$merge_base`"
+            echo "- Upstream head: `$(git rev-parse upstream/main)`"
+            echo "- Changed files: ${#changed_files[@]}"
+            echo "- BHT-owned paths: unchanged"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Merge upstream into the temporary workspace
+        if: steps.guard.outputs.has_updates == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if ! git merge --no-ff --no-edit upstream/main; then
+            conflicts="$(git diff --name-only --diff-filter=U || true)"
+            git merge --abort || true
+            {
+              echo "## Upstream sync paused: merge conflict"
+              echo
+              echo "No pull request was created. Resolve these paths manually:"
+              if [[ -n "$conflicts" ]]; then
+                printf '%s\\n' "$conflicts" | sed 's/^/- `/' | sed 's/$/`/'
+              else
+                echo "- Git reported a merge failure without listing unmerged paths."
+              fi
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Open or update a draft pull request
+        if: steps.guard.outputs.has_updates == 'true'
+        id: cpr
+        uses: peter-evans/create-pull-request@v8.1.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          base: main
+          branch: automation/openmontage-upstream-sync
+          delete-branch: true
+          draft: always-true
+          title: "chore(sync): merge OpenMontage upstream"
+          commit-message: "chore(sync): merge OpenMontage upstream"
+          body: |
+            ## OpenMontage upstream update
+
+            This pull request was prepared by the scheduled BHT upstream-sync workflow.
+
+            - **Source:** https://github.com/OpenMontageInc/OpenMontage
+            - **Target:** `main`
+            - BHT-specific paths are checked before merging.
+            - Merge conflicts stop the workflow; they are never auto-resolved.
+            - This pull request is intentionally kept as a draft. Review the diff, then mark it **Ready for review** to run the BHT CI workflow.
+
+            **Do not enable auto-merge for this pull request.** The BHT team must review framework changes against the lecture workflow and Windows installer.
+
+      - name: Record pull request result
+        if: steps.guard.outputs.has_updates == 'true'
+        env:
+          PR_URL: ${{ steps.cpr.outputs.pull-request-url }}
+          PR_OPERATION: ${{ steps.cpr.outputs.pull-request-operation }}
+        run: |
+          {
+            echo "## Pull request result"
+            echo
+            echo "- Operation: ${PR_OPERATION:-none}"
+            echo "- URL: ${PR_URL:-No PR was created (there may be no file changes).}"
+          } >> "$GITHUB_STEP_SUMMARY"
