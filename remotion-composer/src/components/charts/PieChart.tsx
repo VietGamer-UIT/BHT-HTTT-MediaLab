@@ -289,11 +289,10 @@ export const PieChart: React.FC<PieChartProps> = ({
                     y={legendY + 6 * fontScale}
                     fill={textColor}
                     fontFamily={fontFamily}
-                    fontSize={22}
+                    fontSize={18 * fontScale}
                     fontWeight={400}
                     opacity={0.6}
                     textAnchor="end"
-                    
                   >
                     {slice.percentage.toFixed(1)}%
                   </text>
