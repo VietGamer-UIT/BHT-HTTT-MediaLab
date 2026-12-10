@@ -37,7 +37,11 @@ Pipeline `lecture-edit` chạy trên máy Windows của thành viên. Trang duy�
 
 Intro/outro chính thức của Ban Học tập được thêm vào video thành phẩm. Logo mặc định ở chính giữa phía trên với safe zone; video slide có thể tắt watermark để không che nội dung đã có nhận diện. Tỷ lệ đầu ra hỗ trợ tự nhận diện, dọc 9:16, ngang 16:9 và vuông 1:1.
 
-## Định dạng tài liệu kịch bản\n\nMediaLab đọc nội dung văn bản từ `.txt`, `.md`, `.markdown`, `.rst`, `.tex`, `.csv`, `.tsv`, `.json`, `.yaml`, `.yml`, `.srt`, `.vtt`, `.rtf`, `.html`, `.htm`, `.docx`, `.docm`, `.pptx`, `.pptm`, `.odt` và `.pdf` có text layer. Tài liệu được đọc local; macro/script nhúng không được chạy. PDF scan chỉ có ảnh chưa được OCR nên sẽ báo không trích xuất được văn bản. Các định dạng Office cũ như `.doc`, `.ppt`, `.xls` cần lưu lại thành định dạng mới hoặc PDF có text layer.\n\n## Kết quả
+## Định dạng tài liệu kịch bản
+
+MediaLab đọc nội dung văn bản từ `.txt`, `.md`, `.markdown`, `.rst`, `.tex`, `.csv`, `.tsv`, `.json`, `.yaml`, `.yml`, `.srt`, `.vtt`, `.rtf`, `.html`, `.htm`, `.docx`, `.docm`, `.pptx`, `.pptm`, `.odt` và `.pdf` có text layer. Tài liệu được đọc local; macro/script nhúng không được chạy. PDF scan chỉ có ảnh chưa được OCR nên sẽ báo không trích xuất được văn bản. Các định dạng Office cũ như `.doc`, `.ppt`, `.xls` cần lưu lại thành định dạng mới hoặc PDF có text layer.
+
+## Kết quả
 
 Đầu ra nằm trong `projects/<ten-du-an>/renders/package/`:
 
