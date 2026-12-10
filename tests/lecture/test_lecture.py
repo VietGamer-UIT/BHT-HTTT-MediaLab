@@ -331,6 +331,7 @@ def test_bht_brand_validation_requires_logo_intro_and_outro(tmp_path):
         "department": "Khoa Hệ thống Thông tin",
         "profile_path": str(profile),
         "logo_path": str(logo),
+        "watermark": {"enabled": True, "opacity": 0.8, "width_ratio": 0.2, "margin_ratio": 0.045},
         "intro": {"enabled": True, "seconds": 4, "video": "intro.mp4"},
         "outro": {"enabled": True, "seconds": 4, "video": "outro.mp4"},
     }
