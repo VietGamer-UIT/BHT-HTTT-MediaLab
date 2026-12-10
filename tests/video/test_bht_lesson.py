@@ -99,12 +99,51 @@ def test_render_input_builder_routes_each_canvas_profile(tmp_path, profile, rend
     assert payload["edit_decisions"]["renderer_family"] == renderer
 
 
-def test_supplied_or_piper_voice_requires_an_existing_audio_path(tmp_path):
+def test_supplied_audio_requires_an_existing_file(tmp_path):
     lesson = lesson_template()
-    lesson["voice_mode"] = "local_piper"
+    lesson["voice_mode"] = "supplied_audio"
     lesson["voice_path"] = "missing.wav"
 
     with pytest.raises(FileNotFoundError, match="Không tìm thấy file voice"):
+        build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4")
+
+
+def test_local_piper_generates_vietnamese_voice_without_cloud(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from tools.audio.piper_tts import PiperTTS
+    from tools.video import bht_lesson
+
+    lesson = lesson_template()
+    lesson["voice_mode"] = "local_piper"
+    lesson["voice_model"] = "vi_VN-vais1000-medium"
+
+    generated = {}
+
+    def fake_execute(self, inputs):
+        generated.update(inputs)
+        output = Path(inputs["output_path"])
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b"RIFF-test")
+        return SimpleNamespace(success=True, error=None)
+
+    monkeypatch.setattr(PiperTTS, "execute", fake_execute)
+    monkeypatch.setattr(bht_lesson, "_audio_duration", lambda path: 18.0)
+
+    payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4")
+
+    assert generated["model"] == "vi_VN-vais1000-medium"
+    assert "Hãy đọc dữ liệu trước." in generated["text"]
+    assert payload["audio_path"].endswith("medialab-work/narration-vi.wav")
+    assert payload["edit_decisions"]["metadata"]["voice_mode"] == "local_piper"
+
+
+def test_local_piper_rejects_non_vietnamese_models(tmp_path):
+    lesson = lesson_template()
+    lesson["voice_mode"] = "local_piper"
+    lesson["voice_model"] = "en_US-lessac-medium"
+
+    with pytest.raises(ValueError, match="chỉ nhận Piper voice model tiếng Việt"):
         build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4")
 
 
