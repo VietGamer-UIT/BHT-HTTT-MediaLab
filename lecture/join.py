@@ -19,7 +19,7 @@ from lecture.project import FPS, Project, ffmpeg, probe, run
 from lecture.voice import POLISH, clean_voice
 from lecture.ingest import (
     INGEST_SCHEMA_VERSION, apply_batch_classification, classify_media,
-    extract_docx_text, inventory_signature, is_generated_output_path,
+    extract_script_text, inventory_signature, is_document_path, is_generated_output_path,
 )
 
 VIDEO = {".mp4", ".mov", ".mkv", ".avi", ".m4v", ".webm", ".mts", ".m2ts", ".ts", ".wmv", ".3gp", ".flv", ".mpg", ".mpeg"}
@@ -62,16 +62,16 @@ def scan_folder(folder: Path) -> dict[str, Any]:
         suffix = path.suffix.casefold()
         size = path.stat().st_size
 
-        if suffix == ".docx":
+        if is_document_path(path):
             if is_generated_output_path(name):
                 skipped.append(f"{name}: nằm trong thư mục đầu ra, không tự nhập")
                 continue
             inventory.append({"name": name, "bytes": size, "mtime_ns": path.stat().st_mtime_ns})
             try:
-                text = extract_docx_text(path)
+                text = extract_script_text(path)
                 documents.append({
                     "id": f"d{len(documents) + 1}", "name": name, "path": str(path),
-                    "format": "docx", "bytes": size, "mtime": path.stat().st_mtime,
+                    "format": suffix.lstrip("."), "bytes": size, "mtime": path.stat().st_mtime,
                     "mtime_ns": path.stat().st_mtime_ns, "characters": len(text),
                     "words": len(text.split()), "text": text,
                 })
