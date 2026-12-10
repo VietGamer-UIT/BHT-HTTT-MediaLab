@@ -420,6 +420,55 @@
       "items": {
         "type": "string"
       }
+    },
+    "voice_model": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Installed Vietnamese Piper voice ID or local ONNX model path; required when voice_mode=local_piper."
+    },
+    "voice_length_scale": {
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 2,
+      "default": 1
+    },
+    "voice_sentence_silence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2,
+      "default": 0.3
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "voice_mode": {
+            "const": "supplied_audio"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "voice_path"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "voice_mode": {
+            "const": "local_piper"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "voice_model"
+        ]
+      }
+    }
+  ]
 }
