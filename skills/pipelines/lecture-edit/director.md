@@ -2,7 +2,7 @@
 
 ## Khi nào dùng
 
-Người dùng có một bản ghi dài (buổi học do sinh viên trình bày, buổi training, họp Teams/Zoom) hoặc thư mục footage và ảnh, có thể kèm kịch bản DOCX, và muốn một video hoàn chỉnh để đăng. Nếu chỉ cần clip theo chủ đề thì dùng `clip-factory`; video một người nói ngắn thì dùng `talking-head`.
+Người dùng có một bản ghi dài (buổi học do sinh viên trình bày, buổi training, họp Teams/Zoom) hoặc thư mục footage và ảnh, có thể kèm tài liệu kịch bản TXT, Markdown, PDF có text layer, DOCX, PPTX, ODT hoặc định dạng được hỗ trợ, và muốn một video hoàn chỉnh để đăng. Nếu chỉ cần clip theo chủ đề thì dùng `clip-factory`; video một người nói ngắn thì dùng `talking-head`.
 
 `python -m lecture` làm toàn bộ việc dựng. Không tự viết script cắt, che hay render cho pipeline này. Việc của bạn là sửa đề xuất của máy cho tốt hơn, trong lúc một bước đang chờ và trước khi người dùng duyệt.
 
@@ -28,7 +28,7 @@ File nằm trong `projects/<slug>/artifacts/`. Chỉ sửa khi bước tương �
 
 | Bước | File | Việc của bạn |
 |---|---|---|
-| ingest | `options.json`, `source.json`, `script.json` | Kiểm tra nguồn media, kịch bản DOCX tham chiếu, file nghi là bản export và sự đồng ý đăng |
+| ingest | `options.json`, `source.json`, `script.json` | Kiểm tra nguồn media, tài liệu kịch bản local, file nghi là bản export, tỷ lệ đầu ra và sự đồng ý đăng |
 | cuts | `cuts.json` | Xem bên dưới |
 | privacy | `masks.json` | Chỉ khi bật `hide`. Giữ người trình bày, che những người khác |
 | render | `report.json` | Đọc `checks`. Mục nào không đạt thì xem đúng thời điểm đó và báo lại |
@@ -46,7 +46,7 @@ Hỏi người dùng rồi ghi vào `options.json`:
 - `hide`: che người tham gia, chỉ bật khi được yêu cầu.
 - `terms`: thuật ngữ và tên riêng, để phụ đề viết đúng.
 
-Với thư mục, đọc `script.json` nếu có để nắm bối cảnh; đây là tài liệu tham chiếu, không được dùng để tự bịa lời thoại. Đối chiếu `order` với `items` trong `source.json`. Xem thumbnail, file có `include_by_default: false` và lý do phân loại. File nghi là bản export/clip hoặc bản ghép dài chỉ được bật lại sau khi xác nhận đó thật sự là footage nguồn. Khi `basis` là ngày file thì thứ tự dễ sai, hãy xem khung hình. Lần quay hỏng thì đặt `enabled: false`.
+Với thư mục, đọc `script.json` nếu có để nắm bối cảnh; đây là tài liệu tham chiếu, glossary chỉ sửa các alias đã khai báo chính xác, không dùng để tự bịa lời thoại. PDF scan chỉ có ảnh không được OCR; tài liệu Office cũ cần chuyển đổi trước. Đối chiếu `order` với `items` trong `source.json`. Xem thumbnail, file có `include_by_default: false` và lý do phân loại. File nghi là bản export/clip hoặc bản ghép dài chỉ được bật lại sau khi xác nhận đó thật sự là footage nguồn. Tỷ lệ mặc định dựa trên orientation/duration của footage; người dùng có thể chọn 9:16, 16:9 hoặc 1:1. Khi `basis` là ngày file thì thứ tự dễ sai, hãy xem khung hình. Lần quay hỏng thì đặt `enabled: false`.
 
 ### cuts
 
@@ -54,7 +54,7 @@ Người dùng muốn giữ gần như toàn bộ buổi học. Chỉ cắt kho�
 
 Đọc `transcript.json` quanh từng đề xuất. Tắt đoạn cắt nào chạm vào nội dung giảng, ví dụ người trình bày hỏi "các em thấy slide chưa" rồi giải thích luôn slide đó. Thêm đoạn chờ hoặc sự cố mà máy bỏ sót, ghi đủ `kind`, `reason` và `text` trích lời. Cắt ở ranh giới từ. Không chắc thì giữ lại.
 
-Phụ đề lấy từ cùng danh sách từ này, nên sửa thuật ngữ nghe sai trong trường `w` của `transcript.json` ngay ở bước này. Giữ nguyên dấu cách đầu từ và thời gian.
+Phụ đề lấy từ cùng danh sách từ này. Glossary chỉ chuẩn hóa cụm alias chính xác, giữ timestamp; các từ không chắc chắn phải được người duyệt sửa trong trường `w` của `transcript.json`.
 
 ### privacy
 
@@ -66,4 +66,4 @@ Bỏ qua nếu `hide` tắt. Trích khung hình trải đều cả bản ghi, v�
 
 ## Khi xong
 
-`renders/package/` có `video.mp4`, `video.srt`, `thumbnail.jpg`, `noi-dung-dang.txt` và `clips/` nếu có chọn clip. Người dùng tự đăng, không đăng thay. Nói rõ điều chưa kiểm tra, nhất là phụ đề do máy nghe nên có thể sai.
+`renders/package/` có `video.mp4`, `video.srt`, `thumbnail.jpg` được chọn từ frame tốt, `noi-dung-dang.txt`, `media-manifest.json` và `clips/` nếu có chọn clip. Người dùng tự đăng, không đăng thay. Nói rõ điều chưa kiểm tra, nhất là phụ đề do máy nghe nên có thể sai.
