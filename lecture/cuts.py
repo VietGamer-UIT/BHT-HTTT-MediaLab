@@ -30,6 +30,7 @@ TECHNICAL = re.compile(
 WAITING = re.compile(
     r"\b(đợi|chờ)( thêm)? (các bạn|mọi người|mấy bạn|mình|một chút|một xíu|xíu|chút|vài phút|một lát|\w+ phút)", re.IGNORECASE
 )
+CTA = re.compile(r"\b(follow|subscribe|like and share|dang ky kenh|theo doi kenh|nhan follow)\b", re.IGNORECASE)
 BREAK = re.compile(
     r"\bgiai lao|lao \w+ phut|nghi (\w+ )?phut|diem danh"
 )
@@ -59,6 +60,7 @@ def quiet_runs(level: np.ndarray, minimum: float = MIN_SILENCE) -> list[tuple[fl
 
 def propose(
     level: np.ndarray, words: list[dict[str, Any]], changed: list[float], step: float, gentle: bool = False,
+    preserve_motion: bool = False,
 ) -> list[dict[str, Any]]:
     """`gentle` never enables a cut that contains words."""
     cuts: list[dict[str, Any]] = []
@@ -79,7 +81,11 @@ def propose(
         start = a + edge if a > 0 else 0.0
         end = b - edge if b < duration - WINDOW else duration
         active = [v for v in changed[int(a / step) + 1: int(b / step)] if v > 0.015]
-        if b - a > 8 and len(active) >= max(2, 0.15 * (b - a) / step):
+        active_ratio = len(active) / max(1.0, (b - a) / step)
+        if preserve_motion and b - a > 3 and active_ratio >= 0.08:
+            add(start, end, "silence", "Slide/animation vẫn thay đổi trong lúc im lặng: giữ nguyên chuyển động", True)
+            cuts[-1]["action"] = "keep"
+        elif b - a > 8 and len(active) >= max(2, 0.15 * (b - a) / step):
             add(start, end, "silence", "Im lặng nhưng hình đang thay đổi: tua nhanh", True)
             cuts[-1]["action"] = "fast"
         elif b - a >= 60:
@@ -114,6 +120,30 @@ def propose(
     if opening and opening["start"] > 30:
         add(0, opening["start"] - 0.2, "waiting", "Phần trước câu vào bài: bật nếu chỉ là chờ", False)
 
+    # Repeated full sentences are only suggestions: educators may intentionally repeat a point.
+    # Leave them disabled until a reviewer confirms they are retakes or duplicated sign-offs.
+    seen: dict[str, dict[str, Any]] = {}
+    for line in lines:
+        normal = plain(line["text"])
+        tokens = normal.split()
+        if len(tokens) < 5 or len(line["text"]) > 220:
+            continue
+        previous = seen.get(normal)
+        if previous and line["start"] - previous["end"] > 1.0:
+            add(line["start"] - 0.15, line["end"] + 0.15, "retake",
+                f"Câu này lặp lại gần giống tại {previous['start']:.1f}s: nghe lại trước khi cắt",
+                False, line["text"])
+        else:
+            seen[normal] = line
+
+    # A repeated social CTA inside a multi-clip compilation is reviewable, never auto-cut.
+    cta_lines = [line for line in lines if CTA.search(plain(line["text"]))]
+    if len(cta_lines) > 1:
+        for line in cta_lines[:-1]:
+            add(line["start"] - 0.15, line["end"] + 0.15, "cta",
+                "CTA/follow xuất hiện trước phần kết; kiểm tra xem có bị lặp giữa các clip không",
+                False, line["text"])
+
     cuts.sort(key=lambda c: c["start"])
     for i, cut in enumerate(cuts):
         cut["id"] = f"c{i + 1}"
@@ -138,8 +168,12 @@ def ink(project: Project, start: float, end: float) -> int:
 
 
 def keep_writing(project: Project, cuts: list[dict[str, Any]]) -> None:
-    """Speed up, instead of cutting, silent stretches in which somebody writes a step."""
+    """Speed up silent board-writing, but never compress a screen/slide animation."""
+    if project.load("options", {}).get("type") == "slides":
+        return
     for cut in cuts:
+        if cut.get("action") == "keep":
+            continue
         if cut["kind"] == "silence" and cut["enabled"] and cut["end"] - cut["start"] >= GENTLE_SILENCE - 1.2:
             if ink(project, cut["start"], cut["end"] - 0.2) >= WRITING_PIXELS:
                 cut.update(action="fast", reason="Im lặng nhưng đang viết: tua nhanh")
@@ -147,8 +181,12 @@ def keep_writing(project: Project, cuts: list[dict[str, Any]]) -> None:
 
 def propose_cuts(project: Project) -> None:
     screen = project.load("screen")
-    cuts = propose(loudness(speech_wav(project)), project.load("transcript")["words"], screen["changed"], screen["step"],
-                   gentle=project.load("options", {}).get("pace") != "tight")
+    options = project.load("options", {})
+    cuts = propose(
+        loudness(speech_wav(project)), project.load("transcript")["words"], screen["changed"], screen["step"],
+        gentle=options.get("pace") != "tight",
+        preserve_motion=options.get("type") == "slides",
+    )
     keep_writing(project, cuts)
     cuts = spare(cuts, project.load("source").get("still", []))
     project.save("cuts", {"cuts": cuts})
