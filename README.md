@@ -82,7 +82,7 @@ Ví dụ chạy trên máy đã cài MediaLab, Remotion composer, FFmpeg và Pip
 python -m tools.video.bht_lesson .\lesson.json --output .\renders\lesson.mp4 --srt .\renders\lesson.srt --write-inputs .\renders\render-inputs.json --render
 ```
 
-Với `voice_mode: local_piper`, khai báo `voice_model` là một model tiếng Việt `vi_VN-...` đã cài. Không có fallback sang voice cloud/English. Caption timing từ script là ước lượng và phải được đồng bộ, soát nội dung trước khi đăng.
+Với `voice_mode: local_piper`, MediaLab mặc định dùng voice tiếng Việt đã khai báo trong BHT brand profile; có thể override bằng `voice_model` tiếng Việt `vi_VN-...` đã cài. Không có fallback sang voice cloud/English. Caption timing từ script là ước lượng và phải được đồng bộ, soát nội dung trước khi đăng.
 
 Đây là workflow beta: pipeline, Remotion composition, adapter và regression tests đã được thêm; vẫn cần kiểm tra render thực tế trên Windows/RTX 4060, xác nhận font/asset BHT và duyệt một video bài học thật trước khi gọi là production-ready. Xem [định hướng và trạng thái AI Explainer](docs/DINH_HUONG_VIDEO_GIAI_THICH.md).
 
