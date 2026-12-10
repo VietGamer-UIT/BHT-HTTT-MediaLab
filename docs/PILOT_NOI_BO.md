@@ -11,7 +11,7 @@ Pilot không thay thế kiểm thử bảo mật/quyền riêng tư và không �
 Chọn 1–2 thành viên, ưu tiên hai bối cảnh nguồn khác nhau:
 
 1. **Bản ghi Teams/screen recording ngắn:** kiểm tra âm thanh, slide, phụ đề, ghép file và bước duyệt.
-2. **Video quay bục giảng hoặc bảng thật ngắn:** chỉ dùng khi đã có sự đồng ý của giảng viên và người xuất hiện; kiểm tra logo, vùng viết, ánh sáng, tiếng vọng và hành vi tua nhanh khi viết.
+2. **Video sinh viên đứng trình bày trước bảng hoặc quay màn hình slide:** chỉ dùng khi người trình bày và người có thể nhận diện đã đồng ý; kiểm tra logo, vùng viết, chữ trên slide, ánh sáng, tiếng vọng và hành vi tua nhanh khi viết.
 
 Nếu chưa có footage được phép sử dụng, hoãn tình huống thứ hai; không dùng video cá nhân hoặc video lấy từ lớp khác làm dữ liệu thử.
 
@@ -20,14 +20,14 @@ Nếu chưa có footage được phép sử dụng, hoãn tình huống thứ ha
 - [ ] Xác định thành viên và máy thử (Windows 10/11 x64).
 - [ ] Ghi CPU, RAM, GPU, dung lượng trống và phiên bản Windows.
 - [ ] Tạo một bản sao video test ngắn, không chứa dữ liệu không liên quan.
-- [ ] Xác nhận quyền dùng dữ liệu thử và nơi lưu file local.
+- [ ] Xác nhận quyền dùng dữ liệu thử và nơi lưu file local; không mặc định có giảng viên trong video.
 - [ ] Tải ZIP từ repository chính thức; không yêu cầu thành viên cài Git/GitHub hoặc tự sửa code.
 
 ## Kịch bản thử
 
 1. Thành viên tải ZIP, giải nén và chạy `setup.cmd`; ghi thời gian cài, lỗi và dung lượng tải.
 2. Kéo thư mục video vào `edit.cmd`; xác nhận trang duyệt local mở được.
-3. Kiểm tra danh sách file, thứ tự ghép, ảnh tĩnh và file bị bỏ qua.
+3. Kiểm tra DOCX có được đọc, file nguồn/bản export có được phân loại đúng, thứ tự ghép, ảnh tĩnh và file bị bỏ qua.
 4. Chạy phân tích; ghi CPU/RAM/GPU và thời gian thực tế.
 5. Duyệt một số đoạn ở các lựa chọn giữ nguyên x1, cắt bỏ, tua x2/x4/x8. Xác nhận đoạn viết không bị xóa và đoạn có lời giảng không bị mất.
 6. Kiểm tra intro/outro BHT, watermark và lựa chọn logo theo board/paper/slides.
