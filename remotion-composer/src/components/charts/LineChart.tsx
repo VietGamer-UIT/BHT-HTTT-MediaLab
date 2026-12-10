@@ -56,7 +56,7 @@ export const LineChart: React.FC<LineChartProps> = ({
   const { fps, durationInFrames, width, height } = useVideoConfig();
 
   // Responsive chart geometry for portrait, landscape and square compositions.
-  const fontScale = width / 1080;
+  const fontScale = Math.min(width / 1080, height / 1080);
   const chartLeft = width * 0.12;
   const chartRight = width * 0.92;
   const chartTop = title ? height * 0.16 : height * 0.11;
