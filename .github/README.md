@@ -105,6 +105,17 @@ Có ba chế độ voice:
 - `local_piper`: tạo voice offline bằng Piper; bắt buộc chọn model tiếng Việt `vi_VN-...` đã cài và khai báo `voice_model`.
 - `silent`: chỉ dùng cho preview không lời.
 
+### Cài voice offline Piper (tùy chọn)
+
+Nếu chọn `voice_mode: local_piper`, cài Piper trong đúng virtual environment của MediaLab và tải một voice model tiếng Việt:
+
+```powershell
+.venv\Scripts\python.exe -m pip install piper-tts
+.venv\Scripts\python.exe -m piper.download_voices --download-dir "$HOME/.piper/models" vi_VN-vais1000-medium
+```
+
+Chỉ chọn model có tên bắt đầu bằng `vi_VN-`. MediaLab không tự đổi sang English voice và không gọi cloud TTS. Chất lượng phát âm, tên môn và thuật ngữ phải được nghe kiểm tra.
+
 Output mặc định theo `output_profile`: `vertical_9_16`, `landscape_16_9` hoặc `square_1_1`. Chart phải lấy dữ liệu từ facts có provenance; asset phải có quyền sử dụng. Thời gian phụ đề được ước lượng theo script/voice duration, chưa phải forced alignment, nên thành viên phải đồng bộ và đọc lại trước khi đăng. Video chưa tự động upload.
 
 Workflow hiện ở mức beta; cần chạy và xem hết video trên Windows/RTX 4060, kiểm tra logo/font/subtitle thực tế và duyệt bởi Ban trước khi sử dụng rộng rãi.
