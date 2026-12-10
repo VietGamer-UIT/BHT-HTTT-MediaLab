@@ -24,8 +24,7 @@ def test_bht_explainer_pipeline_references_existing_skills_and_playbook():
     for skill in pipeline["required_skills"]:
         if not skill.startswith("pipelines/bht-explainer/"):
             continue
-        relative = skill.removeprefix("pipelines/")
-        assert (ROOT / "skills" / relative).with_suffix(".md").is_file()
+        assert (ROOT / "skills" / skill).with_suffix(".md").is_file()
 
 
 def test_bht_lesson_schema_is_valid_and_accepts_grounded_lesson():
@@ -66,7 +65,7 @@ def test_bht_lesson_schema_is_valid_and_accepts_grounded_lesson():
     jsonschema.validate(lesson, schema)
 
 
-def test_bht_lesson_schema_rejects_unsupported_language_and_untraceable_chart_values():
+def test_bht_lesson_schema_rejects_non_vietnamese_input():
     schema = json.loads((ROOT / "schemas" / "artifacts" / "bht-lesson.schema.json").read_text(encoding="utf-8"))
     lesson = {
         "title": "Test",
