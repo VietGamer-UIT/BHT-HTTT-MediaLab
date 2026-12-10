@@ -66,12 +66,6 @@
         "null"
       ]
     },
-    "music_path": {
-      "type": [
-        "string",
-        "null"
-      ]
-    },
     "brand_profile": {
       "const": "ban-hoc-tap-httt"
     },
