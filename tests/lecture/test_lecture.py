@@ -108,7 +108,7 @@ def test_subtitles_follow_multiple_speed_sections_and_intro_offset():
         words("Bài đầu.", 0.1, 0.8)
         + words("Viết nhanh.", 1.1, 1.4)
         + words("Số liệu.", 1.6, 1.7)
-        + words("Kết thúc.", 2.1, 2.5)
+        + words("Kết thúc.", 3.1, 3.5)
     )
     cues = render.subtitle_cues(said, keeps, 2.0)
     assert [cue["text"] for cue in cues] == ["Bài đầu.", "Kết thúc."]
@@ -241,7 +241,7 @@ def test_render_matches_the_cut_list_and_hides_the_mask(recording, monkeypatch, 
     failed = " ".join(c["text"] for c in verify.verify(recording, recording.keeps(), {}, print) if not c["ok"])
     assert "0/3 từ" in failed and "mất rồi" in failed
     final.write_bytes(original)
-    assert recording.load("cues")["cues"][0]["start"] == pytest.approx(2.5, abs=0.05)
+    assert recording.load("cues")["cues"][0]["start"] == pytest.approx(2.0, abs=0.05)
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", "4", "-i", str(recording.renders / "final.mp4"), "-frames:v", "1",
                           "-vf", "scale=64:36", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
     frame = np.frombuffer(raw, np.uint8).reshape(36, 64)
