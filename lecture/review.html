@@ -123,7 +123,7 @@ const VIEWS={
      if(fast){const speed=Number(fast.speed||8);shortened+=(b-a)*(1-1/speed)}
     }
    }
-   head.textContent=\`Rút ngắn \${span(shortened)} trong \${span(total)}, còn \${span(total-shortened)}.\`;
+   head.textContent=`Rút ngắn ${span(shortened)} trong ${span(total)}, còn ${span(total-shortened)}.`;
   }
   let kind="all",sel;
   const KIND={silence:"Khoảng lặng",waiting:"Chờ, giải lao",technical:"Lỗi kỹ thuật",manual:"Tự thêm"};
@@ -133,12 +133,12 @@ const VIEWS={
     const row=h("div",{className:"item"+(c.enabled?"":" off")},
      h("input",{type:"checkbox",checked:c.enabled,"aria-label":"Áp dụng xử lý cho đoạn này",onchange(e){c.enabled=e.target.checked;row.classList.toggle("off",!c.enabled);save()}}),
      h("div",{className:"grow"},
-      h("div",{},c.reason,h("span",{className:"soft num"},\` (\${span(c.end-c.start)})\`)),
-      c.text&&h("div",{className:"soft"},\`“\${c.text}”\`),
+      h("div",{},c.reason,h("span",{className:"soft num"},` (${span(c.end-c.start)})`)),
+      c.text&&h("div",{className:"soft"},`“${c.text}”`),
       h("div",{className:"bar",style:{margin:"4px 0 0"}},
        timeInput(c.start,v=>{c.start=v;save()},"Từ"),"đến",timeInput(c.end,v=>{c.end=v;save()},"Đến"),
        h("button",{onclick(){skip.checked=false;video.currentTime=Math.max(0,c.start-2);video.play()}},"Nghe đoạn này"),
-       h("select",{value:c.action==="fast"?\`fast:\${c.speed||8}\`:c.action||"cut",
+       h("select",{value:c.action==="fast"?`fast:${c.speed||8}`:c.action||"cut",
         style:{padding:"6px",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px"},
         "aria-label":"Cách xử lý",
         onchange(e){
