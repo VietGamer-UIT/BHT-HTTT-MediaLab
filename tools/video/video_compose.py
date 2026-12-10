@@ -766,7 +766,7 @@ class VideoCompose(BaseTool):
     # Each family MUST map to a distinct composition — collapsing defeats visual grammar.
     # Maps renderer_family → Remotion composition ID.
     # Only compositions registered in remotion-composer/src/Root.tsx are valid.
-    # Current compositions: Explainer, CinematicRenderer, TalkingHead
+    # Current compositions: Explainer, BHTExplainer variants, CinematicRenderer, TalkingHead
     RENDERER_FAMILY_MAP = {
         "explainer-data": "Explainer",
         "explainer-teacher": "Explainer",
@@ -776,6 +776,9 @@ class VideoCompose(BaseTool):
         "screen-demo": "Explainer",
         "presenter": "TalkingHead",
         "animation-first": "Explainer",
+        "bht-explainer-vertical": "BHTExplainerVertical",
+        "bht-explainer-landscape": "BHTExplainerLandscape",
+        "bht-explainer-square": "BHTExplainerSquare",
     }
 
     @classmethod
