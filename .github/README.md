@@ -1,6 +1,6 @@
 # BHT MediaLab
 
-Công cụ dựng video bài giảng của Ban Học tập Khoa Hệ thống Thông tin, UIT. Bạn đưa vào một thư mục video quay thô, có thể kèm ảnh, và nhận lại một video hoàn chỉnh: ghép đúng thứ tự, lọc tiếng ồn, bỏ khoảng lặng, có intro, outro, logo và phụ đề tiếng Việt.
+Công cụ biên tập video học thuật và nội dung truyền thông của Ban Học tập Khoa Hệ thống Thông tin, UIT. Bạn đưa vào thư mục footage, có thể kèm ảnh và kịch bản `.docx`, rồi duyệt danh sách nguồn trước khi tạo video.
 
 Mọi thứ chạy trên máy bạn, miễn phí, không cần tài khoản hay khóa API.
 
@@ -24,12 +24,12 @@ git clone https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab.git
 ## Dựng một video
 
 1. Tạo một thư mục cho video đó, ví dụ `Giai tich - Chuoi so`.
-2. Chép hết video thô và ảnh vào. Tên file và định dạng thế nào cũng được.
+2. Chép footage nguồn, ảnh và kịch bản `.docx` (nếu có) vào thư mục. Không đặt bản render cũ trong cùng thư mục nguồn; các thư mục `renders/`, `exports/`, `package/` sẽ bị bỏ qua.
 3. Kéo cả thư mục thả vào `edit.cmd`. Nếu chỉ có một video thì kéo thẳng file đó.
 
 Trình duyệt sẽ mở trang duyệt. Máy làm xong mỗi bước thì dừng lại chờ bạn xem:
 
-1. **Nhận file.** Bạn chọn loại video, mức cắt, vị trí logo, kiểm tra thứ tự ghép và xác nhận người giảng đã đồng ý cho đăng. Nên nhập thêm các thuật ngữ của môn để phụ đề ít sai hơn.
+1. **Nhận file.** Công cụ đọc nội dung `.docx` để hiển thị kịch bản tham chiếu, phân loại file có thể là bản export/clip và tắt chúng mặc định. Bạn xem thumbnail, bật lại file nếu cần, sắp xếp thứ tự, chọn loại video, mức cắt và vị trí logo. Người trình bày/người xuất hiện phải đồng ý cho đăng. Nên khai báo thuật ngữ tiếng Anh quan trọng.
 2. **Phân tích.** Máy nghe và xem toàn bộ video. Bước này lâu nhất: máy không có GPU NVIDIA có thể mất gần bằng thời lượng video.
 3. **Duyệt cắt.** Nghe thử từng đoạn máy định cắt. Bỏ dấu đoạn nào muốn giữ, hoặc đổi giữa cắt bỏ và tua nhanh.
 4. **Che riêng tư.** Chỉ có khi bạn chọn che người tham gia ở bước 1.
@@ -39,7 +39,7 @@ Trình duyệt sẽ mở trang duyệt. Máy làm xong mỗi bước thì dừng
 
 Lỡ đóng cửa sổ thì thả lại đúng thư mục đó vào `edit.cmd` để làm tiếp.
 
-### Thứ tự ghép
+### Kịch bản DOCX và phân loại nguồn\n\nFile `.docx` trong thư mục được đọc local (đoạn văn và bảng) và hiển thị tại bước Nhận file. Nội dung này là ngữ cảnh tham chiếu cho người duyệt; phiên bản hiện tại chưa dùng DOCX để tự động viết lại phụ đề.\n\nFile nằm dưới `renders/`, `exports/`, `package/` và các thư mục đầu ra tương tự sẽ không được nhập. Tên có dấu hiệu `final`, `render`, `export`, `clip`, `short`, `reel`, `k1` hoặc `k2` sẽ bị tắt mặc định. Trong một nhóm có ít nhất ba video, một file khác tỷ lệ và dài bất thường cũng có thể bị tắt mặc định. Mọi file vẫn hiện để người dùng kiểm tra và bật lại; phân loại dựa trên heuristic, không thay thế xem thumbnail.\n\n### Thứ tự ghép
 
 Máy xếp video theo giờ quay. Muốn chắc chắn thì đánh số ở đầu **tất cả** tên file, ví dụ `1 mo dau.mp4`, `2 ly thuyet.mov`, `3 so do.png`. Mỗi ảnh hiện 5 giây.
 
@@ -49,7 +49,7 @@ Video thành phẩm luôn có intro và outro chính thức của Ban Học tậ
 
 ### Cách máy cắt
 
-Mặc định máy giữ mọi đoạn có lời nói và chỉ bỏ khoảng lặng theo mức cắt đã chọn. Lúc giảng viên im lặng viết bài, máy đề xuất tua nhanh x8. Tại bước Duyệt cắt, từng đoạn có thể chọn **Giữ nguyên x1**, **Cắt bỏ**, **Tua nhanh x2**, **Tua nhanh x4** hoặc **Tua nhanh x8**. Đoạn tua nhanh không phát âm thanh; các đoạn tốc độ thường giữ tiếng gốc. Chọn "Cắt gọn" thì máy bỏ thêm khoảng lặng ngắn và những câu như "nghe rõ không".
+Mặc định máy giữ mọi đoạn có lời nói và chỉ bỏ khoảng lặng theo mức cắt đã chọn. Lúc người trình bày im lặng viết bài, máy đề xuất tua nhanh x8. Tại bước Duyệt cắt, từng đoạn có thể chọn **Giữ nguyên x1**, **Cắt bỏ**, **Tua nhanh x2**, **Tua nhanh x4** hoặc **Tua nhanh x8**. Đoạn tua nhanh không phát âm thanh; các đoạn tốc độ thường giữ tiếng gốc. Chọn "Cắt gọn" thì máy bỏ thêm khoảng lặng ngắn và những câu như "nghe rõ không".
 
 ## Kết quả
 
