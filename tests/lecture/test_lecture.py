@@ -91,6 +91,31 @@ def test_conflicting_overlapping_fast_speeds_are_rejected():
         speed_up([(0, 100)], [(10, 60, 2), (50, 80, 4)])
 
 
+
+def test_project_keeps_reads_legacy_fast_artifacts_as_x8(recording):
+    recording.save("cuts", {"cuts": [
+        {"start": 1, "end": 2, "enabled": True, "action": "fast"},
+        {"start": 4, "end": 5, "enabled": True, "action": "fast", "speed": 2},
+    ]})
+    kept = recording.keeps()
+    assert speed_of(next(k for k in kept if k[0] == 30)) == 8
+    assert speed_of(next(k for k in kept if k[0] == 120)) == 2
+
+
+def test_subtitles_follow_multiple_speed_sections_and_intro_offset():
+    keeps = [(0, 30, 1), (30, 60, 2), (60, 90, 4), (90, 120, 1)]
+    said = (
+        words("Bài đầu.", 0.1, 0.8)
+        + words("Viết nhanh.", 1.1, 1.4)
+        + words("Số liệu.", 1.6, 1.7)
+        + words("Kết thúc.", 2.1, 2.5)
+    )
+    cues = render.subtitle_cues(said, keeps, 2.0)
+    assert [cue["text"] for cue in cues] == ["Bài đầu.", "Kết thúc."]
+    assert cues[0]["start"] == pytest.approx(2.1, abs=0.05)
+    assert cues[1]["start"] == pytest.approx(3.85, abs=0.05)
+
+
 def test_cuts_remove_dead_air_and_trouble_but_not_teaching():
     track = level((0, 5), (80, 90), (91, 95), (120, 140), total=150)
     said = (words("Hôm nay chúng ta học về khóa chính.", 0, 5)
