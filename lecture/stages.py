@@ -149,7 +149,17 @@ def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
     if name == "publish":
         chapters = sorted(({"time": max(0.0, float(c["time"])), "title": str(c["title"]).strip()}
                            for c in data["chapters"] if str(c["title"]).strip()), key=lambda c: c["time"])
+        candidates = []
+        for item in data.get("thumbnail_candidates", []):
+            try:
+                at, score = float(item["time"]), float(item.get("score", 0))
+            except (KeyError, TypeError, ValueError):
+                continue
+            if 0 <= at < final and len(candidates) < 10:
+                candidates.append({"time": round(at, 2), "score": round(score, 3)})
         return {"title": str(data["title"]).strip()[:100], "description": str(data["description"]),
                 "hashtags": [str(t).lstrip("#").strip() for t in data["hashtags"] if str(t).strip("# ")],
-                "chapters": chapters, "thumbnail_time": min(final - 0.1, max(0.0, float(data["thumbnail_time"])))}
+                "chapters": chapters,
+                "thumbnail_time": min(final - 0.1, max(0.0, float(data["thumbnail_time"]))),
+                "thumbnail_candidates": candidates}
     raise ValueError(name)
