@@ -75,6 +75,13 @@ def validate_bht_brand(brand: dict[str, Any]) -> dict[str, Any]:
     logo_value = brand.get("logo_path")
     if not logo_value or not Path(logo_value).is_file():
         raise RuntimeError("Thiếu logo.png chính thức của Ban Học tập. Không thể dựng video khi thiếu logo.")
+    mark = brand.get("watermark")
+    if not isinstance(mark, dict) or mark.get("enabled") is not True:
+        raise RuntimeError("Watermark logo Ban Học tập đang bị tắt trong brand.yaml.")
+    for key, low, high in (("opacity", 0.0, 1.0), ("width_ratio", 0.0, 1.0), ("margin_ratio", 0.0, 0.5)):
+        value = mark.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not low < value <= high:
+            raise RuntimeError(f"Thông số watermark '{key}' trong brand.yaml không hợp lệ.")
     profile_dir = Path(profile_value).parent
     for kind in ("intro", "outro"):
         section = brand.get(kind) or {}
