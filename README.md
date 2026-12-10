@@ -1,8 +1,8 @@
 # BHT-HTTT-MediaLab
 
-**Công cụ dựng video bài giảng cho Ban Học tập Khoa Hệ thống Thông tin, UIT.**
+**Công cụ biên tập video học thuật và nội dung truyền thông cho Ban Học tập Khoa Hệ thống Thông tin, UIT.**
 
-BHT MediaLab nhận một video hoặc thư mục video quay thô (có thể kèm ảnh), sau đó hỗ trợ ghép nội dung, phiên âm tiếng Việt, xử lý khoảng lặng, tua nhanh đoạn viết, thêm nhận diện Ban Học tập và tạo gói video để thành viên tự đăng.
+BHT MediaLab nhận video hoặc thư mục footage (có thể kèm ảnh và kịch bản `.docx`), sau đó hỗ trợ sắp xếp nguồn, phiên âm tiếng Việt, xử lý khoảng lặng, thêm nhận diện Ban Học tập và tạo gói video để thành viên tự đăng. Kịch bản DOCX được đọc và lưu local làm ngữ cảnh tham chiếu; chưa tự động sửa ASR theo kịch bản.
 
 > **Trạng thái:** bản pilot nội bộ. Mã nguồn có kiểm thử tự động, nhưng chưa được xác minh trên nhiều máy Windows và chưa có kết luận từ pilot với video quay bảng/bục giảng thực tế.
 
@@ -28,7 +28,7 @@ Chi tiết từng bước và cách xử lý lỗi nằm trong các tài liệu 
 
 Pipeline `lecture-edit` chạy trên máy Windows của thành viên. Trang duyệt local mở tại địa chỉ `127.0.0.1`; cửa sổ lệnh cần tiếp tục chạy trong lúc xử lý.
 
-1. **Nhận file:** chọn loại video, sắp xếp file, chọn vị trí logo, khai báo thuật ngữ và xác nhận quyền đăng.
+1. **Nhận file:** đọc kịch bản DOCX nếu có, kiểm tra danh sách media, xác nhận file nguồn/bản xuất, sắp xếp thứ tự, chọn loại video, khai báo thuật ngữ và xác nhận quyền đăng.
 2. **Phân tích:** tạo bản phiên âm và nhận diện hoạt động trên màn hình.
 3. **Duyệt xử lý:** với từng đoạn, chọn giữ nguyên x1, cắt bỏ hoặc tua nhanh x2/x4/x8. Dữ liệu cũ `action: fast` không có tốc độ vẫn được hiểu là x8.
 4. **Che riêng tư:** chỉ chạy khi thành viên bật tùy chọn. Cần tự kiểm tra cả tên, chat và người tham gia.
@@ -55,9 +55,9 @@ Công cụ **không tự đăng** lên YouTube, Facebook hoặc TikTok. Thành v
 
 - Video gốc, file phiên âm, project và bản render nằm trong thư mục local `projects/`; không đưa các dữ liệu này lên GitHub.
 - Không commit `.env`, token, credential, model, cache, video, audio hoặc dữ liệu cá nhân.
-- Việc đưa file vào công cụ **không đồng nghĩa** với việc giảng viên/người xuất hiện đã đồng ý đăng. Người dùng phải xác nhận tại bước Nhận file.
+- Việc đưa file vào công cụ **không đồng nghĩa** với việc người trình bày/người xuất hiện đã đồng ý đăng. Người dùng phải xác nhận tại bước Nhận file.
 - Che khuôn mặt/tên là tính năng hỗ trợ, không phải bảo đảm ẩn danh tuyệt đối. Thành viên phải xem lại toàn bộ video.
-- Phụ đề tự động có thể sai tên riêng, thuật ngữ và tiếng Anh; phải đọc lại trước khi đăng.
+- Phụ đề tự động có thể sai tên riêng, thuật ngữ và tiếng Anh; DOCX hiện mới là ngữ cảnh tham chiếu, chưa thay thế bước kiểm tra phụ đề thủ công.
 
 ## Giới hạn đã biết
 
