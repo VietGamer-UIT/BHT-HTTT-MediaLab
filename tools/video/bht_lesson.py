@@ -1,0 +1,413 @@
+"""Convert a validated BHT lesson document into Remotion render inputs.
+
+This adapter prepares deterministic composition props. It does not synthesize
+voice, generate imagery, publish videos, or pretend estimated subtitle timing is
+word-aligned to a human recording.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import jsonschema
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SCHEMA_PATH = ROOT / "schemas" / "artifacts" / "bht-lesson.schema.json"
+PLAYBOOK = "bht-educational-motion"
+FAMILY_BY_PROFILE = {
+    "vertical_9_16": "bht-explainer-vertical",
+    "landscape_16_9": "bht-explainer-landscape",
+    "square_1_1": "bht-explainer-square",
+}
+PROFILE_DIMS = {
+    "vertical_9_16": (1080, 1920),
+    "landscape_16_9": (1920, 1080),
+    "square_1_1": (1080, 1080),
+}
+
+
+def load_lesson(path: Path) -> tuple[dict[str, Any], Path]:
+    """Load and schema-validate a lesson JSON file."""
+    path = Path(path).resolve()
+    if not path.is_file():
+        raise FileNotFoundError(f"Không tìm thấy lesson JSON: {path}")
+    lesson = json.loads(path.read_text(encoding="utf-8"))
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    jsonschema.validate(lesson, schema)
+    return lesson, path.parent
+
+
+def _audio_duration(path: Path) -> float:
+    """Probe a supplied/local narration file with ffprobe."""
+    if not path.is_file():
+        raise FileNotFoundError(f"Không tìm thấy file voice/audio: {path}")
+    proc = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    if proc.returncode != 0:
+        raise ValueError(f"Không đọc được thời lượng voice/audio: {proc.stderr[-800:]}")
+    try:
+        duration = float(proc.stdout.strip())
+    except ValueError as exc:
+        raise ValueError("Không xác định được thời lượng voice/audio.") from exc
+    if duration <= 0:
+        raise ValueError("Voice/audio có thời lượng không hợp lệ.")
+    return duration
+
+
+def _section_durations(lesson: dict[str, Any], audio_duration: float | None) -> list[float]:
+    sections = lesson["sections"]
+    raw = [
+        float(section.get("estimated_duration_seconds") or max(2.5, len(section["narration"].split()) / 2.6))
+        for section in sections
+    ]
+    target = audio_duration or float(lesson.get("target_duration_seconds") or sum(raw))
+    scale = target / max(sum(raw), 0.001)
+    return [duration * scale for duration in raw]
+
+
+def _source_assets(lesson: dict[str, Any], lesson_dir: Path) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    assets: list[dict[str, Any]] = []
+    by_path: dict[str, dict[str, Any]] = {}
+    for index, item in enumerate(lesson.get("assets", []), 1):
+        permission = item["permission"]
+        if permission == "not_for_publication":
+            continue
+        relative = Path(item["path"])
+        resolved = (lesson_dir / relative).resolve()
+        try:
+            resolved.relative_to(lesson_dir.resolve())
+        except ValueError as exc:
+            raise ValueError(f"Asset path nằm ngoài thư mục lesson: {item['path']}") from exc
+        if not resolved.is_file():
+            raise FileNotFoundError(f"Không tìm thấy asset: {resolved}")
+        asset_id = f"bht-asset-{index:03d}"
+        record = {
+            "id": asset_id,
+            "path": str(resolved),
+            "type": resolved.suffix.lower().lstrip("."),
+            "purpose": item["purpose"],
+            "permission": permission,
+            "source_url": item.get("source_url"),
+        }
+        assets.append(record)
+        by_path[item["path"]] = record
+        by_path[asset_id] = record
+    return assets, by_path
+
+
+def _fact_lookup(lesson: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    facts = {item["id"]: item for item in lesson.get("facts", [])}
+    for section in lesson["sections"]:
+        for ref in section.get("fact_refs", []):
+            if ref not in facts:
+                raise ValueError(f"Section {section['id']} tham chiếu fact không tồn tại: {ref}")
+    for chart in lesson.get("charts", []):
+        for ref in chart.get("fact_refs", []):
+            if ref not in facts:
+                raise ValueError(f"Chart {chart['id']} tham chiếu fact không tồn tại: {ref}")
+    return facts
+
+
+def _chart_cut(chart: dict[str, Any], start: float, end: float) -> dict[str, Any]:
+    categories = chart["categories"]
+    series = chart["series"]
+    for item in series:
+        if len(item["values"]) != len(categories):
+            raise ValueError(f"Chart {chart['id']} có số values không khớp categories.")
+
+    base = {
+        "in_seconds": start,
+        "out_seconds": end,
+        "title": chart["title"],
+        "unit": chart.get("unit"),
+        "showGrid": True,
+        "showValues": True,
+        "chartAnimation": "grow-up",
+    }
+    if chart["type"] == "bar":
+        values = []
+        for series_index, item in enumerate(series):
+            for category, value in zip(categories, item["values"]):
+                if value is None:
+                    continue
+                label = category if len(series) == 1 else f"{category} · {item['name']}"
+                values.append({"label": label, "value": value})
+        return {"type": "bar_chart", "chartData": values, **base}
+
+    if chart["type"] == "line":
+        chart_series = []
+        for item in series:
+            points = [
+                {"x": index, "y": value}
+                for index, value in enumerate(item["values"])
+                if value is not None
+            ]
+            if len(points) < 2:
+                raise ValueError(f"Line chart {chart['id']} cần ít nhất hai điểm hợp lệ.")
+            chart_series.append({"label": item["name"], "data": points})
+        return {
+            "type": "line_chart", "chartSeries": chart_series,
+            "showLegend": True, "chartAnimation": "draw", **base
+        }
+
+    if chart["type"] == "pie":
+        if len(series) != 1:
+            raise ValueError(f"Pie chart {chart['id']} hiện cần đúng một series.")
+        values = [
+            {"label": category, "value": value}
+            for category, value in zip(categories, series[0]["values"])
+            if value is not None
+        ]
+        if any(item["value"] < 0 for item in values) or not values:
+            raise ValueError(f"Pie chart {chart['id']} cần các giá trị không âm và có dữ liệu.")
+        return {
+            "type": "pie_chart", "chartData": values,
+            "donut": False, "showLegend": True, "chartAnimation": "expand", **base
+        }
+
+    rows = []
+    for category_index, category in enumerate(categories):
+        cells = [f"{item['name']}: {item['values'][category_index]}" for item in series]
+        rows.append(f"{category} — " + "; ".join(cells))
+    return {
+        "type": "text_card",
+        "text": chart["title"] + "\\n" + "\\n".join(rows),
+        "fontSize": 28,
+        "in_seconds": start,
+        "out_seconds": end,
+    }
+
+
+def _cue_cut(
+    cue: dict[str, Any],
+    section: dict[str, Any],
+    start: float,
+    end: float,
+    chart_lookup: dict[str, dict[str, Any]],
+    fact_lookup: dict[str, dict[str, Any]],
+    asset_lookup: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    cue_type = cue["type"]
+    description = cue["description"]
+    base = {"in_seconds": start, "out_seconds": end, "reason": description}
+    source_id = cue.get("source_id")
+
+    if cue_type == "chart":
+        chart = chart_lookup.get(str(source_id))
+        if chart is None:
+            raise ValueError(f"Chart cue ở section {section['id']} phải tham chiếu chart id hợp lệ.")
+        return {**base, **_chart_cut(chart, start, end)}
+
+    if source_id and str(source_id) in asset_lookup:
+        asset = asset_lookup[str(source_id)]
+        return {**base, "type": "image", "source": asset["id"], "title": description}
+
+    if cue_type == "title":
+        return {
+            **base, "type": "hero_title",
+            "title": section.get("label") or description,
+            "subtitle": description,
+            "accentColor": "#4CC2FF",
+            "textColor": "#142033",
+        }
+
+    if cue_type == "stat_card":
+        refs = cue.get("fact_refs") or section.get("fact_refs", [])
+        fact = next((fact_lookup[ref] for ref in refs if ref in fact_lookup), None)
+        if fact and fact.get("value") is not None:
+            return {
+                **base, "type": "stat_card",
+                "stat": str(fact["value"]) + (f" {fact['unit']}" if fact.get("unit") else ""),
+                "subtitle": fact["claim"],
+                "accentColor": "#0B1B33",
+                "backgroundColor": "#FFFFFF",
+                "color": "#142033",
+            }
+
+    if cue_type == "step":
+        return {
+            **base, "type": "callout", "title": section["label"],
+            "text": description, "calloutType": "info",
+            "backgroundColor": "#E8F7FF", "textColor": "#142033",
+        }
+
+    return {
+        **base, "type": "text_card",
+        "text": description,
+        "fontSize": 30 if cue_type in ("formula", "worked_example", "recap") else 26,
+        "color": "#142033",
+        "backgroundColor": "#FFFFFF",
+    }
+
+
+def _caption_words(lesson: dict[str, Any], durations: list[float]) -> list[dict[str, Any]]:
+    words: list[dict[str, Any]] = []
+    cursor = 0.0
+    for section, duration in zip(lesson["sections"], durations):
+        tokens = re.findall(r"\\S+", section["narration"].strip())
+        if not tokens:
+            cursor += duration
+            continue
+        word_duration = duration / len(tokens)
+        for index, token in enumerate(tokens):
+            start = cursor + index * word_duration
+            end = cursor + (index + 1) * word_duration
+            words.append({
+                "word": token,
+                "startMs": round(start * 1000),
+                "endMs": round(end * 1000),
+                "pageBreakAfter": index == len(tokens) - 1,
+            })
+        cursor += duration
+    return words
+
+
+def _write_srt(sections: list[dict[str, Any]], durations: list[float], output: Path) -> None:
+    def stamp(seconds: float) -> str:
+        total_ms = round(seconds * 1000)
+        hours, remaining = divmod(total_ms, 3_600_000)
+        minutes, remaining = divmod(remaining, 60_000)
+        seconds_int, millis = divmod(remaining, 1000)
+        return f"{hours:02d}:{minutes:02d}:{seconds_int:02d},{millis:03d}"
+
+    cursor = 0.0
+    cues = []
+    for index, (section, duration) in enumerate(zip(sections, durations), 1):
+        cues.append(f"{index}\n{stamp(cursor)} --> {stamp(cursor + duration)}\n{section['narration'].strip()}")
+        cursor += duration
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text("\n\n".join(cues) + "\n", encoding="utf-8")
+
+
+def build_render_inputs(
+    lesson: dict[str, Any],
+    lesson_dir: Path,
+    output_path: Path,
+    *,
+    srt_path: Path | None = None,
+) -> dict[str, Any]:
+    """Build a complete VideoCompose render call payload without invoking it."""
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    jsonschema.validate(lesson, schema)
+    lesson_dir = Path(lesson_dir).resolve()
+    output_path = Path(output_path).resolve()
+
+    voice_mode = lesson.get("voice_mode", "supplied_audio")
+    voice_path_value = lesson.get("voice_path")
+    audio_path: str | None = None
+    audio_duration: float | None = None
+    if voice_mode in ("supplied_audio", "local_piper"):
+        if not voice_path_value:
+            raise ValueError(f"voice_mode={voice_mode} cần voice_path đã được tạo/chọn.")
+        voice_path = Path(voice_path_value)
+        if not voice_path.is_absolute():
+            voice_path = lesson_dir / voice_path
+        voice_path = voice_path.resolve()
+        audio_duration = _audio_duration(voice_path)
+        audio_path = str(voice_path)
+    elif voice_mode != "silent":
+        raise ValueError(f"voice_mode không hợp lệ: {voice_mode}")
+
+    durations = _section_durations(lesson, audio_duration)
+    assets, asset_lookup = _source_assets(lesson, lesson_dir)
+    facts = _fact_lookup(lesson)
+    charts = {chart["id"]: chart for chart in lesson.get("charts", [])}
+
+    cuts: list[dict[str, Any]] = []
+    section_start = 0.0
+    for section, section_duration in zip(lesson["sections"], durations):
+        cues = section["visual_cues"]
+        cue_share = section_duration / len(cues)
+        for cue_index, cue in enumerate(cues):
+            cue_start = section_start + cue_index * cue_share
+            cue_end = section_start + (cue_index + 1) * cue_share
+            cut = _cue_cut(
+                cue, section, cue_start, cue_end, charts, facts, asset_lookup
+            )
+            cut["id"] = f"{section['id']}-{cue_index + 1}"
+            cuts.append(cut)
+        section_start += section_duration
+
+    captions = _caption_words(lesson, durations)
+    if srt_path:
+        _write_srt(lesson["sections"], durations, Path(srt_path))
+
+    profile = lesson["output_profile"]
+    width, height = PROFILE_DIMS[profile]
+    caption_props = {
+        "wordsPerPage": 5 if profile == "landscape_16_9" else 4,
+        "fontSize": 32 if profile == "vertical_9_16" else 30,
+        "color": "#142033",
+        "highlightColor": "#0B1B33",
+        "backgroundColor": "rgba(255,255,255,0.92)",
+        "fontFamily": "Arial, Noto Sans, sans-serif",
+        "bottomOffset": round(height * 0.10),
+        "wordStyle": {"textShadow": "none"},
+        "inactiveWordStyle": {"opacity": 0.48},
+        "boxStyle": {"border": "1px solid #4CC2FF", "borderRadius": 12},
+    }
+    decision = {
+        "render_runtime": "remotion",
+        "renderer_family": FAMILY_BY_PROFILE[profile],
+        "playbook": PLAYBOOK,
+        "cuts": cuts,
+        "captions": captions,
+        "subtitles": {
+            "source": str(Path(srt_path).resolve()) if srt_path else None,
+            "caption_props": caption_props,
+            "timing_quality": "estimated_from_script" if audio_duration is None else "estimated_proportional_to_audio_duration",
+            "human_sync_required": True,
+        },
+        "metadata": {
+            "lesson_title": lesson["title"],
+            "audience": lesson["audience"],
+            "learning_objectives": lesson["learning_objectives"],
+            "output_profile": profile,
+            "resolution": f"{width}x{height}",
+            "estimated_duration_seconds": round(sum(durations), 2),
+            "voice_mode": voice_mode,
+            "external_generation_budget_usd": 0.0,
+        },
+    }
+    result = {
+        "operation": "render",
+        "edit_decisions": decision,
+        "asset_manifest": {"version": "1.0", "assets": assets},
+        "output_path": str(output_path),
+        "script_text": "\n\n".join(section["narration"] for section in lesson["sections"]),
+    }
+    if audio_path:
+        result["audio_path"] = audio_path
+    return result
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Prepare local Remotion render inputs from a BHT lesson JSON.")
+    parser.add_argument("lesson", type=Path)
+    parser.add_argument("--output", type=Path, required=True, help="Target MP4 path")
+    parser.add_argument("--srt", type=Path, help="Optional estimated SRT output path")
+    parser.add_argument("--write-inputs", type=Path, required=True, help="Write VideoCompose render JSON to this path")
+    args = parser.parse_args()
+
+    lesson, lesson_dir = load_lesson(args.lesson)
+    payload = build_render_inputs(lesson, lesson_dir, args.output, srt_path=args.srt)
+    args.write_inputs.parent.mkdir(parents=True, exist_ok=True)
+    args.write_inputs.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"MediaLab render inputs: {args.write_inputs}")
+    print(f"Renderer: {payload['edit_decisions']['renderer_family']}")
+    print(f"Duration estimate: {payload['edit_decisions']['metadata']['estimated_duration_seconds']:.1f}s")
+    print("Caption timing is estimated; synchronize against final voice before publication.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
