@@ -53,7 +53,7 @@ def test_bht_lesson_schema_is_valid_and_accepts_grounded_lesson():
         "learning_objectives": ["Tính được số host khả dụng trong một subnet IPv4."],
         "target_duration_seconds": 60,
         "output_profile": "vertical_9_16",
-        "voice_mode": "supplied_audio",
+        "voice_mode": "silent",
         "brand_profile": "ban-hoc-tap-httt",
         "facts": [{
             "id": "f1",
