@@ -4,13 +4,16 @@ from pathlib import Path
 import jsonschema
 import yaml
 
+from lib.pipeline_loader import load_pipeline
+from styles.playbook_loader import load_playbook
+
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_bht_explainer_pipeline_references_existing_skills_and_playbook():
-    pipeline = yaml.safe_load((ROOT / "pipeline_defs" / "bht-explainer.yaml").read_text(encoding="utf-8"))
-    playbook = yaml.safe_load((ROOT / "styles" / "bht-educational-motion.yaml").read_text(encoding="utf-8"))
+    pipeline = load_pipeline("bht-explainer")
+    playbook = load_playbook("bht-educational-motion")
 
     assert pipeline["name"] == "bht-explainer"
     assert pipeline["orchestration"]["budget_default_usd"] == 0.0
@@ -19,12 +22,23 @@ def test_bht_explainer_pipeline_references_existing_skills_and_playbook():
     assert playbook["audio"]["language"] == "vi"
     assert playbook["audio"]["cloud_tts"] is False
     assert playbook["asset_generation"]["remote_image_generation"] is False
-    assert playbook["asset_generation"]["remote_video_generation"] is False
+    assert playbook["asset_generation"]["diagram_style"].startswith("precise SVG")
+    assert playbook["visual_language"]["color_palette"]["background"] == "#FBF8F2"
 
     for skill in pipeline["required_skills"]:
-        if not skill.startswith("pipelines/bht-explainer/"):
-            continue
-        assert (ROOT / "skills" / skill).with_suffix(".md").is_file()
+        if skill.startswith("pipelines/bht-explainer/"):
+            assert (ROOT / "skills" / skill).with_suffix(".md").is_file()
+
+    renderer = (ROOT / "tools" / "video" / "video_compose.py").read_text(encoding="utf-8")
+    remotion_root = (ROOT / "remotion-composer" / "src" / "Root.tsx").read_text(encoding="utf-8")
+    for family, composition in [
+        ("bht-explainer-vertical", "BHTExplainerVertical"),
+        ("bht-explainer-landscape", "BHTExplainerLandscape"),
+        ("bht-explainer-square", "BHTExplainerSquare"),
+    ]:
+        assert f'"{family}": "{composition}"' in renderer
+        assert f'id="{composition}"' in remotion_root
+    assert '"bht-educational-motion": {' in remotion_root
 
 
 def test_bht_lesson_schema_is_valid_and_accepts_grounded_lesson():
