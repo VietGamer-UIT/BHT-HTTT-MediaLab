@@ -13,6 +13,7 @@ interface SectionTitleProps {
   /** Title color. Defaults to near-white; pass the theme's textColor on light themes. */
   textColor?: string;
   position?: "top-left" | "bottom-left" | "center";
+  fontFamily?: string;
 }
 
 export const SectionTitle: React.FC<SectionTitleProps> = ({
@@ -21,6 +22,7 @@ export const SectionTitle: React.FC<SectionTitleProps> = ({
   accentColor = "#22D3EE",
   textColor = "#F8FAFC",
   position = "top-left",
+  fontFamily = "Space Grotesk, Noto Sans, Arial, sans-serif",
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
@@ -71,10 +73,10 @@ export const SectionTitle: React.FC<SectionTitleProps> = ({
             fontSize: 28,
             fontWeight: 700,
             color: textColor,
-            fontFamily: "Space Grotesk, Inter, system-ui, sans-serif",
+            fontFamily,
             letterSpacing: "0.05em",
             textTransform: "uppercase",
-            textShadow: "0 2px 8px rgba(0,0,0,0.6)",
+            textShadow: "none",
           }}
         >
           {title}
@@ -85,14 +87,14 @@ export const SectionTitle: React.FC<SectionTitleProps> = ({
               fontSize: 18,
               fontWeight: 400,
               color: accentColor,
-              fontFamily: "Space Grotesk, Inter, system-ui, sans-serif",
+              fontFamily,
               marginTop: 4,
               opacity: spring({
                 frame: frame - 8,
                 fps,
                 config: { damping: 20 },
               }),
-              textShadow: "0 2px 8px rgba(0,0,0,0.6)",
+              textShadow: "none",
             }}
           >
             {subtitle}
