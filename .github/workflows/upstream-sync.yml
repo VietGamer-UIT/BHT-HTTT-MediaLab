@@ -59,7 +59,7 @@ jobs:
             esac
           done
 
-          if (("${#protected_files[@]}" > 0)); then
+          if (( ${#protected_files[@]} > 0 )); then
             {
               echo "## Upstream sync paused: BHT-owned files changed"
               echo
