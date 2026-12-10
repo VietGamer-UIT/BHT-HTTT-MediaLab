@@ -14,7 +14,13 @@ def score_frame(frame: np.ndarray) -> float | None:
     """Sharpness, contrast and exposure score; reject blank, black and blown-out frames."""
     if frame is None or frame.size == 0:
         return None
-    small = cv2.resize(frame, (320, 320), interpolation=cv2.INTER_AREA) if frame.shape[1] > 320 else frame
+    height, width = frame.shape[:2]
+    scale = min(1.0, 320.0 / max(height, width))
+    small = cv2.resize(
+        frame,
+        (max(1, round(width * scale)), max(1, round(height * scale))),
+        interpolation=cv2.INTER_AREA,
+    ) if scale < 1.0 else frame
     gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
     brightness = float(gray.mean())
     contrast = float(gray.std())
