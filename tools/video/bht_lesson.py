@@ -236,7 +236,7 @@ def _cue_cut(
     if cue_type == "step":
         return {
             **base, "type": "callout", "title": section["label"],
-            "text": description, "calloutType": "info",
+            "text": description, "callout_type": "info",
             "backgroundColor": "#E8F7FF", "textColor": "#142033",
         }
 
@@ -249,27 +249,36 @@ def _cue_cut(
     }
 
 
+def _split_sentences(text: str) -> list[str]:
+    return [part.strip() for part in re.split(r"(?<=[.!?])\s+", text.strip()) if part.strip()]
+
 def _caption_words(lesson: dict[str, Any], durations: list[float]) -> list[dict[str, Any]]:
     words: list[dict[str, Any]] = []
     cursor = 0.0
     for section, duration in zip(lesson["sections"], durations):
-        tokens = re.findall(r"\\S+", section["narration"].strip())
-        if not tokens:
-            cursor += duration
-            continue
-        word_duration = duration / len(tokens)
-        for index, token in enumerate(tokens):
-            start = cursor + index * word_duration
-            end = cursor + (index + 1) * word_duration
-            words.append({
-                "word": token,
-                "startMs": round(start * 1000),
-                "endMs": round(end * 1000),
-                "pageBreakAfter": index == len(tokens) - 1,
-            })
+        sentences = _split_sentences(section["narration"]) or [section["narration"]]
+        weights = [max(1, len(sentence.split())) for sentence in sentences]
+        total_weight = sum(weights)
+        sentence_cursor = cursor
+        for sentence, weight in zip(sentences, weights):
+            tokens = re.findall(r"\S+", sentence.strip())
+            sentence_duration = duration * weight / total_weight
+            if not tokens:
+                sentence_cursor += sentence_duration
+                continue
+            word_duration = sentence_duration / len(tokens)
+            for index, token in enumerate(tokens):
+                start = sentence_cursor + index * word_duration
+                end = sentence_cursor + (index + 1) * word_duration
+                words.append({
+                    "word": token,
+                    "startMs": round(start * 1000),
+                    "endMs": round(end * 1000),
+                    "pageBreakAfter": index == len(tokens) - 1,
+                })
+            sentence_cursor += sentence_duration
         cursor += duration
     return words
-
 
 def _write_srt(sections: list[dict[str, Any]], durations: list[float], output: Path) -> None:
     def stamp(seconds: float) -> str:
@@ -281,12 +290,22 @@ def _write_srt(sections: list[dict[str, Any]], durations: list[float], output: P
 
     cursor = 0.0
     cues = []
-    for index, (section, duration) in enumerate(zip(sections, durations), 1):
-        cues.append(f"{index}\n{stamp(cursor)} --> {stamp(cursor + duration)}\n{section['narration'].strip()}")
+    cue_index = 1
+    for section, duration in zip(sections, durations):
+        sentences = _split_sentences(section["narration"]) or [section["narration"].strip()]
+        weights = [max(1, len(sentence.split())) for sentence in sentences]
+        total_weight = sum(weights)
+        sentence_cursor = cursor
+        for sentence, weight in zip(sentences, weights):
+            sentence_duration = duration * weight / total_weight
+            cues.append(
+                f"{cue_index}\\n{stamp(sentence_cursor)} --> {stamp(sentence_cursor + sentence_duration)}\\n{sentence}"
+            )
+            cue_index += 1
+            sentence_cursor += sentence_duration
         cursor += duration
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text("\n\n".join(cues) + "\n", encoding="utf-8")
-
 
 def build_render_inputs(
     lesson: dict[str, Any],
@@ -337,6 +356,19 @@ def build_render_inputs(
             cuts.append(cut)
         section_start += section_duration
 
+    scene_plan = [
+        {
+            "type": cut.get("type", "text_card"),
+            "description": cut.get("reason", cut.get("title", cut.get("text", ""))),
+            "shot_intent": "Make the current learning point visible when its narration is spoken.",
+            "narrative_role": "student_to_student_explanation",
+            "information_role": cut.get("type", "educational_visual"),
+            "shot_language": {"shot_size": "graphic", "camera_movement": "static"},
+            "hero_moment": cut.get("type") in ("hero_title", "stat_card", "pie_chart", "bar_chart", "line_chart"),
+        }
+        for cut in cuts
+    ]
+
     captions = _caption_words(lesson, durations)
     if srt_path:
         _write_srt(lesson["sections"], durations, Path(srt_path))
@@ -381,6 +413,7 @@ def build_render_inputs(
     result = {
         "operation": "render",
         "edit_decisions": decision,
+        "scene_plan": scene_plan,
         "asset_manifest": {"version": "1.0", "assets": assets},
         "output_path": str(output_path),
         "script_text": "\n\n".join(section["narration"] for section in lesson["sections"]),
