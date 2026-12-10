@@ -1,8 +1,9 @@
-"""Convert a validated BHT lesson document into Remotion render inputs.
+"""Prepare and locally render validated BHT lesson documents.
 
-This adapter prepares deterministic composition props. It does not synthesize
-voice, generate imagery, publish videos, or pretend estimated subtitle timing is
-word-aligned to a human recording.
+The adapter uses the existing Remotion composition stack, the existing local
+Piper provider when explicitly selected, and no cloud generation providers.
+Subtitle timing derived from a script is only an estimate until aligned to the
+final audio and reviewed by a human.
 """
 
 from __future__ import annotations
@@ -61,6 +62,53 @@ def _audio_duration(path: Path) -> float:
     if duration <= 0:
         raise ValueError("Voice/audio có thời lượng không hợp lệ.")
     return duration
+
+
+def _prepare_voice(lesson: dict[str, Any], lesson_dir: Path) -> tuple[str | None, float | None]:
+    """Resolve a supplied recording or synthesize locally with a Vietnamese Piper voice."""
+    voice_mode = lesson.get("voice_mode", "supplied_audio")
+    if voice_mode == "silent":
+        return None, None
+
+    if voice_mode == "supplied_audio":
+        voice_value = lesson.get("voice_path")
+        if not voice_value:
+            raise ValueError("voice_mode=supplied_audio cần voice_path.")
+        voice_path = Path(voice_value)
+        if not voice_path.is_absolute():
+            voice_path = lesson_dir / voice_path
+        voice_path = voice_path.resolve()
+        return str(voice_path), _audio_duration(voice_path)
+
+    if voice_mode == "local_piper":
+        model = str(lesson.get("voice_model") or "").strip()
+        if not model:
+            raise ValueError("voice_mode=local_piper cần khai báo voice_model.")
+        model_name = Path(model).name.casefold()
+        if not model_name.startswith("vi_vn-"):
+            raise ValueError(
+                "MediaLab chỉ nhận Piper voice model tiếng Việt vi_VN-; "
+                "không tự chuyển sang giọng tiếng Anh."
+            )
+        generated_dir = lesson_dir / "medialab-work"
+        generated_dir.mkdir(parents=True, exist_ok=True)
+        narration_path = generated_dir / "narration-vi.wav"
+        from tools.audio.piper_tts import PiperTTS
+
+        result = PiperTTS().execute({
+            "text": "\n\n".join(
+                section["narration"].strip() for section in lesson["sections"]
+            ),
+            "model": model,
+            "length_scale": float(lesson.get("voice_length_scale", 1.0)),
+            "sentence_silence": float(lesson.get("voice_sentence_silence", 0.3)),
+            "output_path": str(narration_path),
+        })
+        if not result.success:
+            raise RuntimeError(result.error or "Piper TTS không tạo được voice.")
+        return str(narration_path), _audio_duration(narration_path)
+
+    raise ValueError(f"voice_mode không hợp lệ: {voice_mode}")
 
 
 def _section_durations(lesson: dict[str, Any], audio_duration: float | None) -> list[float]:
@@ -321,20 +369,7 @@ def build_render_inputs(
     output_path = Path(output_path).resolve()
 
     voice_mode = lesson.get("voice_mode", "supplied_audio")
-    voice_path_value = lesson.get("voice_path")
-    audio_path: str | None = None
-    audio_duration: float | None = None
-    if voice_mode in ("supplied_audio", "local_piper"):
-        if not voice_path_value:
-            raise ValueError(f"voice_mode={voice_mode} cần voice_path đã được tạo/chọn.")
-        voice_path = Path(voice_path_value)
-        if not voice_path.is_absolute():
-            voice_path = lesson_dir / voice_path
-        voice_path = voice_path.resolve()
-        audio_duration = _audio_duration(voice_path)
-        audio_path = str(voice_path)
-    elif voice_mode != "silent":
-        raise ValueError(f"voice_mode không hợp lệ: {voice_mode}")
+    audio_path, audio_duration = _prepare_voice(lesson, lesson_dir)
 
     durations = _section_durations(lesson, audio_duration)
     assets, asset_lookup = _source_assets(lesson, lesson_dir)
