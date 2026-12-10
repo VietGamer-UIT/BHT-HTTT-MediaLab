@@ -9,7 +9,6 @@ silently invoked.
 from __future__ import annotations
 
 import hashlib
-import html
 import json
 import re
 import statistics
@@ -24,6 +23,7 @@ INGEST_SCHEMA_VERSION = 3
 MAX_ARCHIVE_XML_BYTES = 8 * 1024 * 1024
 MAX_DOCUMENT_TEXT_CHARS = 1_000_000
 MAX_PDF_PAGES = 250
+MAX_PDF_BYTES = 64 * 1024 * 1024
 
 WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 W = f"{{{WORD_NS}}}"
@@ -263,6 +263,8 @@ def _odt_text(path: Path) -> str:
 
 
 def _pdf_text(path: Path) -> str:
+    if path.stat().st_size > MAX_PDF_BYTES:
+        raise ValueError("PDF vượt giới hạn 64 MB để đọc an toàn.")
     try:
         from pypdf import PdfReader
     except ImportError as exc:
