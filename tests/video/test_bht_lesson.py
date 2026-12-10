@@ -64,6 +64,8 @@ def test_build_render_inputs_maps_lesson_to_bht_remotion_family_and_chart(tmp_pa
 
     decision = payload["edit_decisions"]
     assert payload["operation"] == "render"
+    assert payload["subtitle_path"] == str(srt.resolve())
+    assert payload["fps"] == 30
     assert decision["render_runtime"] == "remotion"
     assert decision["renderer_family"] == "bht-explainer-vertical"
     assert decision["playbook"] == "bht-educational-motion"
@@ -80,7 +82,7 @@ def test_build_render_inputs_maps_lesson_to_bht_remotion_family_and_chart(tmp_pa
     srt_text = srt.read_text(encoding="utf-8")
     assert "Hãy đọc dữ liệu trước." in srt_text
     assert "-->" in srt_text
-    assert r"\\n" not in srt_text
+    assert r"\n" not in srt_text
 
 
 @pytest.mark.parametrize(
