@@ -27,21 +27,21 @@ def test_shift_srt(start, expected):
 @pytest.mark.parametrize(
     "position, expected",
     [
-        ("left-top", ("12", "12")),
-        ("center-top", ("(W-w)/2", "12")),
-        ("right-top", ("W-w-12", "12")),
-        ("center-bottom", ("(W-w)/2", "H-h-12")),
+        ("top-left", ("12", "12")),
+        ("top-center", ("(W-w)/2", "12")),
+        ("top-right", ("W-w-12", "12")),
+        ("bottom-center", ("(W-w)/2", "H-h-12")),
     ],
 )
 def test_watermark_anchor_positions(position, expected):
-    assert branding._watermark_position(position, 1920, 1080, 220, 12) == expected
+    assert branding._watermark_position(position, 12) == expected
 
 
 def test_legacy_watermark_profile_defaults_to_top_right():
     # Old profiles have no position value; the caller keeps the top-right default.
-    assert branding._watermark_position("right-top", 1920, 1080, 220, 12) == ("W-w-12", "12")
+    assert branding._watermark_position("top-right", 12) == ("W-w-12", "12")
 
 
 def test_invalid_watermark_anchor_is_rejected():
     with pytest.raises(ValueError, match="Invalid watermark position"):
-        branding._watermark_position("middle-center", 1920, 1080, 220, 12)
+        branding._watermark_position("middle-center", 12)
