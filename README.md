@@ -72,11 +72,19 @@ Công cụ **không tự đăng** lên YouTube, Facebook hoặc TikTok. Thành v
 - Chưa hỗ trợ xử lý file ghi âm rời như một track độc lập.
 - Tua nhanh đoạn viết giữ hình nhưng không phát âm thanh trong đoạn đó, theo thiết kế hiện tại.
 
-## Hướng phát triển
+## AI Explainer · beta
 
-- Ổn định trải nghiệm cho thành viên mới và hoàn tất pilot trên các nguồn video thực tế có sự đồng ý.
-- Củng cố hướng dẫn xử lý sự cố, checklist xuất bản và cơ chế báo lỗi.
-- Định nghĩa riêng một pipeline motion graphics giải thích kiến thức. [Định hướng video giải thích](docs/DINH_HUONG_VIDEO_GIAI_THICH.md) hiện là đặc tả, chưa phải tính năng đã triển khai.
+MediaLab đã có pipeline `bht-explainer`, playbook `BHT Educational Motion`, lesson schema và adapter local nối `lesson.json` tới Remotion/VideoCompose. Hệ thống hỗ trợ composition dọc 9:16, ngang 16:9 và vuông 1:1; biểu đồ được dựng từ dữ liệu có nguồn; voice có thể là audio thành viên cung cấp, Piper tiếng Việt chạy local hoặc silent preview.
+
+Ví dụ chạy trên máy đã cài MediaLab, Remotion composer, FFmpeg và Piper nếu chọn TTS:
+
+```powershell
+python -m tools.video.bht_lesson .\lesson.json --output .\renders\lesson.mp4 --srt .\renders\lesson.srt --write-inputs .\renders\render-inputs.json --render
+```
+
+Với `voice_mode: local_piper`, khai báo `voice_model` là một model tiếng Việt `vi_VN-...` đã cài. Không có fallback sang voice cloud/English. Caption timing từ script là ước lượng và phải được đồng bộ, soát nội dung trước khi đăng.
+
+Đây là workflow beta: pipeline, Remotion composition, adapter và regression tests đã được thêm; vẫn cần kiểm tra render thực tế trên Windows/RTX 4060, xác nhận font/asset BHT và duyệt một video bài học thật trước khi gọi là production-ready. Xem [định hướng và trạng thái AI Explainer](docs/DINH_HUONG_VIDEO_GIAI_THICH.md).
 
 ## Nguồn mã và giấy phép
 
