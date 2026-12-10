@@ -1,7 +1,15 @@
 import sys
 from types import SimpleNamespace
 
+import pytest
+
 from tools.analysis.transcriber import Transcriber
+
+
+@pytest.fixture(autouse=True)
+def cuda_libraries_present(monkeypatch):
+    """These tests fake a GPU, so the check that its libraries load must pass too."""
+    monkeypatch.setattr("lib.models.cuda_usable", lambda: True)
 
 
 class _Info:
