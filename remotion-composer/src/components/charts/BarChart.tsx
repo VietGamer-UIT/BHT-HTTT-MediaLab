@@ -46,7 +46,7 @@ export const BarChart: React.FC<BarChartProps> = ({
   const maxValue = Math.max(...data.map((d) => d.value), 1);
 
   // Layout follows the active composition instead of assuming 16:9.
-  const fontScale = width / 1080;
+  const fontScale = Math.min(width / 1080, height / 1080);
   const chartLeft = width * 0.12;
   const chartRight = width * 0.92;
   const chartTop = title ? height * 0.16 : height * 0.11;
