@@ -45,7 +45,13 @@ Các tài liệu được hỗ trợ sẽ được đọc local và hiển thị
 
 File nằm dưới `renders/`, `exports/`, `package/` và các thư mục đầu ra tương tự sẽ không được nhập. Tên có dấu hiệu `final`, `render`, `export`, `clip`, `short`, `reel`, `k1` hoặc `k2` sẽ bị tắt mặc định. Trong một nhóm có ít nhất ba video, một file khác tỷ lệ và dài bất thường cũng có thể bị tắt mặc định. Mọi file vẫn hiện để người dùng kiểm tra và bật lại; phân loại dựa trên heuristic, không thay thế xem thumbnail.
 
-PDF scan không có text layer sẽ được cảnh báo. Các định dạng Office cũ như `.doc`, `.ppt`, `.xls` cần lưu thành DOCX/PPTX hoặc PDF có text layer.\n\n### Tỷ lệ đầu ra và thương hiệu\n\nChọn `Tự nhận diện`, `Dọc 9:16`, `Ngang 16:9` hoặc `Vuông 1:1`. Chế độ tự nhận diện dựa trên tỷ lệ và thời lượng footage. Logo BHT mặc định ở chính giữa phía trên trong safe zone; slide có thể bỏ watermark nếu logo đã có sẵn. Intro/outro thương hiệu được thêm trong bản dựng cuối.\n\n### Thứ tự ghép
+PDF scan không có text layer sẽ được cảnh báo. Các định dạng Office cũ như `.doc`, `.ppt`, `.xls` cần lưu thành DOCX/PPTX hoặc PDF có text layer.
+
+### Tỷ lệ đầu ra và thương hiệu
+
+Chọn `Tự nhận diện`, `Dọc 9:16`, `Ngang 16:9` hoặc `Vuông 1:1`. Chế độ tự nhận diện dựa trên tỷ lệ và thời lượng footage. Logo BHT mặc định ở chính giữa phía trên trong safe zone; slide có thể bỏ watermark nếu logo đã có sẵn. Intro/outro thương hiệu được thêm trong bản dựng cuối.
+
+### Thứ tự ghép
 
 Máy xếp video theo giờ quay. Muốn chắc chắn thì đánh số ở đầu **tất cả** tên file, ví dụ `1 mo dau.mp4`, `2 ly thuyet.mov`, `3 so do.png`. Mỗi ảnh hiện 5 giây.
 
