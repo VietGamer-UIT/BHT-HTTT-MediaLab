@@ -215,6 +215,8 @@ _HDR = "from manim import *\n"
         "import typing\ntyping.sys.modules\n",
         "import numpy as np\nnp.ctypeslib.ctypes.CDLL(None)\n",
         "import numpy as np\nnp.loadtxt('/etc/hosts', dtype=str)\n",
+        "import numpy.lib.format as fmt\nfmt.open_memmap('/tmp/attacker.npy', mode='r')\n",
+        "from numpy.lib.format import open_memmap\nopen_memmap('/tmp/attacker.npy', mode='r')\n",
         "from numpy import load\n",
         "from scipy.io import loadmat\n",
         "import typing\ndef f(x: 'int'):\n    pass\ntyping.get_type_hints(f)\n",
