@@ -39,7 +39,13 @@ Trình duyệt sẽ mở trang duyệt. Máy làm xong mỗi bước thì dừng
 
 Lỡ đóng cửa sổ thì thả lại đúng thư mục đó vào `edit.cmd` để làm tiếp.
 
-### Kịch bản DOCX và phân loại nguồn\n\nFile `.docx` trong thư mục được đọc local (đoạn văn và bảng) và hiển thị tại bước Nhận file. Nội dung này là ngữ cảnh tham chiếu cho người duyệt; phiên bản hiện tại chưa dùng DOCX để tự động viết lại phụ đề.\n\nFile nằm dưới `renders/`, `exports/`, `package/` và các thư mục đầu ra tương tự sẽ không được nhập. Tên có dấu hiệu `final`, `render`, `export`, `clip`, `short`, `reel`, `k1` hoặc `k2` sẽ bị tắt mặc định. Trong một nhóm có ít nhất ba video, một file khác tỷ lệ và dài bất thường cũng có thể bị tắt mặc định. Mọi file vẫn hiện để người dùng kiểm tra và bật lại; phân loại dựa trên heuristic, không thay thế xem thumbnail.\n\n### Thứ tự ghép
+### Kịch bản DOCX và phân loại nguồn
+
+File `.docx` trong thư mục được đọc local (đoạn văn và bảng) và hiển thị tại bước Nhận file. Nội dung này là ngữ cảnh tham chiếu cho người duyệt; phiên bản hiện tại chưa dùng DOCX để tự động viết lại phụ đề.
+
+File nằm dưới `renders/`, `exports/`, `package/` và các thư mục đầu ra tương tự sẽ không được nhập. Tên có dấu hiệu `final`, `render`, `export`, `clip`, `short`, `reel`, `k1` hoặc `k2` sẽ bị tắt mặc định. Trong một nhóm có ít nhất ba video, một file khác tỷ lệ và dài bất thường cũng có thể bị tắt mặc định. Mọi file vẫn hiện để người dùng kiểm tra và bật lại; phân loại dựa trên heuristic, không thay thế xem thumbnail.
+
+### Thứ tự ghép
 
 Máy xếp video theo giờ quay. Muốn chắc chắn thì đánh số ở đầu **tất cả** tên file, ví dụ `1 mo dau.mp4`, `2 ly thuyet.mov`, `3 so do.png`. Mỗi ảnh hiện 5 giây.
 
