@@ -158,6 +158,12 @@ def _fact_lookup(lesson: dict[str, Any]) -> dict[str, dict[str, Any]]:
         for ref in section.get("fact_refs", []):
             if ref not in facts:
                 raise ValueError(f"Section {section['id']} tham chiếu fact không tồn tại: {ref}")
+        for cue in section.get("visual_cues", []):
+            for ref in cue.get("fact_refs", []):
+                if ref not in facts:
+                    raise ValueError(
+                        f"Visual cue trong section {section['id']} tham chiếu fact không tồn tại: {ref}"
+                    )
     for chart in lesson.get("charts", []):
         for ref in chart.get("fact_refs", []):
             if ref not in facts:
@@ -189,6 +195,8 @@ def _chart_cut(chart: dict[str, Any], start: float, end: float) -> dict[str, Any
                     continue
                 label = category if len(series) == 1 else f"{category} · {item['name']}"
                 values.append({"label": label, "value": value})
+        if not values:
+            raise ValueError(f"Bar chart {chart['id']} không có giá trị để hiển thị.")
         return {"type": "bar_chart", "chartData": values, **base}
 
     if chart["type"] == "line":
@@ -262,8 +270,8 @@ def _cue_cut(
     if cue_type == "title":
         return {
             **base, "type": "hero_title",
-            "title": section.get("label") or description,
-            "subtitle": description,
+            "text": section.get("label") or description,
+            "heroSubtitle": description,
             "accentColor": "#4CC2FF",
             "textColor": "#142033",
         }
