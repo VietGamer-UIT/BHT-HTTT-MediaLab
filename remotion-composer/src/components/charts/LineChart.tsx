@@ -53,13 +53,14 @@ export const LineChart: React.FC<LineChartProps> = ({
   strokeWidth = 3,
 }) => {
   const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
+  const { fps, durationInFrames, width, height } = useVideoConfig();
 
-  // Chart layout
-  const chartLeft = 160;
-  const chartRight = 1760;
-  const chartTop = title ? 160 : 100;
-  const chartBottom = showLegend ? 880 : 940;
+  // Responsive chart geometry for portrait, landscape and square compositions.
+  const fontScale = width / 1080;
+  const chartLeft = width * 0.12;
+  const chartRight = width * 0.92;
+  const chartTop = title ? height * 0.16 : height * 0.11;
+  const chartBottom = showLegend ? height * 0.78 : height * 0.84;
   const chartWidth = chartRight - chartLeft;
   const chartHeight = chartBottom - chartTop;
 
@@ -108,19 +109,19 @@ export const LineChart: React.FC<LineChartProps> = ({
       }}
     >
       <svg
-        viewBox="0 0 1920 1080"
+        viewBox={`0 0 ${width} ${height}`}
         style={{ width: "100%", height: "100%" }}
       >
         {/* Title */}
         {title && (
           <text
-            x={960}
-            y={80}
+            x={width / 2}
+            y={height * 0.08}
             textAnchor="middle"
             fill={textColor}
             fontFamily={fontFamily}
             fontWeight={700}
-            fontSize={48}
+            fontSize={36 * fontScale}
             opacity={spring({ frame, fps, config: { damping: 20 } })}
           >
             {title}
@@ -151,7 +152,7 @@ export const LineChart: React.FC<LineChartProps> = ({
                   textAnchor="end"
                   fill={textColor}
                   fontFamily={fontFamily}
-                  fontSize={18}
+                  fontSize={16 * fontScale}
                   fontWeight={400}
                 >
                   {formatNumber(line.value)}
@@ -171,11 +172,11 @@ export const LineChart: React.FC<LineChartProps> = ({
                 />
                 <text
                   x={line.x}
-                  y={chartBottom + 36}
+                  y={chartBottom + height * 0.035}
                   textAnchor="middle"
                   fill={textColor}
                   fontFamily={fontFamily}
-                  fontSize={18}
+                  fontSize={16 * fontScale}
                   fontWeight={400}
                 >
                   {formatNumber(line.value)}
@@ -213,11 +214,11 @@ export const LineChart: React.FC<LineChartProps> = ({
         {xLabel && (
           <text
             x={chartLeft + chartWidth / 2}
-            y={chartBottom + 70}
+            y={chartBottom + height * 0.075}
             textAnchor="middle"
             fill={textColor}
             fontFamily={fontFamily}
-            fontSize={22}
+            fontSize={18 * fontScale}
             fontWeight={500}
             opacity={interpolate(frame, [5, 15], [0, 1], {
               extrapolateLeft: "clamp",
@@ -229,14 +230,14 @@ export const LineChart: React.FC<LineChartProps> = ({
         )}
         {yLabel && (
           <text
-            x={40}
+            x={width * 0.035}
             y={chartTop + chartHeight / 2}
             textAnchor="middle"
             fill={textColor}
             fontFamily={fontFamily}
-            fontSize={22}
+            fontSize={18 * fontScale}
             fontWeight={500}
-            transform={`rotate(-90, 40, ${chartTop + chartHeight / 2})`}
+            transform={`rotate(-90, ${width * 0.035}, ${chartTop + chartHeight / 2})`}
             opacity={interpolate(frame, [5, 15], [0, 1], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
@@ -348,23 +349,24 @@ export const LineChart: React.FC<LineChartProps> = ({
           >
             {series.map((s, i) => {
               const color = s.color || colors[i % colors.length];
-              const legendX = 960 - (series.length * 160) / 2 + i * 160;
+              const legendGap = width * 0.16;
+              const legendX = width / 2 - (series.length * legendGap) / 2 + i * legendGap;
               return (
                 <g key={`legend-${i}`}>
                   <rect
                     x={legendX}
-                    y={960}
-                    width={24}
-                    height={4}
+                    y={height * 0.93}
+                    width={24 * fontScale}
+                    height={4 * fontScale}
                     rx={2}
                     fill={color}
                   />
                   <text
-                    x={legendX + 32}
-                    y={966}
+                    x={legendX + 32 * fontScale}
+                    y={height * 0.935}
                     fill={textColor}
                     fontFamily={fontFamily}
-                    fontSize={20}
+                    fontSize={17 * fontScale}
                     fontWeight={500}
                   >
                     {s.label}
