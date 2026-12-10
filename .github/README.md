@@ -63,7 +63,9 @@ Video thành phẩm luôn có intro và outro chính thức của Ban Học tậ
 
 Mặc định máy giữ mọi đoạn có lời nói và chỉ bỏ khoảng lặng theo mức cắt đã chọn. Lúc người trình bày im lặng viết bài, máy có thể đề xuất tua nhanh. Với loại slide/screen recording, khoảng lặng có chuyển động của slide/animation được giữ để tránh mất nội dung. Tại bước Duyệt cắt, từng đoạn có thể chọn **Giữ nguyên x1**, **Cắt bỏ**, **Tua nhanh x2**, **Tua nhanh x4** hoặc **Tua nhanh x8**. Đoạn tua nhanh không phát âm thanh; các đoạn tốc độ thường giữ tiếng gốc. Chọn "Cắt gọn" thì máy bỏ thêm khoảng lặng ngắn và những câu như "nghe rõ không".
 
-Các câu bị lặp và CTA có thể bị lặp chỉ được đề xuất ở trạng thái chưa áp dụng; thành viên phải nghe lại và bật cắt thủ công.\n\n## Kết quả
+Các câu bị lặp và CTA có thể bị lặp chỉ được đề xuất ở trạng thái chưa áp dụng; thành viên phải nghe lại và bật cắt thủ công.
+
+## Kết quả
 
 Video nằm trong `projects/<tên>/renders/package/`:
 
