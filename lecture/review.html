@@ -156,7 +156,7 @@ const VIEWS={
    head.textContent="Rút ngắn "+span(shortened)+" trong "+span(totalFrames/30)+", còn "+span(outputFrames/30)+".";
   }
   let kind="all",sel;
-  const KIND={silence:"Khoảng lặng",waiting:"Chờ, giải lao",technical:"Lỗi kỹ thuật",manual:"Tự thêm"};
+  const KIND={silence:"Khoảng lặng",waiting:"Chờ, giải lao",technical:"Lỗi kỹ thuật",retake:"Câu có thể bị lặp",cta:"CTA có thể bị lặp",manual:"Tự thêm"};
   const choices=[["keep","Giữ nguyên x1"],["cut","Cắt bỏ"],["fast:2","Tua nhanh x2"],["fast:4","Tua nhanh x4"],["fast:8","Tua nhanh x8"]];
   function draw(){
    list.replaceChildren(...d.cuts.filter(c=>kind==="all"||(kind==="off"?!c.enabled:c.kind===kind)).map(c=>{
