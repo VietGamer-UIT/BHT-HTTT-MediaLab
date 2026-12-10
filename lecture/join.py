@@ -227,7 +227,7 @@ def join(project: Project, log: Log) -> None:
     # A new order moves every timestamp, so nothing measured before is valid.
     shutil.rmtree(project.work, ignore_errors=True)
     for old in project.artifacts.glob("*.json"):
-        if old.stem not in ("source", "options"):
+        if old.stem not in ("source", "options", "script"):
             old.unlink()
     project.work.mkdir(parents=True)
     if alone:
