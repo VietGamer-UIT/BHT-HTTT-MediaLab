@@ -84,11 +84,11 @@ const VIEWS={
   const box={padding:"6px",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px"};
   const pick=(key,title,options,note,then)=>h("div",{className:"field"},h("label",{},title),note&&h("p",{className:"soft"},note),...options.map(([v,t,s])=>h("label",{className:"row"},h("input",{type:"radio",name:key,checked:d[key]===v,onchange(){d[key]=v;then&&then();set()}}),h("span",{},t,s&&h("br"),s&&h("span",{className:"soft"},s)))));
   const logo=h("select",{style:box,"aria-label":"Vị trí logo",onchange(e){d.logo=e.target.value;set()}},...Object.entries({"":"Không chèn logo","top-right":"Logo ở góc phải trên","top-center":"Logo chính giữa trên","top-left":"Logo ở góc trái trên","bottom-right":"Logo ở góc phải dưới","bottom-left":"Logo ở góc trái dưới"}).map(([v,t])=>h("option",{value:v},t)));
-  const cards=h("input",{type:"checkbox",onchange(e){d.cards=e.target.checked;set()}}),brand=()=>{logo.value=d.logo;cards.checked=d.cards};brand();
+  const brand=()=>{logo.value=d.logo};brand();
   return[h("h2",{},"Bạn cần video như thế nào?"),
    pick("type","Đây là loại video nào?",[["board","Quay giảng viên đứng bảng"],["paper","Quay viết tay trên giấy"],["slides","Ghi màn hình, trình chiếu slide","Slide có sẵn logo nên mặc định không chèn thêm logo ở góc."],["other","Loại khác"]],"",()=>{d.logo=d.type==="slides"?"":"top-right";brand()}),
    pick("pace","Muốn cắt tới mức nào?",[["full","Giữ trọn nội dung","Chỉ bỏ khoảng lặng từ 4 giây. Đoạn nào có lời nói cũng giữ."],["tight","Cắt gọn","Bỏ cả khoảng lặng ngắn và các câu như “nghe rõ không”, “đợi mình xíu”."]],"Lúc im lặng mà đang viết thì máy tua nhanh, không cắt."),
-   h("div",{className:"field"},h("label",{},"Logo và intro Ban Học tập"),h("div",{className:"bar"},logo),h("label",{className:"row"},cards,"Thêm intro và outro")),
+   h("div",{className:"field"},h("label",{},"Nhận diện Ban Học tập"),h("p",{className:"soft"},"Intro và outro chính thức luôn được thêm vào video. Logo góc video có thể chọn vị trí; slide mặc định không chèn thêm logo."),h("div",{className:"bar"},logo)),
    i.items&&(i.items.length>1||i.skipped.length>0)&&h("div",{},h("h3",{},"Thứ tự ghép"),h("p",{className:"soft"},"Máy xếp theo giờ quay. Kiểm tra lại, đổi chỗ nếu sai và bỏ dấu file không dùng."),...i.skipped.map(x=>h("p",{className:"note"},"Bỏ qua "+x)),files),h("p",{className:"num"},`${span(i.duration)}, ${i.width}×${i.height}, ${(i.size_bytes/1e9).toFixed(2)} GB`),
    h("div",{className:"field"},h("label",{},"Thuật ngữ và tên riêng trong buổi học"),h("p",{className:"soft"},"Không bắt buộc. Giúp phụ đề viết đúng, ví dụ: khóa ngoại, SELECT, WHERE."),h("input",{type:"text",value:d.terms||"",maxLength:500,oninput(e){d.terms=e.target.value;set()}})),
    h("h3",{},"Riêng tư"),h("label",{className:"row"},h("input",{type:"checkbox",checked:d.hide,onchange(e){d.hide=e.target.checked;set()}}),h("span",{},"Che người tham gia",h("br"),h("span",{className:"soft"},"Mặc định giữ nguyên khung hình. Bật để máy đề xuất ô che khuôn mặt và cho bạn vẽ thêm ô che tên."))),
@@ -98,23 +98,88 @@ const VIEWS={
  async cuts(){
   const d=await api("/api/data/cuts"),total=S.source.duration,save=()=>{later("cuts",d);sum()};
   const video=h("video",{src:"/media/source",controls:true,preload:"metadata"}),skip=h("input",{type:"checkbox",checked:true});
-  video.ontimeupdate=()=>{if(video.paused)return;const c=skip.checked?d.cuts.find(c=>c.enabled&&video.currentTime>=c.start&&video.currentTime<c.end-.15):null,fast=c&&c.action==="fast";video.playbackRate=fast?8:1;if(c&&!fast)video.currentTime=c.end};
+  video.ontimeupdate=()=>{
+   if(video.paused)return;
+   const active=skip.checked?d.cuts.filter(c=>c.enabled&&video.currentTime>=c.start&&video.currentTime<c.end-.05):[];
+   const keep=active.some(c=>c.action==="keep");
+   const cut=!keep&&active.some(c=>(c.action||"cut")==="cut");
+   const fast=!keep&&!cut?active.find(c=>c.action==="fast"):null;
+   video.playbackRate=fast?Number(fast.speed||8):1;
+   if(cut){
+    const end=Math.max(...active.filter(c=>(c.action||"cut")==="cut").map(c=>c.end));
+    const nextKeep=d.cuts.filter(c=>c.enabled&&c.action==="keep"&&c.start>video.currentTime&&c.start<end&&c.end>video.currentTime).reduce((n,c)=>Math.min(n,c.start),end);
+    video.currentTime=nextKeep;
+   }
+  };
   const head=h("p",{className:"num"}),list=h("div",{className:"list"});
-  function sum(){let cut=0,at=0;for(const c of d.cuts.filter(c=>c.enabled).sort((a,b)=>a.start-b.start)){cut+=Math.max(0,c.end-Math.max(at,c.start))*(c.action==="fast"?7/8:1);at=Math.max(at,c.end)}head.textContent=`Rút ngắn ${span(cut)} trong ${span(total)}, còn ${span(total-cut)}.`}
-  let kind="all";
+  function sum(){
+   const totalFrames=Math.floor(total*30);
+   const rows=d.cuts.filter(c=>c.enabled&&Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.end>c.start)
+    .map(c=>({...c,start:Math.max(0,Math.min(totalFrames,Math.round(c.start*30))),end:Math.max(0,Math.min(totalFrames,Math.round(c.end*30)))}))
+    .filter(c=>c.end>c.start);
+   const points=[...new Set([0,totalFrames,...rows.flatMap(c=>[c.start,c.end])])].sort((a,b)=>a-b);
+   const segments=[];
+   let conflict=false;
+   for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i];
+    if(b<=a)continue;
+    const active=rows.filter(c=>c.start<b&&c.end>a);
+    const keep=active.some(c=>c.action==="keep");
+    const cut=!keep&&active.some(c=>(c.action||"cut")==="cut");
+    const fasts=!keep&&!cut?active.filter(c=>c.action==="fast"):[];
+    const speeds=[...new Set(fasts.map(c=>Number(c.speed||8)))];
+    if(speeds.length>1){conflict=true;continue}
+    const mode=keep?"keep":cut?"cut":speeds.length?"fast":"normal";
+    const speed=speeds[0]||1;
+    const last=segments[segments.length-1];
+    if(last&&last.mode===mode&&last.speed===speed)last.end=b;
+    else segments.push({start:a,end:b,mode,speed});
+   }
+   if(conflict){head.textContent="Có đoạn tua nhanh chồng lấn nhưng khác tốc độ. Hãy chỉnh lại mốc thời gian.";return}
+   const outputFrames=segments.reduce((sum,s)=>sum+(s.mode==="cut"?0:s.mode==="fast"?Math.ceil((s.end-s.start)/s.speed):s.end-s.start),0);
+   const shortened=(totalFrames-outputFrames)/30;
+   head.textContent="Rút ngắn "+span(shortened)+" trong "+span(totalFrames/30)+", còn "+span(outputFrames/30)+".";
+  }
+  let kind="all",sel;
   const KIND={silence:"Khoảng lặng",waiting:"Chờ, giải lao",technical:"Lỗi kỹ thuật",manual:"Tự thêm"};
-  function draw(){list.replaceChildren(...d.cuts.filter(c=>kind==="all"||(kind==="off"?!c.enabled:c.kind===kind)).map(c=>{
-    const row=h("div",{className:"item"+(c.enabled?"":" off")},h("input",{type:"checkbox",checked:c.enabled,"aria-label":"Cắt đoạn này",onchange(e){c.enabled=e.target.checked;row.classList.toggle("off",!c.enabled);save()}}),
-     h("div",{className:"grow"},h("div",{},c.reason,h("span",{className:"soft num"},` (${span(c.end-c.start)})`)),c.text&&h("div",{className:"soft"},`“${c.text}”`),
-      h("div",{className:"bar",style:{margin:"4px 0 0"}},timeInput(c.start,v=>{c.start=v;save()},"Từ"),"đến",timeInput(c.end,v=>{c.end=v;save()},"Đến"),
-       h("button",{onclick(){skip.checked=false;video.currentTime=Math.max(0,c.start-2);video.play()}},"Nghe đoạn này"),h("select",{style:{padding:"6px",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px"},"aria-label":"Cách xử lý",onchange(e){c.action=e.target.value;save()}},...[["cut","Cắt bỏ"],["fast","Tua nhanh x8"]].map(([v,t])=>h("option",{value:v,selected:(c.action||"cut")===v},t))))));return row}));if(!list.children.length)list.append(h("p",{className:"soft"},"Không có đoạn nào."))}
+  const choices=[["keep","Giữ nguyên x1"],["cut","Cắt bỏ"],["fast:2","Tua nhanh x2"],["fast:4","Tua nhanh x4"],["fast:8","Tua nhanh x8"]];
+  function draw(){
+   list.replaceChildren(...d.cuts.filter(c=>kind==="all"||(kind==="off"?!c.enabled:c.kind===kind)).map(c=>{
+    const selected=c.action==="fast"?`fast:${c.speed||8}`:c.action||"cut";
+    const row=h("div",{className:"item"+(c.enabled?"":" off")},
+     h("input",{type:"checkbox",checked:c.enabled,"aria-label":"Áp dụng xử lý cho đoạn này",onchange(e){c.enabled=e.target.checked;row.classList.toggle("off",!c.enabled);save()}}),
+     h("div",{className:"grow"},
+      h("div",{},c.reason,h("span",{className:"soft num"},` (${span(c.end-c.start)})`)),
+      c.text&&h("div",{className:"soft"},`“${c.text}”`),
+      h("div",{className:"bar",style:{margin:"4px 0 0"}},
+       timeInput(c.start,v=>{c.start=v;save()},"Từ"),"đến",timeInput(c.end,v=>{c.end=v;save()},"Đến"),
+       h("button",{onclick(){skip.checked=false;video.currentTime=Math.max(0,c.start-2);video.play()}},"Nghe đoạn này"),
+       h("select",{
+        style:{padding:"6px",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px"},
+        "aria-label":"Cách xử lý",
+        onchange(e){
+         const value=e.target.value;
+         if(value.startsWith("fast:")){c.action="fast";c.speed=Number(value.slice(5))}
+         else{c.action=value;delete c.speed}
+         save()
+        }},
+        ...choices.map(([value,label])=>h("option",{value,selected:value===selected},label))
+       )
+      )
+     )
+    );
+    return row;
+   }));
+   if(!list.children.length)list.append(h("p",{className:"soft"},"Không có đoạn nào."));
+  }
   draw();sum();
-  return[h("h2",{},"Những đoạn sẽ cắt"),head,h("div",{className:"two"},h("div",{className:"stick"},video,h("label",{className:"row"},skip,"Phát như bản đã cắt (tự nhảy qua đoạn bị bỏ)"),
-    h("button",{onclick(){const a=video.currentTime;d.cuts.push({start:a,end:Math.min(total,a+10),kind:"manual",reason:"Tự thêm",text:"",enabled:true});d.cuts.sort((x,y)=>x.start-y.start);kind=sel.value="manual";draw();save()}},"Thêm đoạn cắt 10 giây từ vị trí đang xem")),
-   h("div",{},var_sel(),list)),foot("cuts","Duyệt danh sách cắt",S.source.items&&h("button",{onclick:()=>reopen("ingest")},"Sửa thứ tự video"))];
-  function var_sel(){sel=h("select",{"aria-label":"Lọc",style:{padding:"6px",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px"},onchange(e){kind=e.target.value;draw()}},...Object.entries({all:"Tất cả",...KIND,off:"Đang không cắt"}).map(([v,t])=>h("option",{value:v},t)));return h("div",{className:"bar"},sel)}
+  return[h("h2",{},"Duyệt cách xử lý từng đoạn"),head,h("div",{className:"two"},
+   h("div",{className:"stick"},video,h("label",{className:"row"},skip,"Phát thử theo lựa chọn: bỏ qua đoạn cắt, tua nhanh theo tốc độ đã chọn"),
+    h("button",{onclick(){const a=video.currentTime;d.cuts.push({start:a,end:Math.min(total,a+10),kind:"manual",reason:"Tự thêm",text:"",enabled:true,action:"cut"});d.cuts.sort((x,y)=>x.start-y.start);kind=sel.value="manual";draw();save()}},"Thêm đoạn cắt 10 giây từ vị trí đang xem")),
+   h("div",{},var_sel(),list)
+  ),foot("cuts","Duyệt danh sách xử lý",S.source.items&&h("button",{onclick:()=>reopen("ingest")},"Sửa thứ tự video"))];
+  function var_sel(){sel=h("select",{"aria-label":"Lọc",style:{padding:"6px",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px"},onchange(e){kind=e.target.value;draw()}},...Object.entries({all:"Tất cả",...KIND,off:"Đang không áp dụng"}).map(([v,t])=>h("option",{value:v},t)));return h("div",{className:"bar"},sel)}
  },
-
  async privacy(){
   const d=await api("/api/data/masks"),total=S.source.duration,aspect=S.source.width/S.source.height;
   let now=total*.1,sel=null;const save=()=>later("masks",d);

@@ -14,7 +14,7 @@ from typing import Any, Optional
 import numpy as np
 
 from lecture.analyze import Log, scan, sentences, face_tiles
-from lecture.project import FAST, FPS, Project, ffmpeg, frames_of, probe, run, speed_of, to_output
+from lecture.project import FPS, Project, ffmpeg, frames_of, probe, run, speed_of, to_output
 from lecture.verify import verify
 from lecture.voice import clean_voice
 from lib.branding import CHIME, load_brand, render_card
@@ -60,6 +60,48 @@ def plan_parts(keeps: list[tuple]) -> list[list[tuple[int, int, int]]]:
     return [p for p in parts if p]
 
 
+
+def validate_bht_brand(brand: dict[str, Any]) -> dict[str, Any]:
+    """Fail closed unless the official BHT identity, logo, intro and outro exist."""
+    if (
+        not isinstance(brand, dict)
+        or brand.get("name") != "Ban Học tập"
+        or brand.get("department") != "Khoa Hệ thống Thông tin"
+    ):
+        raise RuntimeError("Không tải được bộ nhận diện chính thức Ban Học tập Khoa Hệ thống Thông tin.")
+    profile_value = brand.get("profile_path")
+    if not profile_value or not Path(profile_value).is_file():
+        raise RuntimeError("Không tìm thấy file brand.yaml của Ban Học tập.")
+    logo_value = brand.get("logo_path")
+    if not logo_value or not Path(logo_value).is_file():
+        raise RuntimeError("Thiếu logo.png chính thức của Ban Học tập. Không thể dựng video khi thiếu logo.")
+    mark = brand.get("watermark")
+    if not isinstance(mark, dict) or mark.get("enabled") is not True:
+        raise RuntimeError("Watermark logo Ban Học tập đang bị tắt trong brand.yaml.")
+    for key, low, high in (("opacity", 0.0, 1.0), ("width_ratio", 0.0, 1.0), ("margin_ratio", 0.0, 0.5)):
+        value = mark.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not low < value <= high:
+            raise RuntimeError(f"Thông số watermark '{key}' trong brand.yaml không hợp lệ.")
+    profile_dir = Path(profile_value).parent
+    for kind in ("intro", "outro"):
+        section = brand.get(kind) or {}
+        if section.get("enabled") is not True:
+            raise RuntimeError(f"{kind} của Ban Học tập đang bị tắt; video không được phép thiếu phần nhận diện này.")
+        video = section.get("video")
+        if not isinstance(video, str) or not video.strip():
+            raise RuntimeError(f"Thiếu đường dẫn video {kind} trong brand.yaml.")
+        asset = profile_dir / video
+        if not asset.is_file():
+            raise RuntimeError(f"Không tìm thấy asset {kind} bắt buộc: {asset}")
+        try:
+            seconds = float(section["seconds"])
+        except (KeyError, TypeError, ValueError):
+            raise RuntimeError(f"Thời lượng {kind} trong brand.yaml không hợp lệ.") from None
+        if not math.isfinite(seconds) or seconds <= 0:
+            raise RuntimeError(f"Thời lượng {kind} trong brand.yaml phải lớn hơn 0.")
+    return brand
+
+
 def _output_size(info: dict[str, Any]) -> tuple[int, int]:
     """Landscape 16:9 at the source height, between 720 and 1080 lines."""
     height = min(1080, max(720, info["height"]))
@@ -87,11 +129,15 @@ def _render_part(
                 f"drawbox=x=iw*{m['x']}:y=ih*{m['y']}:w=iw*{m['w']}:h=ih*{m['h']}:color={color}:t=fill"
                 f":enable='between(t,{m['start'] - start:.3f},{m['end'] - start:.3f})'"
             )
-    fast = "+".join(f"between(n,{a - origin},{b - origin - 1})" for a, b, speed in part if speed > 1)
-    if fast and FONT.is_file():
+    if FONT.is_file():
         font = FONT.as_posix().replace(":", "\\:")
-        chain.append(f"drawtext=fontfile='{font}':text='Tua nhanh x{FAST}':fontsize=h/36:fontcolor=white"
-                     f":box=1:boxcolor=black@0.55:boxborderw=10:x=h/30:y=h-th-h/24:enable='{fast}'")
+        for speed in sorted({speed for _, _, speed in part if speed > 1}):
+            fast = "+".join(
+                f"between(n,{a - origin},{b - origin - 1})"
+                for a, b, item_speed in part if item_speed == speed
+            )
+            chain.append(f"drawtext=fontfile='{font}':text='Tua nhanh x{speed}':fontsize=h/36:fontcolor=white"
+                         f":box=1:boxcolor=black@0.55:boxborderw=10:x=h/30:y=h-th-h/24:enable='{fast}'")
     picks = "+".join(f"between(n,{a - origin},{b - origin - 1})" + (f"*not(mod(n-{a - origin},{speed}))" if speed > 1 else "")
                      for a, b, speed in part)
     chain += [f"select='{picks}'", f"setpts=N/({FPS}*TB)", _finish(width, height),
@@ -247,7 +293,8 @@ def write_srt(cues: list[dict[str, Any]], path: Path) -> None:
     ), encoding="utf-8")
 
 
-def render(project: Project, log: Log) -> None:
+def render(project: Project, log: Log, *, _brand_loader=None) -> None:
+    """Render with mandatory BHT branding; _brand_loader is only a test seam."""
     info = project.load("source")
     keeps = project.keeps()
     if project.load("cues", {}).get("keeps") != [list(k) for k in keeps]:
@@ -259,8 +306,16 @@ def render(project: Project, log: Log) -> None:
     size = _output_size(info)
     masks = [m for m in project.load("masks")["masks"] if m["enabled"]]
     codec = encoder()
-    options = {"logo": "top-right", "cards": True, **project.load("options", {})}
-    brand = load_brand({"metadata": options})
+    options = {"logo": "top-right", **project.load("options", {})}
+    # Older project artifacts may contain cards=False or a branding override.
+    # Neither may disable or replace the official BHT intro/outro in production.
+    options["cards"] = True
+    options.pop("branding", None)
+    brand = _brand_loader() if _brand_loader is not None else load_brand()
+    if brand is None and _brand_loader is None:
+        raise RuntimeError("Không tải được bộ nhận diện Ban Học tập. Kiểm tra config.yaml và assets/branding.")
+    if brand is not None:
+        brand = validate_bht_brand(brand)
     watermark, cards, files = None, {}, []
     color = "black"
     if brand:

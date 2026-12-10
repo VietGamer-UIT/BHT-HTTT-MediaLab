@@ -45,11 +45,11 @@ Máy xếp video theo giờ quay. Muốn chắc chắn thì đánh số ở đ�
 
 ### Logo, intro và outro
 
-Video nào cũng có intro và outro của ban. Logo tùy loại video: quay bảng hoặc viết tay thì nằm ở góc phải trên; trình chiếu slide thì không chèn, vì slide đã có sẵn logo. Bạn đổi được cả hai ở bước Nhận file.
+Video thành phẩm luôn có intro và outro chính thức của Ban Học tập; người dùng không thể tắt hai phần này trong quy trình thông thường. Logo tùy loại video: quay bảng hoặc viết tay mặc định nằm ở góc phải trên; trình chiếu slide mặc định không chèn thêm logo vì slide có thể đã có sẵn. Ở bước Nhận file, bạn chỉ chọn vị trí logo.
 
 ### Cách máy cắt
 
-Mặc định máy giữ mọi đoạn có lời nói và chỉ bỏ khoảng lặng từ 4 giây. Lúc giảng viên im lặng viết bài thì video tua nhanh 8 lần, nên người xem vẫn thấy từng bước viết. Chọn "Cắt gọn" thì máy bỏ thêm khoảng lặng ngắn và những câu như "nghe rõ không".
+Mặc định máy giữ mọi đoạn có lời nói và chỉ bỏ khoảng lặng theo mức cắt đã chọn. Lúc giảng viên im lặng viết bài, máy đề xuất tua nhanh x8. Tại bước Duyệt cắt, từng đoạn có thể chọn **Giữ nguyên x1**, **Cắt bỏ**, **Tua nhanh x2**, **Tua nhanh x4** hoặc **Tua nhanh x8**. Đoạn tua nhanh không phát âm thanh; các đoạn tốc độ thường giữ tiếng gốc. Chọn "Cắt gọn" thì máy bỏ thêm khoảng lặng ngắn và những câu như "nghe rõ không".
 
 ## Kết quả
 
@@ -103,7 +103,7 @@ Nếu dùng Claude Code, mở repo rồi nói: "Làm video từ thư mục này 
 
 ## Dùng cho nhóm khác
 
-Trong `assets/branding/ban-hoc-tap-httt/`, thay `logo.png`, `intro.mp4` và sửa `brand.yaml`. Logo và intro có sẵn là của Ban Học tập Khoa Hệ thống Thông tin, vui lòng không dùng cho video của nhóm khác.
+Thư mục `assets/branding/ban-hoc-tap-httt/` chứa tài sản nhận diện chính thức của Ban Học tập Khoa Hệ thống Thông tin. Không sao chép logo hoặc video nhận diện sang video của nhóm khác. Repository này dành riêng cho BHT; việc thay asset phải do maintainer thực hiện, giữ đúng quyền sử dụng và chạy lại kiểm thử branding.
 
 ## Giấy phép
 

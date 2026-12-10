@@ -46,6 +46,20 @@ jobs:
       - name: Install dependencies
         run: make install-dev
 
+      - name: Check review page JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          html = Path("lecture/review.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.DOTALL)
+          if len(scripts) != 1:
+              raise SystemExit(f"Expected one inline script, found {len(scripts)}")
+          Path("/tmp/lecture-review.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/lecture-review.js
+
       - name: Run lint smoke checks
         run: make lint
 

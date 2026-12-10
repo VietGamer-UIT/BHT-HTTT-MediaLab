@@ -9,7 +9,7 @@ from lecture import publish
 from lecture.analyze import Log, analyze
 from lecture.cuts import propose_cuts
 from lecture.join import join
-from lecture.project import Project, gated, stages
+from lecture.project import FAST, FPS, SPEEDS, Project, gated, keeps_from_cuts, stages
 from lecture.render import render
 
 # The artifact a person reviews (and may edit) at each gate.
@@ -99,12 +99,10 @@ def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
         logo = data.get("logo", "" if kind == "slides" else "top-right")
         if logo not in ("", "top-left", "top-center", "top-right", "bottom-left", "bottom-right"):
             raise ValueError("Vị trí logo không hợp lệ.")
-        result = {"type": kind, "logo": logo, "cards": data.get("cards", True) is True,
+        result = {"type": kind, "logo": logo, "cards": True,
                   "pace": "tight" if data.get("pace") == "tight" else "full",
                   "hide": data.get("hide") is True, "consent": data.get("consent") is True,
                   "terms": str(data.get("terms", ""))[:500]}
-        if "branding" in data:
-            result["branding"] = data["branding"]
         items = {i["id"] for i in project.load("source").get("items", [])}
         if items:
             order = [{"id": o["id"], "enabled": o.get("enabled") is not False} for o in data.get("order") or []]
@@ -114,10 +112,23 @@ def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
                 result["order"] = order
         return result
     if name == "cuts":
-        rows = [{**span(c, length), "kind": str(c.get("kind", "manual")), "reason": str(c.get("reason", "")),
-                 "text": str(c.get("text", "")), "action": "fast" if c.get("action") == "fast" else "cut"}
-                for c in data["cuts"]]
+        rows = []
+        for item in data["cuts"]:
+            action = item.get("action", "cut")
+            if action not in ("keep", "cut", "fast"):
+                raise ValueError(f"Cách xử lý đoạn không hợp lệ: {action!r}.")
+            row = {**span(item, length), "kind": str(item.get("kind", "manual")),
+                   "reason": str(item.get("reason", "")), "text": str(item.get("text", "")),
+                   "action": action}
+            if action == "fast":
+                speed = item.get("speed", FAST)  # legacy action="fast" remains x8
+                if type(speed) is not int or speed not in SPEEDS:
+                    raise ValueError("Tốc độ tua nhanh chỉ được chọn x2, x4 hoặc x8.")
+                row["speed"] = speed
+            rows.append(row)
         rows.sort(key=lambda c: c["start"])
+        # Validate overlaps before an approved artifact reaches the renderer.
+        keeps_from_cuts(round(length * FPS), rows)
         return {"cuts": [{"id": f"c{i}", **c} for i, c in enumerate(rows, 1)]}
     if name == "masks":
         rows = []
