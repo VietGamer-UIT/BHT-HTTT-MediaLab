@@ -130,6 +130,20 @@ def shift_srt(text: str, seconds: float) -> str:
     return re.sub(r"(\d{2}):(\d{2}):(\d{2}),(\d{3})", move, text)
 
 
+def _watermark_position(position: str, width: int, height: int, watermark_width: int, margin: int) -> tuple[str, str]:
+    """Resolve a watermark anchor; legacy profiles default to top-right."""
+    horizontal, _, vertical = position.partition("-")
+    if vertical not in ("top", "bottom") or horizontal not in ("left", "center", "right"):
+        raise ValueError(f"Invalid watermark position: {position}")
+    x = {
+        "left": str(margin),
+        "center": "(W-w)/2",
+        "right": f"W-w-{margin}",
+    }[horizontal]
+    y = str(margin) if vertical == "top" else f"H-h-{margin}"
+    return x, y
+
+
 def apply_branding(video: Path, edit_decisions: Optional[dict[str, Any]] = None) -> Optional[dict[str, Any]]:
     """Wrap `video` in place with the brand intro, outro and watermark.
 
@@ -175,8 +189,10 @@ def apply_branding(video: Path, edit_decisions: Optional[dict[str, Any]] = None)
         mark_width = round(width * mark["width_ratio"] / 2) * 2
         mark_index = add_input("-i", str(render_card("watermark", brand, mark_width, mark_width)))
         margin = round(width * mark["margin_ratio"])
+        position = str(mark.get("position", "top-right"))
+        x, y = _watermark_position(position, width, height, mark_width, margin)
         graph.append(f"[{mark_index}:v]format=rgba,colorchannelmixer=aa={mark['opacity']}[wm]")
-        graph.append(f"[{body_index}:v][wm]overlay=W-w-{margin}:{margin}[marked]")
+        graph.append(f"[{body_index}:v][wm]overlay={x}:{y}[marked]")
         label = "[marked]"
     duration = body["duration"]
     add_part(
@@ -208,5 +224,6 @@ def apply_branding(video: Path, edit_decisions: Optional[dict[str, Any]] = None)
         "intro_seconds": intro,
         "outro_seconds": outro,
         "watermark": bool(mark.get("enabled")),
+        "watermark_position": str(mark.get("position", "top-right")),
         "subtitle_sidecar": str(sidecar) if sidecar else None,
     }
