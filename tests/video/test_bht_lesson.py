@@ -68,6 +68,7 @@ def test_build_render_inputs_maps_lesson_to_bht_remotion_family_and_chart(tmp_pa
     assert decision["renderer_family"] == "bht-explainer-vertical"
     assert decision["playbook"] == "bht-educational-motion"
     assert [cut["type"] for cut in decision["cuts"]] == ["callout", "bar_chart"]
+    assert decision["cuts"][0]["callout_type"] == "info"
     assert decision["cuts"][1]["chartData"] == [
         {"label": "A", "value": 10}, {"label": "B", "value": 15}
     ]
@@ -76,7 +77,10 @@ def test_build_render_inputs_maps_lesson_to_bht_remotion_family_and_chart(tmp_pa
     assert any(word["pageBreakAfter"] for word in decision["captions"])
     assert "human_sync_required" in decision["subtitles"]
     assert srt.is_file()
-    assert "Hãy đọc dữ liệu trước." in srt.read_text(encoding="utf-8")
+    srt_text = srt.read_text(encoding="utf-8")
+    assert "Hãy đọc dữ liệu trước." in srt_text
+    assert "-->" in srt_text
+    assert r"\\n" not in srt_text
 
 
 @pytest.mark.parametrize(
@@ -172,3 +176,37 @@ def test_line_chart_requires_two_valid_points(tmp_path):
 
     with pytest.raises(ValueError, match="ít nhất hai điểm"):
         build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4")
+
+
+def test_title_cue_maps_to_the_hero_title_component_contract(tmp_path):
+    lesson = lesson_template()
+    lesson["sections"][0]["visual_cues"] = [
+        {"type": "title", "description": "Mục tiêu của buổi học"}
+    ]
+
+    payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4")
+    title = payload["edit_decisions"]["cuts"][0]
+
+    assert title["type"] == "hero_title"
+    assert title["text"] == "Mở đầu"
+    assert title["heroSubtitle"] == "Mục tiêu của buổi học"
+
+
+def test_render_payload_calls_the_existing_video_compose_tool(monkeypatch):
+    from types import SimpleNamespace
+
+    from tools.video import video_compose
+    from tools.video.bht_lesson import render_payload
+
+    seen = {}
+
+    class FakeVideoCompose:
+        def execute(self, payload):
+            seen.update(payload)
+            return SimpleNamespace(success=True, data={"rendered": True})
+
+    monkeypatch.setattr(video_compose, "VideoCompose", FakeVideoCompose)
+    result = render_payload({"operation": "render", "output_path": "local.mp4"})
+
+    assert result == {"rendered": True}
+    assert seen["output_path"] == "local.mp4"
