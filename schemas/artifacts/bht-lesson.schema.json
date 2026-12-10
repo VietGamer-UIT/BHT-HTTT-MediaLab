@@ -141,7 +141,24 @@
               "null"
             ]
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "provenance_type": {
+                  "const": "verified_source"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "source_title",
+                "source_url"
+              ]
+            }
+          }
+        ]
       }
     },
     "glossary": {
@@ -355,7 +372,8 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "minItems": 1
           }
         }
       }
