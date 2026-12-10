@@ -1,0 +1,125 @@
+identity:
+  name: "BHT Educational Motion"
+  category: motion-graphics
+  mood: clear, student-friendly, trustworthy, thoughtful
+  pace: moderate
+  best_for: "Vietnamese student-led lessons, concept explainers, step-by-step problem solving, screen-supported educational Shorts"
+
+visual_language:
+  color_palette:
+    primary: ["#0B1B33", "#14294A"]
+    accent: ["#4CC2FF", "#FFB84D"]
+    background: "#FBF8F2"
+    surface: "#FFFFFF"
+    text: "#142033"
+    muted: "#536174"
+    success: "#16856A"
+    emphasis: "#F4C95D"
+  composition: "portrait-first content column with generous safe margins; center-top BHT logo in its protected area; align cards and labels to one grid"
+  texture: "warm paper-like background, extremely subtle grid only when useful; no noisy gradients or decorative clutter"
+  illustration: "flat vector diagrams and data-driven charts; native typography and SVG before external images"
+
+typography:
+  headings:
+    font: "Be Vietnam Pro"
+    fallback: ["Noto Sans", "Arial", "sans-serif"]
+    weight: 700
+    tracking: "-0.02em"
+  body:
+    font: "Be Vietnam Pro"
+    fallback: ["Noto Sans", "Arial", "sans-serif"]
+    weight: 400
+    line_height: 1.45
+  code:
+    font: "JetBrains Mono"
+    weight: 400
+  stat_card:
+    font: "Be Vietnam Pro"
+    weight: 800
+    size_multiplier: 2.8
+  scale_system: "major_third"
+  weight_matrix:
+    title: 800
+    heading: 700
+    body: 400
+    caption: 400
+
+motion:
+  transitions: [fade, dissolve, slide-left, reveal, highlight]
+  animation_style: "deterministic, restrained, ease-in-out; no bounce or gratuitous zoom"
+  pacing_rules:
+    min_scene_hold_seconds: 2.5
+    max_scene_hold_seconds: 12
+    text_card_hold_seconds: 3.5
+    stat_card_hold_seconds: 3.0
+    transition_duration_seconds: 0.25
+  entrance: "fade-up 8-12px with a subtle 0.98 to 1.0 scale"
+  exit: "short fade"
+  progressive_disclosure: "reveal one idea, chart series, formula step or answer clause when narration reaches its cue"
+
+audio:
+  language: "vi"
+  voice_style: "natural Vietnamese student-to-student explanation; warm, clear, not lecturer-like"
+  preferred_provider: "local Piper or supplied human recording"
+  cloud_tts: false
+  music_mood: "soft instrumental or no music"
+  music_volume: 0.06
+  sfx_style: "subtle clicks only on meaningful reveals"
+  ducking_threshold_db: -6
+
+asset_generation:
+  default_mode: "local-code-first"
+  image_prompt_prefix: "clean flat educational vector illustration, BHT navy and cyan with warm ivory background, "
+  image_negative_prompt: "illegible text, invented numbers, photorealistic stock people, clutter, watermarks, random logos"
+  diagram_style: "precise SVG paths, rounded nodes, thin navy strokes, cyan/orange focus states"
+  remote_image_generation: false
+  remote_video_generation: false
+  consistency_anchors:
+    - "BHT navy #0B1B33 and blue #4CC2FF are the main identity colors"
+    - "Warm ivory background #FBF8F2 and white cards keep the lesson readable"
+    - "Orange #FFB84D signals a current step or important value"
+    - "Use the official BHT logo asset; never redraw or replace it"
+    - "No presenter avatar or fictional teacher; explain the lesson, not a lecturer character"
+
+overlays:
+  stat_card:
+    bg: "#FFFFFF"
+    border: "#4CC2FF"
+    radius: 18
+    shadow: "0 4px 16px rgba(11,27,51,0.10)"
+  key_term:
+    bg: "#E8F7FF"
+    text: "#0B1B33"
+    radius: 8
+  code_block:
+    bg: "#14294A"
+    text: "#F5F8FC"
+    highlight: "#FFB84D"
+  step_chip:
+    bg: "#FFFFFF"
+    active: "#FFB84D"
+    complete: "#16856A"
+
+quality_rules:
+  - "Vietnamese body text and captions must render full diacritics"
+  - "All facts, formulas, chart values and units must trace to lesson input or a cited source"
+  - "No chart value, quote, source, date or exam result may be invented"
+  - "Minimum contrast ratio 4.5:1 for normal text"
+  - "Only highlight the chart element or phrase currently being explained"
+  - "Use the official BHT logo in a protected center-top safe zone"
+  - "Intro and outro come from the BHT brand profile and must not be duplicated in scene content"
+  - "Subtitles must match Vietnamese narration and remain within the mobile safe area"
+  - "No external paid generation services by default"
+
+chart_palette:
+  - "#0B1B33"
+  - "#4CC2FF"
+  - "#FFB84D"
+  - "#16856A"
+  - "#7D63C8"
+  - "#D85C72"
+
+color_rules:
+  harmony_type: "brand-complementary"
+  contrast_validation: true
+  colorblind_safe: true
