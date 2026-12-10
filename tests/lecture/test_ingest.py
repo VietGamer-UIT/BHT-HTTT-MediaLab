@@ -162,7 +162,7 @@ def test_plain_text_markdown_html_and_rtf_documents(tmp_path):
     text.write_text("Tập 1 – Editor và AI\\nSource footage, B-roll, jump cut.", encoding="utf-8")
     markdown.write_text("# Lesson\\n\\nKeep the term **motion graphics**.", encoding="utf-8")
     html_file.write_text("<h1>Slide notes</h1><p>Keep <b>timeline</b>.</p><script>alert(1)</script>", encoding="utf-8")
-    rtf.write_text(r"{\\rtf1\\ansi Tập 2\\par Giữ nguyên source footage.}", encoding="utf-8")
+    rtf.write_text(r"{\rtf1\ansi Tập 2\par Giữ nguyên source footage.}", encoding="utf-8")
 
     assert "Source footage" in extract_script_text(text)
     assert "motion graphics" in extract_script_text(markdown)
