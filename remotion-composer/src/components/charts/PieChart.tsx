@@ -47,7 +47,7 @@ export const PieChart: React.FC<PieChartProps> = ({
   const total = data.reduce((sum, d) => sum + d.value, 0) || 1;
 
   // Portrait charts place the legend beneath the circle; landscape charts use a side legend.
-  const fontScale = width / 1080;
+  const fontScale = Math.min(width / 1080, height / 1080);
   const portrait = height > width * 1.15;
   const cx = portrait ? width / 2 : showLegend ? width * 0.38 : width / 2;
   const cy = portrait ? (title ? height * 0.34 : height * 0.30) : (title ? height * 0.50 : height * 0.46);
