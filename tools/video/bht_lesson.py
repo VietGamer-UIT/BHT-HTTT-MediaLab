@@ -444,6 +444,7 @@ def build_render_inputs(
         "cuts": cuts,
         "captions": captions,
         "subtitles": {
+            "enabled": True,
             "source": str(Path(srt_path).resolve()) if srt_path else None,
             "caption_props": caption_props,
             "timing_quality": "estimated_from_script" if audio_duration is None else "estimated_proportional_to_audio_duration",
@@ -467,7 +468,10 @@ def build_render_inputs(
         "asset_manifest": {"version": "1.0", "assets": assets},
         "output_path": str(output_path),
         "script_text": "\n\n".join(section["narration"] for section in lesson["sections"]),
+        "fps": 30,
     }
+    if srt_path:
+        result["subtitle_path"] = str(Path(srt_path).resolve())
     if audio_path:
         result["audio_path"] = audio_path
     return result
