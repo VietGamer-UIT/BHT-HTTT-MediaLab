@@ -2,7 +2,7 @@
 
 ## Khi nào dùng
 
-Người dùng có một bản ghi dài (bài giảng, buổi training, họp Teams hoặc Zoom) hoặc một thư mục video thô và ảnh, và muốn một video hoàn chỉnh để đăng. Nếu chỉ cần clip theo chủ đề thì dùng `clip-factory`; video một người nói ngắn thì dùng `talking-head`.
+Người dùng có một bản ghi dài (buổi học do sinh viên trình bày, buổi training, họp Teams/Zoom) hoặc thư mục footage và ảnh, có thể kèm kịch bản DOCX, và muốn một video hoàn chỉnh để đăng. Nếu chỉ cần clip theo chủ đề thì dùng `clip-factory`; video một người nói ngắn thì dùng `talking-head`.
 
 `python -m lecture` làm toàn bộ việc dựng. Không tự viết script cắt, che hay render cho pipeline này. Việc của bạn là sửa đề xuất của máy cho tốt hơn, trong lúc một bước đang chờ và trước khi người dùng duyệt.
 
@@ -20,7 +20,7 @@ Dùng Python trong `.venv`, đặt `PYTHONUTF8=1` trên Windows.
 
 Phiên âm và render video dài mất nhiều thời gian, nên chạy nền. Không chạy `run` khi trang duyệt của cùng project đang mở.
 
-Chỉ `approve` sau khi người dùng đã duyệt bước đó trong chat. Chỉ đặt `consent` thành true khi người dùng nói người giảng đã đồng ý cho đăng.
+Chỉ `approve` sau khi người dùng đã duyệt bước đó trong chat. Chỉ đặt `consent` thành true khi người dùng xác nhận người trình bày và những người có thể nhận diện đã đồng ý cho đăng.
 
 ## Các bước
 
@@ -28,9 +28,9 @@ File nằm trong `projects/<slug>/artifacts/`. Chỉ sửa khi bước tương �
 
 | Bước | File | Việc của bạn |
 |---|---|---|
-| ingest | `options.json` | Hỏi nhu cầu trước, xem bên dưới |
+| ingest | `options.json`, `source.json`, `script.json` | Kiểm tra nguồn media, kịch bản DOCX tham chiếu, file nghi là bản export và sự đồng ý đăng |
 | cuts | `cuts.json` | Xem bên dưới |
-| privacy | `masks.json` | Chỉ khi bật `hide`. Giữ người giảng, che những người khác |
+| privacy | `masks.json` | Chỉ khi bật `hide`. Giữ người trình bày, che những người khác |
 | render | `report.json` | Đọc `checks`. Mục nào không đạt thì xem đúng thời điểm đó và báo lại |
 | clips | `clips.json` | 3 đến 5 đoạn trọn ý, dài 30 đến 90 giây, tiêu đề đúng nội dung |
 | package | `publish.json` | Tiêu đề, mô tả, chapter, hashtag |
@@ -46,19 +46,19 @@ Hỏi người dùng rồi ghi vào `options.json`:
 - `hide`: che người tham gia, chỉ bật khi được yêu cầu.
 - `terms`: thuật ngữ và tên riêng, để phụ đề viết đúng.
 
-Với thư mục, đối chiếu `order` với `items` trong `source.json`. Khi `basis` là ngày của file thì thứ tự dễ sai, hãy xem khung hình. Lần quay hỏng thì đặt `enabled: false`.
+Với thư mục, đọc `script.json` nếu có để nắm bối cảnh; đây là tài liệu tham chiếu, không được dùng để tự bịa lời thoại. Đối chiếu `order` với `items` trong `source.json`. Xem thumbnail, file có `include_by_default: false` và lý do phân loại. File nghi là bản export/clip hoặc bản ghép dài chỉ được bật lại sau khi xác nhận đó thật sự là footage nguồn. Khi `basis` là ngày file thì thứ tự dễ sai, hãy xem khung hình. Lần quay hỏng thì đặt `enabled: false`.
 
 ### cuts
 
 Người dùng muốn giữ gần như toàn bộ buổi học. Chỉ cắt khoảng lặng, lúc chờ và sự cố kỹ thuật. Đoạn im lặng nhưng đang viết có `action: "fast"`, tức là tua nhanh 8 lần. Giữ từ đệm, chuyện bên lề, câu hỏi và phần giảng lại.
 
-Đọc `transcript.json` quanh từng đề xuất. Tắt đoạn cắt nào chạm vào nội dung giảng, ví dụ giảng viên hỏi "các em thấy slide chưa" rồi giải thích luôn slide đó. Thêm đoạn chờ hoặc sự cố mà máy bỏ sót, ghi đủ `kind`, `reason` và `text` trích lời. Cắt ở ranh giới từ. Không chắc thì giữ lại.
+Đọc `transcript.json` quanh từng đề xuất. Tắt đoạn cắt nào chạm vào nội dung giảng, ví dụ người trình bày hỏi "các em thấy slide chưa" rồi giải thích luôn slide đó. Thêm đoạn chờ hoặc sự cố mà máy bỏ sót, ghi đủ `kind`, `reason` và `text` trích lời. Cắt ở ranh giới từ. Không chắc thì giữ lại.
 
 Phụ đề lấy từ cùng danh sách từ này, nên sửa thuật ngữ nghe sai trong trường `w` của `transcript.json` ngay ở bước này. Giữ nguyên dấu cách đầu từ và thời gian.
 
 ### privacy
 
-Bỏ qua nếu `hide` tắt. Trích khung hình trải đều cả bản ghi, vì bố cục đổi khi có người chia sẻ màn hình. Tìm nhãn tên, danh sách người tham gia, khung chat và chữ viết tắt thay ảnh, những thứ máy không nhận ra. Thêm khung với `x y w h` tính theo tỉ lệ khung hình. Che nhầm giảng viên thì sửa được; để lộ sinh viên mới là lỗi nặng.
+Bỏ qua nếu `hide` tắt. Trích khung hình trải đều cả bản ghi, vì bố cục đổi khi có người chia sẻ màn hình. Tìm nhãn tên, danh sách người tham gia, khung chat và chữ viết tắt thay ảnh, những thứ máy không nhận ra. Thêm khung với `x y w h` tính theo tỉ lệ khung hình. Che nhầm người trình bày thì sửa được; để lộ sinh viên mới là lỗi nặng.
 
 ### clips và package
 
