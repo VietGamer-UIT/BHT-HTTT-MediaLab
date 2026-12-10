@@ -64,7 +64,7 @@ jobs:
               echo "## Upstream sync paused: BHT-owned files changed"
               echo
               echo "No merge or pull request was created. Review these paths manually:"
-              printf -- '- `%s`\\n' "${protected_files[@]}"
+              printf -- '- `%s`\n' "${protected_files[@]}"
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::error title=Protected BHT files changed::OpenMontage touched files customized by BHT. Manual review is required."
             exit 1
@@ -96,7 +96,7 @@ jobs:
               echo
               echo "No pull request was created. Resolve these paths manually:"
               if [[ -n "$conflicts" ]]; then
-                printf '%s\\n' "$conflicts" | sed 's/^/- `/' | sed 's/$/`/'
+                printf '%s\n' "$conflicts" | sed 's/^/- `/' | sed 's/$/`/'
               else
                 echo "- Git reported a merge failure without listing unmerged paths."
               fi
