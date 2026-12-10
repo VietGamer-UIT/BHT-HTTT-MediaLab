@@ -120,6 +120,7 @@ def test_project_ingests_docx_and_defaults_suspected_exports_off(tmp_path, monke
     raw.mkdir()
     (raw / "renders" / "package").mkdir(parents=True)
     make_docx(raw / "Kich-ban.docx")
+    (raw / "ghi-chu.txt").write_text("Thuật ngữ source footage và B-roll.", encoding="utf-8")
 
     def video(path: Path, color: str, size: str, duration: int) -> None:
         subprocess.run([
@@ -142,8 +143,9 @@ def test_project_ingests_docx_and_defaults_suspected_exports_off(tmp_path, monke
     script = project.load("script")
     by_name = {item["name"]: item for item in source["items"]}
 
-    assert "Kich-ban.docx" in [doc["name"] for doc in source["documents"]]
+    assert {doc["name"] for doc in source["documents"]} == {"Kich-ban.docx", "ghi-chu.txt"}
     assert "source footage" in script["text"]
+    assert "Thuật ngữ source footage và B-roll." in script["text"]
     assert "final.mp4" in by_name
     assert by_name["final.mp4"]["include_by_default"] is False
     assert "already-exported.mp4" not in by_name
@@ -231,3 +233,31 @@ def test_media_inventory_ingests_multiple_script_formats_and_keeps_them_out_of_c
     assert is_document_path(source / "notes.txt")
     assert is_document_path(source / "lesson.md")
     assert not is_document_path(source / "source.mp4")
+
+
+@pytest.mark.skipif(not __import__("importlib").util.find_spec("pypdf"), reason="pypdf is not installed")
+def test_pdf_with_text_layer_is_extracted(tmp_path):
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    path = tmp_path / "lesson.pdf"
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=612, height=792)
+    font = DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"),
+        NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Helvetica"),
+    })
+    font_ref = writer._add_object(font)
+    page[NameObject("/Resources")] = DictionaryObject({
+        NameObject("/Font"): DictionaryObject({NameObject("/F1"): font_ref})
+    })
+    stream = DecodedStreamObject()
+    stream.set_data(b"BT /F1 12 Tf 72 720 Td (source footage and B-roll) Tj ET")
+    page[NameObject("/Contents")] = writer._add_object(stream)
+    with path.open("wb") as handle:
+        writer.write(handle)
+
+    text = extract_script_text(path)
+
+    assert "source footage and B-roll" in text
