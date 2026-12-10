@@ -52,6 +52,9 @@ motion:
   exit: "short fade"
 
 audio:
+  language: "vi"
+  preferred_provider: "local_piper or supplied audio"
+  cloud_tts: false
   voice_style: "natural Vietnamese student-to-student explanation; warm, clear, not lecturer-like"
   music_mood: "soft instrumental or no music"
   music_volume: 0.06
@@ -59,6 +62,9 @@ audio:
   ducking_threshold_db: -6
 
 asset_generation:
+  default_mode: "local-code-first"
+  remote_image_generation: false
+  remote_video_generation: false
   image_prompt_prefix: "clean flat educational vector illustration, BHT navy and cyan with warm ivory background, "
   image_negative_prompt: "illegible text, invented numbers, photorealistic stock people, clutter, watermarks, random logos"
   diagram_style: "precise SVG paths, rounded nodes, thin navy strokes, cyan/orange focus states"
