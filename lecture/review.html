@@ -2,7 +2,7 @@
 <html lang="vi">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Duyệt video</title>
+<title>MediaLab · Duyệt video</title>
 <style>
 :root{--bg:#f6f7f8;--card:#fff;--ink:#1a2027;--soft:#5b6672;--line:#d9dee3;--main:#0b5cad;--on:#fff;--warn:#8a4b00;--warnbg:#fff3df;--bad:#b3261e}
 @media(prefers-color-scheme:dark){:root{--bg:#12161a;--card:#1b2127;--ink:#e8ecef;--soft:#a3adb7;--line:#343d46;--main:#7db7f2;--on:#0b1720;--warn:#ffcf8a;--warnbg:#3a2c14;--bad:#ff9b92}}
@@ -32,7 +32,7 @@ label.row{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
 footer{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 0;margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .field{margin:14px 0}.field>label{display:block;font-weight:600;margin-bottom:4px}.clips{display:flex;gap:12px;flex-wrap:wrap}.clips video{width:180px}
 </style>
-<header><h1 id="title"></h1><ol id="steps"></ol></header>
+<header><p class="soft" style="margin:0 0 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase">MediaLab · Ban Học tập HTTT</p><h1 id="title"></h1><ol id="steps"></ol></header>
 <main id="app"></main>
 <script>
 const NAMES={ingest:"Nhận file",analyze:"Phân tích",cuts:"Duyệt cắt",privacy:"Che riêng tư",render:"Xem bản full",clips:"Chọn clip",package:"Gói đăng"};
@@ -55,7 +55,7 @@ const timeInput=(value,set,label)=>h("input",{className:"t num",value:clock(valu
 
 async function refresh(){
   try{S=await api("/api/state")}catch(e){fail(Error("Mất kết nối. Cửa sổ lệnh còn mở không?"));return}
-  $("title").textContent=(S.source.origin||S.source.path).split(/[\\/]/).pop();document.title="Duyệt: "+S.slug;
+  $("title").textContent=(S.source.origin||S.source.path).split(/[\\/]/).pop();document.title="MediaLab · Duyệt: "+S.slug;
   $("steps").replaceChildren(...S.stages.map(s=>h("li",{className:s.status==="completed"?"done":"",...(s.name===S.current?{"aria-current":"step"}:{})},NAMES[s.name]||s.name)));
   const key=S.busy?"busy":S.error?"error":S.current||"done";
   if(key!==shown){shown=key;const me=++version;app.replaceChildren(h("p",{className:"soft"},"Đang tải…"));
@@ -67,20 +67,27 @@ setInterval(()=>{if(!S||S.busy)refresh()},1500);
 const VIEWS={
  busy:()=>[h("h2",{},`Đang chạy: ${NAMES[S.current]||""}`),h("p",{id:"log",className:"num","aria-live":"polite"}),h("p",{className:"soft"},"Có thể đóng trang này và quay lại sau. Nếu tắt cửa sổ lệnh, lần sau chạy lại lệnh cũ là làm tiếp từ chỗ đã xong.")],
  error:()=>[h("h2",{},"Bước này bị lỗi"),h("p",{className:"err"},S.error||""),h("button",{className:"main",async onclick(){try{await api("/api/retry",{});shown="";refresh()}catch(e){fail(e)}}},"Thử lại")],
- done:()=>[h("h2",{},"Đã xong, sẵn sàng đăng"),h("p",{},"Thư mục: ",h("code",{},S.folder)),h("p",{className:"soft"},"Trong đó có video.mp4, video.srt, thumbnail.jpg, noi-dung-dang.txt và thư mục clips."),
-  h("div",{className:"bar"},h("span",{},"Cần sửa lại:"),...["cuts","privacy","clips","package"].map(s=>h("button",{onclick:()=>reopen(s)},NAMES[s])))],
+  async done(){
+   const r=await api("/api/data/report"),ready=Array.isArray(r.checks)&&r.checks.length>0&&r.checks.every(c=>c.ok)&&!(r.problems||[]).length;
+   return[h("h2",{},ready?"MediaLab đã tạo gói · QA máy đạt":"MediaLab đã tạo gói · cần kiểm tra thêm"),
+    h("p",{},"Thư mục: ",h("code",{},S.folder)),
+    h("p",{className:"soft"},"Gói gồm video, phụ đề, thumbnail, nội dung đăng, manifest và clip ngắn nếu đã chọn."),
+    ...((r.problems||[]).map(p=>h("p",{className:"note"},p))),
+    h("p",{className:"note"},"Trạng thái này không thay thế việc xem hết video, kiểm tra phụ đề và xác nhận quyền sử dụng trước khi đăng."),
+    h("div",{className:"bar"},h("span",{},"Cần sửa lại:"),...["cuts","privacy","clips","package"].map(s=>h("button",{onclick:()=>reopen(s)},NAMES[s])))];
+  },
 
  async ingest(){
   const d={type:"board",logo:"top-center",output_ratio:"auto",cards:true,pace:"full",hide:false,consent:false,...await api("/api/data/options")},i=S.source,set=()=>later("options",d);set();
   const script=i.documents?.length?await api("/api/data/script"):{documents:[]};
   const scriptPanel=script.documents?.length?h("details",{className:"field"},
-    h("summary",{},`Đã đọc ${script.documents.length} tài liệu kịch bản (.docx)`),
+    h("summary",{},`Đã đọc ${script.documents.length} tài liệu kịch bản`),
     ...script.documents.map(doc=>h("div",{className:"field"},
       h("strong",{},doc.name),
-      h("p",{className:"soft"},`${doc.words} từ · ${doc.characters} ký tự · chỉ dùng làm ngữ cảnh tham chiếu, không tự sửa lời thoại`),
+      h("p",{className:"soft"},`${String(doc.format||"").toUpperCase()} · ${doc.words} từ · ${doc.characters} ký tự · ngữ cảnh tham chiếu cho biên tập và thuật ngữ`),
       h("pre",{style:{whiteSpace:"pre-wrap",maxHeight:"360px",overflow:"auto",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px",padding:"10px"}},doc.text)
     ))
-  ):h("p",{className:"soft"},"Không tìm thấy kịch bản .docx trong thư mục đầu vào.");
+  ):h("p",{className:"soft"},"Không tìm thấy tài liệu kịch bản được hỗ trợ trong thư mục đầu vào.");
   const files=h("div",{className:"list"}),items=Object.fromEntries((i.items||[]).map(x=>[x.id,x]));
   if(i.items&&!d.order)d.order=i.items.map(x=>({id:x.id,enabled:x.include_by_default!==false}));
   const move=(n,by)=>{const[o]=d.order.splice(n,1);d.order.splice(n+by,0,o);draw();set()};
