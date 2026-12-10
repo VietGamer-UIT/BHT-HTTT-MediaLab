@@ -218,7 +218,7 @@ const VIEWS={
      manual&&h("div",{className:"bar",style:{margin:"6px 0 0"}},timeInput(g[0].start,v=>{g[0].start=v;save();paint()},"Từ"),"đến",timeInput(g[0].end,v=>{g[0].end=v;save();paint()},"Đến"),h("button",{onclick(){d.masks.splice(d.masks.indexOf(g[0]),1);draw();paint();save()}},"Xóa vùng"))))}));
    if(!groups.length)list.append(h("p",{className:"soft"},"Không tìm thấy khuôn mặt nào đứng yên. Vẫn nên kéo qua video để kiểm tra."))}
   draw();go(now);
-  return[h("h2",{},"Che khuôn mặt và tên"),h("p",{},"Ô được đánh dấu sẽ bị che kín. Bỏ dấu ở khung của giảng viên."),
+  return[h("h2",{},"Che khuôn mặt và tên"),h("p",{},"Ô được đánh dấu sẽ bị che kín. Bỏ dấu ở khung của người trình bày."),
    h("p",{className:"note"},"Một vị trí có thể lần lượt hiện nhiều người. Xem hết các ảnh nhỏ trước khi bỏ che. Máy không nhận ra tên của người tắt camera, danh sách người tham gia và khung chat: kéo chuột trên hình để che thêm. Bản quay tại lớp: máy không bám theo người di chuyển, cần tự vẽ."),
    h("div",{className:"two"},h("div",{className:"stick"},stage,slider,h("div",{className:"bar"},when,h("button",{onclick:()=>go(Math.max(0,now-30))},"Lùi 30 giây"),h("button",{onclick:()=>go(Math.min(total-1,now+30))},"Tới 30 giây"))),list),foot("privacy","Duyệt vùng che và dựng video")]},
 
@@ -226,7 +226,7 @@ const VIEWS={
   const r=await api("/api/data/report"),video=h("video",{src:"/media/final.mp4",controls:true});
   return[h("h2",{},"Xem bản full"),h("p",{className:"num"},`${span(r.duration)} (gốc ${span(r.source_duration)}), ${r.resolution}, ${(r.size_bytes/1e6).toFixed(0)} MB`),
    ...r.problems.map(p=>h("p",{className:"note"},p)),r.checks&&h("details",{open:true},h("summary",{},"Kết quả kiểm chứng"),...r.checks.filter(c=>c.ok).map(c=>h("p",{className:"soft"},"✓ "+c.text))),h("div",{className:"two"},h("div",{className:"stick"},video),
-    r.hide&&h("div",{},h("h3",{style:{margin:"0"}},r.faces_visible.length?"Khuôn mặt còn nhìn thấy":"Không thấy khuôn mặt nào còn hở"),h("p",{className:"soft"},r.faces_visible.length?"Chỉ nên còn giảng viên. Bấm vào ảnh để xem đoạn đó.":"Máy có thể sót mặt nhỏ, mờ hoặc nghiêng, nên vẫn cần xem lại."),
+    r.hide&&h("div",{},h("h3",{style:{margin:"0"}},r.faces_visible.length?"Khuôn mặt còn nhìn thấy":"Không thấy khuôn mặt nào còn hở"),h("p",{className:"soft"},r.faces_visible.length?"Chỉ nên còn người trình bày. Bấm vào ảnh để xem đoạn đó.":"Máy có thể sót mặt nhỏ, mờ hoặc nghiêng, nên vẫn cần xem lại."),
      h("div",{className:"crops"},...r.faces_visible.flatMap(m=>m.previews.slice(0,6).map(t=>h("button",{className:"crop",title:clock(t),"aria-label":"Xem lúc "+clock(t),onclick(){video.currentTime=t;video.play()}},h("img",{loading:"lazy",alt:"",src:frame("final",t),style:{width:100/m.w+"%",height:100/m.h+"%",left:-m.x/m.w*100+"%",top:-m.y/m.h*100+"%"}}))))))),
    foot("render","Bản full ổn",h("button",{onclick:()=>reopen("cuts")},"Sửa phần cắt"),S.source.items&&h("button",{onclick:()=>reopen("ingest")},"Sửa thứ tự video"),r.hide&&h("button",{onclick:()=>reopen("privacy")},"Sửa phần che"))]},
 
