@@ -294,7 +294,9 @@ def test_a_messy_folder_becomes_one_recording(tmp_path, monkeypatch):
     ids = {Path(i["name"]).suffix: i["id"] for i in source["items"]}
     order = [{"id": ids[s], "enabled": s != ".avi"} for s in (".mov", ".png", ".mkv", ".avi")]
     project.save("options", stages.clean(project, "options", {"order": order}))
+    project.save("script", {"text": "Keep source footage and B-roll terms.", "documents": []})
     join.join(project, print)
+    assert project.load("script")["text"] == "Keep source footage and B-roll terms."
     joined = project.load("source")
     assert joined["duration"] == pytest.approx(11, abs=0.1) and joined["still"] == [[3, 8], [8, 11]]
     for at, rgb in ((1.5, (254, 0, 0)), (5, (255, 255, 255)), (9.5, (0, 127, 0))):
