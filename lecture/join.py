@@ -183,6 +183,27 @@ def _piece(project: Project, item: dict[str, Any], size: tuple[int, int], codec:
     return picture, sound, frames
 
 
+
+def output_size(items: list[dict[str, Any]], ratio: str = "auto") -> tuple[int, int]:
+    """Resolve a social/teaching canvas from an explicit profile or source orientation."""
+    profiles = {
+        "vertical": (1080, 1920),
+        "landscape": (1920, 1080),
+        "square": (1080, 1080),
+    }
+    if ratio in profiles:
+        return profiles[ratio]
+    videos = [item for item in items if item.get("kind") == "video"]
+    if not videos:
+        return (1920, 1080)
+    weights = {"portrait": 0.0, "landscape": 0.0, "square": 0.0}
+    for item in videos:
+        weights[item.get("orientation", "landscape")] += float(item.get("seconds", 1.0))
+    # Use duration-weighted majority so a single short outlier does not dictate the frame.
+    chosen = max(weights, key=weights.get)
+    return profiles.get(chosen, profiles["landscape"])
+
+
 def join(project: Project, log: Log) -> None:
     """Build the single recording every later stage reads."""
     from lecture.render import encoder
@@ -193,12 +214,14 @@ def join(project: Project, log: Log) -> None:
     items = chosen(project)
     if not items:
         raise RuntimeError("Chưa chọn video nào để ghép.")
-    size = (source["width"], source["height"])
-    camera = project.load("options", {}).get("type") != "slides"
-    key = hashlib.sha256(json.dumps([camera, [[i["path"], i["mtime"], i["bytes"]] for i in items]]).encode()).hexdigest()[:16]
+    options = project.load("options", {})
+    profile = options.get("output_ratio", "auto")
+    size = output_size(items, profile)
+    camera = options.get("type") != "slides"
+    key = hashlib.sha256(json.dumps([camera, profile, size, [[i["path"], i["mtime"], i["bytes"]] for i in items]]).encode()).hexdigest()[:16]
     final = project.dir / "join" / "joined.mp4"
-    # A lone screen recording is used as it is: encoding it twice would only blur the text.
-    alone = not camera and len(items) == 1 and items[0]["sound"] and not items[0]["hdr"]
+    # A lone screen recording is used as-is only when the user selected automatic sizing.
+    alone = not camera and profile == "auto" and len(items) == 1 and items[0]["sound"] and not items[0]["hdr"]
     if source.get("key") == key and (alone or final.is_file()):
         return
     # A new order moves every timestamp, so nothing measured before is valid.
@@ -209,7 +232,7 @@ def join(project: Project, log: Log) -> None:
     project.work.mkdir(parents=True)
     if alone:
         path = items[0]["path"]
-        project.save("source", {**source, **probe(Path(path)), "path": path, "key": key, "joined": False, "still": []})
+        project.save("source", {**source, **probe(Path(path)), "width": size[0], "height": size[1], "output_ratio": profile, "path": path, "key": key, "joined": False, "still": []})
         return
     final.parent.mkdir(exist_ok=True)
     log("Đo màu và độ sáng")
