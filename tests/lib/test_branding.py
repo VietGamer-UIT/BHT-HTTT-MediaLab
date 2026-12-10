@@ -7,6 +7,7 @@ def test_default_profile_applies_without_any_project_setting():
     brand = branding.load_brand({})
     assert brand["name"] == "Ban Học tập"
     assert brand["intro"]["enabled"] and brand["outro"]["enabled"] and brand["watermark"]["enabled"]
+    assert brand["watermark"]["position"] == "top-center"
 
 
 def test_project_can_disable_or_replace_branding(tmp_path):
