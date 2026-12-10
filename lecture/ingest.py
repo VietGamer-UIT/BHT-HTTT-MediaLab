@@ -45,7 +45,7 @@ UNSUPPORTED_DOCUMENT_EXTENSIONS = {".doc", ".ppt", ".xls", ".pages", ".key", ".i
 GENERATED_DIRS = {
     ".git", ".venv", "venv", "__pycache__", "node_modules",
     "render", "renders", "export", "exports", "package", "packages",
-    "output", "outputs", "deliverable", "deliverables", "cache", "temp", "tmp",
+    "output", "outputs", "deliverable", "deliverables", "cache", "temp", "tmp", "medialab-work",
 }
 EXPORT_NAME = re.compile(
     r"(?:^|[._\-\s])(?:final|render(?:ed)?|export(?:ed)?|merged|joined|"
