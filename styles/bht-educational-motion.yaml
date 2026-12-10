@@ -19,12 +19,10 @@ visual_language:
 typography:
   headings:
     font: "Be Vietnam Pro"
-    fallback: ["Noto Sans", "Arial", "sans-serif"]
     weight: 700
     tracking: "-0.02em"
   body:
     font: "Be Vietnam Pro"
-    fallback: ["Noto Sans", "Arial", "sans-serif"]
     weight: 400
     line_height: 1.45
   code:
@@ -87,8 +85,10 @@ overlays:
     highlight: "#FFB84D"
   step_chip:
     bg: "#FFFFFF"
-    active: "#FFB84D"
-    complete: "#16856A"
+    border: "#4CC2FF"
+    accent: "#FFB84D"
+    text: "#0B1B33"
+    radius: 16
 
 quality_rules:
   - "Vietnamese body text and captions must render full diacritics"
@@ -113,3 +113,4 @@ color_rules:
   harmony_type: "complementary"
   contrast_validation: true
   colorblind_safe: true
+
