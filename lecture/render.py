@@ -103,9 +103,13 @@ def validate_bht_brand(brand: dict[str, Any]) -> dict[str, Any]:
 
 
 def _output_size(info: dict[str, Any]) -> tuple[int, int]:
-    """Landscape 16:9 at the source height, between 720 and 1080 lines."""
-    height = min(1080, max(720, info["height"]))
-    return round(height * 16 / 9 / 2) * 2, height // 2 * 2
+    """Use the selected ingest canvas, normalized to standard Full-HD profiles."""
+    ratio = info["width"] / max(1, info["height"])
+    if ratio < 0.8:
+        return 1080, 1920
+    if ratio > 1.25:
+        return 1920, 1080
+    return 1080, 1080
 
 
 def _finish(width: int, height: int) -> str:
@@ -306,7 +310,7 @@ def render(project: Project, log: Log, *, _brand_loader=None) -> None:
     size = _output_size(info)
     masks = [m for m in project.load("masks")["masks"] if m["enabled"]]
     codec = encoder()
-    options = {"logo": "top-right", **project.load("options", {})}
+    options = {"logo": "top-center", **project.load("options", {})}
     # Older project artifacts may contain cards=False or a branding override.
     # Neither may disable or replace the official BHT intro/outro in production.
     options["cards"] = True
