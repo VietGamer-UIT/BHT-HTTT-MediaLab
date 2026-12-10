@@ -18,18 +18,18 @@ visual_language:
 
 typography:
   headings:
-    font: "Noto Sans"
+    font: "Segoe UI"
     weight: 700
     tracking: "-0.02em"
   body:
-    font: "Noto Sans"
+    font: "Segoe UI"
     weight: 400
     line_height: 1.45
   code:
-    font: "JetBrains Mono"
+    font: "Consolas"
     weight: 400
   stat_card:
-    font: "Noto Sans"
+    font: "Segoe UI"
     weight: 800
     size_multiplier: 2.8
   scale_system: "major_third"
