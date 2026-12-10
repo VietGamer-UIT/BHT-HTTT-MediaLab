@@ -57,3 +57,63 @@ terms:
     aliases: ["A S R"]
   - canonical: OCR
     aliases: ["O C R"]
+  - canonical: A-roll
+    aliases: ["A roll", "Aroll"]
+  - canonical: footage
+    aliases: []
+  - canonical: render
+    aliases: ["rendering"]
+  - canonical: editing
+    aliases: ["video editing"]
+  - canonical: editor
+    aliases: ["video editor"]
+  - canonical: timeline
+    aliases: []
+  - canonical: transition
+    aliases: []
+  - canonical: overlay
+    aliases: []
+  - canonical: watermark
+    aliases: []
+  - canonical: lower third
+    aliases: []
+  - canonical: cutaway
+    aliases: []
+  - canonical: frame
+    aliases: []
+  - canonical: codec
+    aliases: []
+  - canonical: bitrate
+    aliases: []
+  - canonical: resolution
+    aliases: []
+  - canonical: FPS
+    aliases: ["frames per second"]
+  - canonical: color grading
+    aliases: ["colour grading"]
+  - canonical: LUT
+    aliases: ["L U T"]
+  - canonical: chroma key
+    aliases: []
+  - canonical: noise reduction
+    aliases: []
+  - canonical: audio ducking
+    aliases: []
+  - canonical: loudness
+    aliases: []
+  - canonical: key light
+    aliases: []
+  - canonical: fill light
+    aliases: []
+  - canonical: backlight
+    aliases: []
+  - canonical: close-up
+    aliases: ["close up"]
+  - canonical: medium shot
+    aliases: []
+  - canonical: wide shot
+    aliases: []
+  - canonical: 9:16
+    aliases: []
+  - canonical: 16:9
+    aliases: []
