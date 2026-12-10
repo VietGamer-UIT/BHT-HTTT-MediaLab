@@ -60,6 +60,22 @@ def slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text).strip("-")[:60] or "lecture"
 
 
+def _save_ingest(project: "Project", info: dict[str, Any]) -> None:
+    """Persist media metadata separately from the full, local-only script text."""
+    found = dict(info)
+    documents = found.pop("documents", [])
+    found["documents"] = [
+        {key: value for key, value in document.items() if key != "text"}
+        for document in documents
+    ]
+    project.save("source", found)
+    combined = "\n\n".join(
+        f"## {document['name']}\n\n{document['text']}"
+        for document in documents
+    )
+    project.save("script", {"documents": documents, "text": combined})
+
+
 class Project:
     """One recording. Artifacts are JSON files; stage state is the checkpoints."""
 
@@ -86,17 +102,33 @@ class Project:
                 )
             if source.is_dir() and "items" in saved:
                 found = scan_folder(source)
-                files = [[(i["name"], i["bytes"]) for i in s["items"]] for s in (found, saved)]
-                if sorted(files[0]) != sorted(files[1]):  # clips were added, replaced or removed
+                old_media = sorted(
+                    (item["name"], item["bytes"], item.get("mtime_ns"))
+                    for item in saved.get("items", [])
+                )
+                new_media = sorted(
+                    (item["name"], item["bytes"], item.get("mtime_ns"))
+                    for item in found.get("items", [])
+                )
+                inventory_changed = (
+                    saved.get("ingest_schema") != found.get("ingest_schema")
+                    or saved.get("inventory_signature") != found.get("inventory_signature")
+                    or not (project.artifacts / "script.json").is_file()
+                )
+                if inventory_changed:
                     options = project.load("options", {})
-                    options.pop("order", None)
+                    if old_media != new_media:
+                        options.pop("order", None)
                     project.save("options", options)
-                    project.save("source", found)
+                    _save_ingest(project, found)
                     project.reopen("ingest")
+            elif not (project.artifacts / "script.json").is_file():
+                project.save("script", {"documents": [], "text": ""})
             return project
+
         info = scan_folder(source)
         init_project(project.slug, title=source.stem, pipeline_type=PIPELINE, pipeline_dir=PROJECTS_DIR)
-        project.save("source", info)
+        _save_ingest(project, info)
         return project
 
     @property

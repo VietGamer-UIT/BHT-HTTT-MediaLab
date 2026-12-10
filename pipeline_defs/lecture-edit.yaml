@@ -1,12 +1,12 @@
 name: lecture-edit
 version: "1.0"
 description: >
-  Cleans up long recordings of lectures and online training (Microsoft Teams,
-  classroom video, several hours each). Keeps nearly the whole session: removes
-  only dead air, waiting and technical trouble, hides participants' tiles,
-  levels the sound, adds branding, then prepares short vertical clips and a
-  ready-to-upload package. Runs locally and free through `python -m lecture`;
-  an agent only improves the proposals.
+  Edits long-form student-led teaching, academic sessions and online training
+  (Microsoft Teams, screen recordings and classroom footage). Reads an optional
+  DOCX script as local reference context. Keeps nearly the whole session: removes
+  only dead air, waiting and technical trouble, hides requested participant tiles,
+  levels the sound, adds branding, then prepares short clips and a package. Runs
+  locally through `python -m lecture`; an agent only improves the proposals.
 category: talking_head
 stability: beta
 default_checkpoint_policy: guided
@@ -21,7 +21,7 @@ stages:
     checkpoint_required: true
     human_approval_default: true
     success_criteria:
-      - The speakers agreed to publication and the recording type is set
+      - The presenter and identifiable people agreed to publication, the recording type is set, and source media/order are reviewed
   - name: analyze
     skill: pipelines/lecture-edit/director
     checkpoint_required: true
@@ -39,7 +39,7 @@ stages:
     checkpoint_required: true
     human_approval_default: true
     review_focus:
-      - Every participant face and name label is covered; the lecturer and slides are not
+      - Every requested participant face/name label is covered; the student presenter and slide content are not
   - name: render
     skill: pipelines/lecture-edit/director
     checkpoint_required: true

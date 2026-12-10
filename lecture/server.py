@@ -70,7 +70,7 @@ def create_app(project: Project) -> FastAPI:
 
     @app.get("/api/data/{name}")
     def read_data(name: str) -> Any:
-        if name not in {*REVIEWED.values(), "report", "transcript"}:
+        if name not in {*REVIEWED.values(), "report", "transcript", "script"}:
             raise HTTPException(404)
         return project.load(name, {})
 

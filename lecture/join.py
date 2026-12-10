@@ -17,6 +17,10 @@ from lecture.analyze import Log, loudness
 from lecture.look import correction, measure
 from lecture.project import FPS, Project, ffmpeg, probe, run
 from lecture.voice import POLISH, clean_voice
+from lecture.ingest import (
+    INGEST_SCHEMA_VERSION, apply_batch_classification, classify_media,
+    extract_docx_text, inventory_signature, is_generated_output_path,
+)
 
 VIDEO = {".mp4", ".mov", ".mkv", ".avi", ".m4v", ".webm", ".mts", ".m2ts", ".ts", ".wmv", ".3gp", ".flv", ".mpg", ".mpeg"}
 IMAGE = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".heic"}
@@ -45,21 +49,54 @@ def _taken(path: Path, tags: dict[str, str]) -> tuple[float, str]:
 
 
 def scan_folder(folder: Path) -> dict[str, Any]:
+    """Inventory media and script documents without mixing generated exports in."""
     items: list[dict[str, Any]] = []
-    skipped, seen = [], set()
-    for path in sorted(folder.rglob("*")) if folder.is_dir() else [folder]:
-        kind = "video" if path.suffix.lower() in VIDEO else "image" if path.suffix.lower() in IMAGE else None
-        if not path.is_file() or not kind:
+    documents: list[dict[str, Any]] = []
+    skipped, seen, inventory = [], set(), []
+    paths = sorted(folder.rglob("*")) if folder.is_dir() else [folder]
+
+    for path in paths:
+        if not path.is_file():
             continue
         name = path.relative_to(folder).as_posix() if path != folder else path.name
+        suffix = path.suffix.casefold()
         size = path.stat().st_size
+
+        if suffix == ".docx":
+            if is_generated_output_path(name):
+                skipped.append(f"{name}: nằm trong thư mục đầu ra, không tự nhập")
+                continue
+            inventory.append({"name": name, "bytes": size, "mtime_ns": path.stat().st_mtime_ns})
+            try:
+                text = extract_docx_text(path)
+                documents.append({
+                    "id": f"d{len(documents) + 1}", "name": name, "path": str(path),
+                    "format": "docx", "bytes": size, "mtime": path.stat().st_mtime,
+                    "mtime_ns": path.stat().st_mtime_ns, "characters": len(text),
+                    "words": len(text.split()), "text": text,
+                })
+            except ValueError as exc:
+                skipped.append(f"{name}: không đọc được kịch bản ({exc})")
+            continue
+
+        kind = "video" if suffix in VIDEO else "image" if suffix in IMAGE else None
+        if not kind:
+            continue
+        if is_generated_output_path(name):
+            skipped.append(f"{name}: nằm trong thư mục đầu ra, không tự nhập")
+            continue
+
+        inventory.append({"name": name, "bytes": size, "mtime_ns": path.stat().st_mtime_ns})
         with path.open("rb") as f:
             mark = (size, hashlib.sha256(f.read(1 << 20)).hexdigest())
         if mark in seen:
             skipped.append(f"{name}: trùng với file khác")
             continue
         try:
-            info = json.loads(run(["ffprobe", "-v", "error", "-print_format", "json", "-show_streams", "-show_format", str(path)]))
+            info = json.loads(run([
+                "ffprobe", "-v", "error", "-print_format", "json",
+                "-show_streams", "-show_format", str(path),
+            ]))
             video = next(s for s in info["streams"] if s["codec_type"] == "video")
             seconds = IMAGE_SECONDS if kind == "image" else float(info["format"]["duration"])
             if seconds < 0.5:
@@ -67,35 +104,50 @@ def scan_folder(folder: Path) -> dict[str, Any]:
         except (RuntimeError, StopIteration, KeyError, ValueError):
             skipped.append(f"{name}: không đọc được")
             continue
+
         seen.add(mark)
         taken, basis = _taken(path, info["format"].get("tags", {}))
+        width, height = int(video["width"]), int(video["height"])
+        classification = classify_media(name, kind=kind, width=width, height=height)
         items.append({
-            "path": str(path), "name": name, "kind": kind, "seconds": round(seconds, 3), "bytes": size,
-            "mtime": path.stat().st_mtime, "taken": taken, "basis": basis,
-            "lines": min(int(video["width"]), int(video["height"])),
+            "path": str(path), "name": name, "kind": kind, "seconds": round(seconds, 3),
+            "bytes": size, "mtime": path.stat().st_mtime, "mtime_ns": path.stat().st_mtime_ns,
+            "taken": taken, "basis": basis, "lines": min(width, height),
+            "width": width, "height": height,
             "hdr": video.get("color_transfer") in ("arib-std-b67", "smpte2084"),
             "sound": any(s["codec_type"] == "audio" for s in info["streams"]),
+            **classification,
         })
+
     if not any(i["kind"] == "video" for i in items):
-        raise ValueError(f"Không thấy video nào đọc được trong: {folder}")
+        raise ValueError(f"Không thấy video nguồn nào đọc được trong: {folder}")
+
+    apply_batch_classification(items)
     numbers = [NUMBER.match(Path(i["name"]).name) for i in items]
-    if all(numbers):  # somebody numbered the files on purpose
+    if all(numbers):
         for item, number in zip(items, numbers):
             item.update(number=int(number[1]), basis="số đầu tên file")
     items.sort(key=lambda i: (i.get("number", 0), i["taken"], i["name"]))
     for n, item in enumerate(items, 1):
         item["id"] = f"f{n}"
+
     height = min(1080, max(720, max(i["lines"] for i in items if i["kind"] == "video"))) // 2 * 2
     return {
-        "path": str(folder), "origin": str(folder), "items": items, "skipped": skipped,
-        "duration": sum(i["seconds"] for i in items), "width": round(height * 16 / 9 / 2) * 2, "height": height,
+        "ingest_schema": INGEST_SCHEMA_VERSION,
+        "inventory_signature": inventory_signature(inventory),
+        "path": str(folder), "origin": str(folder), "items": items,
+        "documents": documents, "skipped": skipped,
+        "duration": sum(i["seconds"] for i in items),
+        "width": round(height * 16 / 9 / 2) * 2, "height": height,
         "size_bytes": sum(i["bytes"] for i in items),
     }
 
-
 def chosen(project: Project) -> list[dict[str, Any]]:
     items = {i["id"]: i for i in project.load("source")["items"]}
-    order = project.load("options", {}).get("order") or [{"id": i, "enabled": True} for i in items]
+    order = project.load("options", {}).get("order") or [
+        {"id": item_id, "enabled": item.get("include_by_default", True)}
+        for item_id, item in items.items()
+    ]
     return [items[o["id"]] for o in order if o["enabled"] and o["id"] in items]
 
 
