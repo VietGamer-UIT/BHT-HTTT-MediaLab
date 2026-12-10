@@ -210,3 +210,28 @@ def test_render_payload_calls_the_existing_video_compose_tool(monkeypatch):
 
     assert result == {"rendered": True}
     assert seen["output_path"] == "local.mp4"
+
+
+def test_local_piper_defaults_to_the_official_bht_brand_voice(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from tools.audio.piper_tts import PiperTTS
+    from tools.video import bht_lesson
+
+    lesson = lesson_template()
+    lesson["voice_mode"] = "local_piper"
+    captured = {}
+
+    def fake_execute(self, inputs):
+        captured.update(inputs)
+        Path(inputs["output_path"]).parent.mkdir(parents=True, exist_ok=True)
+        Path(inputs["output_path"]).write_bytes(b"RIFF-test")
+        return SimpleNamespace(success=True, error=None)
+
+    monkeypatch.setattr(PiperTTS, "execute", fake_execute)
+    monkeypatch.setattr(bht_lesson, "_audio_duration", lambda path: 18.0)
+
+    payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4")
+
+    assert captured["model"] == "vi_VN-vais1000-medium"
+    assert payload["edit_decisions"]["metadata"]["voice_mode"] == "local_piper"
