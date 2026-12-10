@@ -1,0 +1,143 @@
+name: bht-explainer
+version: "1.0"
+description: >
+  Local-first educational motion-graphics videos for the Ban Học tập Khoa Hệ thống
+  Thông tin, UIT. Turns an approved lesson, script and source data into a narrated,
+  Vietnamese, brand-consistent explainer. Uses local vector/diagram/chart scenes,
+  supplied narration or local Piper, and the BHT Educational Motion playbook.
+  No paid image/video generation is required. Output defaults to 9:16 and supports
+  16:9 and 1:1 when the lesson calls for them.
+category: generated
+stability: beta
+default_checkpoint_policy: guided
+
+required_skills:
+  - pipelines/bht-explainer/executive-producer
+  - pipelines/bht-explainer/research-director
+  - pipelines/bht-explainer/script-director
+  - pipelines/bht-explainer/scene-director
+  - pipelines/bht-explainer/asset-director
+  - pipelines/bht-explainer/edit-director
+  - pipelines/bht-explainer/compose-director
+  - pipelines/bht-explainer/publish-director
+  - meta/reviewer
+  - meta/checkpoint-protocol
+  - meta/animation-runtime-selector
+  - meta/voice-performance-director
+
+orchestration:
+  mode: executive-producer
+  budget_default_usd: 0.0
+  max_revisions_per_stage: 3
+  max_send_backs: 2
+
+compatible_playbooks:
+  recommended:
+    - bht-educational-motion
+  also_works:
+    - clean-professional
+  custom_allowed: false
+
+stages:
+  - name: research
+    skill: pipelines/bht-explainer/research-director
+    produces: [research_brief]
+    tools_available: []
+    checkpoint_required: false
+    human_approval_default: false
+    success_criteria:
+      - Lesson facts and source references are separated from illustrative examples
+      - Missing or uncertain claims are listed, not invented
+
+  - name: script
+    skill: pipelines/bht-explainer/script-director
+    required_artifacts_in: [research_brief]
+    produces: [script]
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Vietnamese student-to-student teaching voice; no fictional lecturer
+      - Hook, learning objective, step sequence, recap and narration cues are explicit
+      - Technical terms retain canonical English spelling where appropriate
+      - Every factual claim traces to supplied material or cited research
+    success_criteria:
+      - Schema-valid script with narration sections and enhancement cues
+      - Human approval recorded before scene planning
+
+  - name: scene_plan
+    skill: pipelines/bht-explainer/scene-director
+    required_artifacts_in: [script]
+    produces: [scene_plan]
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Scene plan follows progressive disclosure rather than static slides
+      - Charts and diagrams are tied to exact narration cues and lesson data
+      - Safe areas reserve the center-top BHT logo and mobile subtitle region
+      - Every scene specifies its visual purpose, duration and transition
+    success_criteria:
+      - Scene plan covers the complete narration with no timing gaps
+      - At least three visual treatments where suitable; no arbitrary variety
+
+  - name: assets
+    skill: pipelines/bht-explainer/asset-director
+    required_artifacts_in: [script, scene_plan]
+    produces: [asset_manifest]
+    tools_available: [diagram_gen, math_animate, code_snippet]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Charts use structured lesson data and are not AI-generated images
+      - SVG/HTML assets render with Vietnamese fonts and official BHT colors
+      - Supplied audio is used when available; otherwise local Piper only
+      - No remote image/video/TTS provider is silently selected
+    success_criteria:
+      - Every referenced local asset exists
+      - Asset manifest includes provenance and source for non-trivial facts
+
+  - name: edit
+    skill: pipelines/bht-explainer/edit-director
+    required_artifacts_in: [script, scene_plan, asset_manifest]
+    produces: [edit_decisions]
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Narration, subtitles, progressive reveals and scene timing are aligned
+      - No duplicated intro/outro or extra BHT logo layer
+      - Output profile matches approved lesson target
+    success_criteria:
+      - Complete deterministic edit timeline with no missing asset references
+
+  - name: compose
+    skill: pipelines/bht-explainer/compose-director
+    required_artifacts_in: [edit_decisions, asset_manifest]
+    produces: [render_report, final_review]
+    tools_available: [hyperframes_compose, video_compose]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Render profile is 1080x1920, 1920x1080 or 1080x1080 at 30 fps
+      - Vietnamese subtitles, BHT brand profile and audio are verified
+      - Composition lint/validation passes before rendering
+      - Every chart and number matches lesson data
+    success_criteria:
+      - Playable MP4 and render report exist
+      - Post-render visual/audio review is recorded
+
+  - name: publish
+    skill: pipelines/bht-explainer/publish-director
+    required_artifacts_in: [render_report, final_review]
+    produces: [publish_log]
+    tools_available: []
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Thumbnail comes from a clean frame of the rendered video
+      - Vietnamese title, description, chapter marks and captions are checked
+      - No automatic upload or publication occurs
+    success_criteria:
+      - Export bundle contains video, subtitles, thumbnail, metadata and QA manifest
+      - Human approval is required before publication
