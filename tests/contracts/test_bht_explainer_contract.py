@@ -19,10 +19,11 @@ def test_bht_explainer_pipeline_references_existing_skills_and_playbook():
     assert pipeline["orchestration"]["budget_default_usd"] == 0.0
     assert "bht-educational-motion" in pipeline["compatible_playbooks"]["recommended"]
     assert playbook["identity"]["name"] == "BHT Educational Motion"
-    assert playbook["audio"]["language"] == "vi"
-    assert playbook["audio"]["cloud_tts"] is False
-    assert playbook["asset_generation"]["remote_image_generation"] is False
     assert playbook["asset_generation"]["diagram_style"].startswith("precise SVG")
+    asset_skill = (ROOT / "skills" / "pipelines" / "bht-explainer" / "asset-director.md").read_text(encoding="utf-8")
+    edit_skill = (ROOT / "skills" / "pipelines" / "bht-explainer" / "edit-director.md").read_text(encoding="utf-8")
+    assert "Do not call paid image/video/TTS generation" in asset_skill
+    assert "Piper" in edit_skill and "never switch to English" not in edit_skill.lower()
     assert playbook["visual_language"]["color_palette"]["background"] == "#FBF8F2"
 
     for skill in pipeline["required_skills"]:
