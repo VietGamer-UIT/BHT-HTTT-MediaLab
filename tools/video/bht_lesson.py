@@ -469,22 +469,31 @@ def render_payload(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Prepare local Remotion render inputs from a BHT lesson JSON.")
+    parser = argparse.ArgumentParser(description="Prepare or render a local BHT explainer from lesson JSON.")
     parser.add_argument("lesson", type=Path)
     parser.add_argument("--output", type=Path, required=True, help="Target MP4 path")
     parser.add_argument("--srt", type=Path, help="Optional estimated SRT output path")
-    parser.add_argument("--write-inputs", type=Path, required=True, help="Write VideoCompose render JSON to this path")
+    parser.add_argument("--write-inputs", type=Path, help="Optional: write VideoCompose render JSON to this path")
+    parser.add_argument("--render", action="store_true", help="Run the local Remotion/VideoCompose render now")
     args = parser.parse_args()
 
     lesson, lesson_dir = load_lesson(args.lesson)
     payload = build_render_inputs(lesson, lesson_dir, args.output, srt_path=args.srt)
-    args.write_inputs.parent.mkdir(parents=True, exist_ok=True)
-    args.write_inputs.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"MediaLab render inputs: {args.write_inputs}")
+    if args.write_inputs:
+        args.write_inputs.parent.mkdir(parents=True, exist_ok=True)
+        args.write_inputs.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"MediaLab render inputs: {args.write_inputs}")
     print(f"Renderer: {payload['edit_decisions']['renderer_family']}")
     print(f"Duration estimate: {payload['edit_decisions']['metadata']['estimated_duration_seconds']:.1f}s")
+    if args.render:
+        result = render_payload(payload)
+        print(f"MediaLab render completed: {args.output}")
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print("Preview mode: JSON inputs prepared. Re-run with --render to render locally.")
     print("Caption timing is estimated; synchronize against final voice before publication.")
     return 0
+
 
 
 if __name__ == "__main__":
