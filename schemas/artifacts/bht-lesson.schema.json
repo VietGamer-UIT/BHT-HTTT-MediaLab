@@ -1,0 +1,407 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/blob/main/schemas/artifacts/bht-lesson.schema.json",
+  "title": "BHT Explainer Lesson Input",
+  "description": "Structured, source-grounded lesson input for the local-first BHT educational motion-graphics pipeline.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "title",
+    "language",
+    "audience",
+    "learning_objectives",
+    "output_profile",
+    "sections"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 120
+    },
+    "language": {
+      "const": "vi"
+    },
+    "audience": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 240
+    },
+    "learning_objectives": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 240
+      }
+    },
+    "target_duration_seconds": {
+      "type": "integer",
+      "minimum": 15,
+      "maximum": 1800,
+      "default": 60
+    },
+    "output_profile": {
+      "type": "string",
+      "enum": [
+        "vertical_9_16",
+        "landscape_16_9",
+        "square_1_1"
+      ],
+      "default": "vertical_9_16"
+    },
+    "voice_mode": {
+      "type": "string",
+      "enum": [
+        "supplied_audio",
+        "local_piper",
+        "silent"
+      ],
+      "default": "supplied_audio"
+    },
+    "voice_path": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "music_path": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "brand_profile": {
+      "const": "ban-hoc-tap-httt"
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "claim",
+          "provenance_type"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "claim": {
+            "type": "string",
+            "minLength": 3
+          },
+          "value": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "source_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "provenance_type": {
+            "type": "string",
+            "enum": [
+              "user_supplied",
+              "verified_source",
+              "illustrative_example"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "glossary": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "term",
+          "canonical"
+        ],
+        "properties": {
+          "term": {
+            "type": "string",
+            "minLength": 1
+          },
+          "canonical": {
+            "type": "string",
+            "minLength": 1
+          },
+          "meaning_vi": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pronunciation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label",
+          "narration",
+          "visual_cues"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "narration": {
+            "type": "string",
+            "minLength": 1
+          },
+          "estimated_duration_seconds": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 120
+          },
+          "learning_goal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fact_refs": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "visual_cues": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "description"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "title",
+                    "step",
+                    "diagram",
+                    "chart",
+                    "formula",
+                    "worked_example",
+                    "stat_card",
+                    "vocabulary",
+                    "recap",
+                    "code"
+                  ]
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 3
+                },
+                "fact_refs": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "reveal_at_sentence": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "source_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "charts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "title",
+          "categories",
+          "series",
+          "fact_refs"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "bar",
+              "line",
+              "pie",
+              "table",
+              "flow"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "series": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "values"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "fact_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "purpose",
+          "permission"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "permission": {
+            "type": "string",
+            "enum": [
+              "user_owned",
+              "licensed",
+              "public_domain",
+              "permission_confirmed",
+              "not_for_publication"
+            ]
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
