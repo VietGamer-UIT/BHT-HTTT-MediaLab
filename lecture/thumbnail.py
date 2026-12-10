@@ -1,34 +1,92 @@
-"""Choose attractive still frames from the finished video without adding artwork."""
+"""Choose attractive still frames from the finished video without adding artwork.
+
+Uses FFmpeg + Pillow/NumPy so thumbnail scoring does not require OpenCV or a GPU.
+"""
 
 from __future__ import annotations
 
+import io
 import math
+import subprocess
 from pathlib import Path
 from typing import Any
 
-import cv2
 import numpy as np
+from PIL import Image
 
 
 def score_frame(frame: np.ndarray) -> float | None:
-    """Sharpness, contrast and exposure score; reject blank, black and blown-out frames."""
+    """Sharpness, contrast and exposure score; input is an RGB image array."""
     if frame is None or frame.size == 0:
         return None
-    height, width = frame.shape[:2]
-    scale = min(1.0, 320.0 / max(height, width))
-    small = cv2.resize(
-        frame,
-        (max(1, round(width * scale)), max(1, round(height * scale))),
-        interpolation=cv2.INTER_AREA,
-    ) if scale < 1.0 else frame
-    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+    rgb = np.asarray(frame, dtype=np.uint8)
+    if rgb.ndim != 3 or rgb.shape[2] < 3:
+        return None
+    image = Image.fromarray(rgb[:, :, :3], mode="RGB")
+    width, height = image.size
+    scale = min(1.0, 320.0 / max(width, height))
+    if scale < 1.0:
+        image = image.resize(
+            (max(1, round(width * scale)), max(1, round(height * scale))),
+            Image.Resampling.LANCZOS,
+        )
+    gray = np.asarray(image.convert("L"), dtype=np.float32)
     brightness = float(gray.mean())
     contrast = float(gray.std())
     if brightness < 28 or brightness > 232 or contrast < 14:
         return None
-    sharpness = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+
+    # Four-neighbour Laplacian variance approximates local detail/sharpness.
+    laplacian = (
+        np.roll(gray, 1, axis=0)
+        + np.roll(gray, -1, axis=0)
+        + np.roll(gray, 1, axis=1)
+        + np.roll(gray, -1, axis=1)
+        - 4.0 * gray
+    )
+    sharpness = float(laplacian.var())
     exposure = max(0.0, 1.0 - abs(brightness - 126.0) / 126.0)
     return round(math.log1p(sharpness) * 3.0 + contrast * 0.8 + exposure * 12.0, 3)
+
+
+def _probe_duration(video: Path) -> float:
+    result = subprocess.run(
+        [
+            "ffprobe", "-v", "error", "-show_entries", "format=duration",
+            "-of", "default=noprint_wrappers=1:nokey=1", str(video),
+        ],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    if result.returncode != 0:
+        raise RuntimeError("Không đọc được thời lượng video: " + result.stderr[-1000:])
+    try:
+        duration = float(result.stdout.strip())
+    except ValueError as exc:
+        raise RuntimeError("Video không có duration hợp lệ.") from exc
+    if duration <= 0:
+        raise RuntimeError("Video có duration không hợp lệ.")
+    return duration
+
+
+def _decode_mjpeg_frames(data: bytes) -> list[np.ndarray]:
+    """Decode concatenated JPEG frames emitted by FFmpeg image2pipe."""
+    frames: list[np.ndarray] = []
+    start = 0
+    while True:
+        soi = data.find(b"\xff\xd8", start)
+        if soi < 0:
+            break
+        eoi = data.find(b"\xff\xd9", soi + 2)
+        if eoi < 0:
+            break
+        payload = data[soi : eoi + 2]
+        try:
+            with Image.open(io.BytesIO(payload)) as image:
+                frames.append(np.asarray(image.convert("RGB")).copy())
+        except OSError:
+            pass
+        start = eoi + 2
+    return frames
 
 
 def choose_thumbnail_candidates(
@@ -40,30 +98,43 @@ def choose_thumbnail_candidates(
     sample_every: float = 2.0,
     min_spacing: float = 8.0,
 ) -> list[dict[str, Any]]:
-    """Sample the real rendered footage, avoid branding cards, and rank diverse moments."""
-    capture = cv2.VideoCapture(str(video))
-    if not capture.isOpened():
-        raise RuntimeError(f"Không mở được video để chọn thumbnail: {video}")
-    fps = float(capture.get(cv2.CAP_PROP_FPS) or 0)
-    frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-    if fps <= 0 or frame_count <= 0:
-        capture.release()
-        raise RuntimeError("Không đọc được FPS/thời lượng để chọn thumbnail.")
+    """Sample real frames in one FFmpeg pass, skip brand cards, and rank diverse moments."""
+    video = Path(video)
+    if not video.is_file():
+        raise FileNotFoundError(f"Không tìm thấy video để chọn thumbnail: {video}")
+    if limit < 1 or sample_every <= 0:
+        raise ValueError("limit phải >= 1 và sample_every phải > 0.")
 
-    duration = frame_count / fps
+    duration = _probe_duration(video)
     start = max(0.0, intro_seconds + 1.0)
     end = max(start, duration - max(0.0, outro_seconds) - 1.0)
-    step = max(1, round(fps * sample_every))
+    sample_duration = end - start
+    if sample_duration < 0.5:
+        raise RuntimeError("Không còn cảnh đủ dài ngoài intro/outro để chọn thumbnail.")
+
+    scale_filter = "scale=w='min(320,iw)':h=-2:flags=lanczos"
+    filters = f"fps=1/{sample_every},{scale_filter}"
+    completed = subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-i", str(video),
+            "-t", f"{sample_duration:.3f}", "-vf", filters, "-an",
+            "-q:v", "4", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1",
+        ],
+        capture_output=True,
+    )
+    if completed.returncode != 0:
+        error = completed.stderr.decode("utf-8", errors="replace")[-1000:]
+        raise RuntimeError("Không trích được frame để chọn thumbnail: " + error)
+
+    frames = _decode_mjpeg_frames(completed.stdout)
     ranked: list[dict[str, Any]] = []
-    for frame_number in range(round(start * fps), min(frame_count, round(end * fps)), step):
-        capture.set(cv2.CAP_PROP_POS_FRAMES, frame_number)
-        ok, frame = capture.read()
-        if not ok:
-            continue
+    for index, frame in enumerate(frames):
         score = score_frame(frame)
         if score is not None:
-            ranked.append({"time": round(frame_number / fps, 2), "score": score})
-    capture.release()
+            ranked.append({
+                "time": round(start + index * sample_every, 2),
+                "score": score,
+            })
 
     selected: list[dict[str, Any]] = []
     for item in sorted(ranked, key=lambda row: row["score"], reverse=True):
@@ -77,8 +148,6 @@ def choose_thumbnail_candidates(
 def extract_thumbnail(video: Path, timestamp: float, output: Path) -> Path:
     """Export an untouched video frame; no title panel, rectangle, logo or text overlay."""
     output.parent.mkdir(parents=True, exist_ok=True)
-    import subprocess
-
     completed = subprocess.run(
         [
             "ffmpeg", "-y", "-v", "error", "-ss", f"{max(0.0, timestamp):.3f}",
