@@ -250,14 +250,18 @@ const VIEWS={
  async package(){
   const[d,c]=await Promise.all([api("/api/data/publish"),api("/api/data/clips")]),save=()=>later("publish",d);
   const field=(label,node,note)=>h("div",{className:"field"},h("label",{},label),note&&h("p",{className:"soft"},note),node);
-  const thumb=h("div",{className:"frame",style:{aspectRatio:16/9,cursor:"default"}},h("img",{alt:"Ảnh nền thumbnail",src:frame("final",d.thumbnail_time)}));
+  const aspect=(S.source.width||16)/(S.source.height||9);
+  const thumb=h("div",{className:"frame",style:{aspectRatio:aspect,cursor:"default"}},h("img",{alt:"Frame thumbnail đã chọn",src:frame("final",d.thumbnail_time)}));
+  const candidateButtons=h("div",{className:"crops"},...(d.thumbnail_candidates||[]).map((item,index)=>h("button",{className:"crop",title:"Chọn cảnh lúc "+clock(item.time),"aria-label":"Chọn cảnh thumbnail "+(index+1)+" lúc "+clock(item.time),onclick(){d.thumbnail_time=item.time;thumb.firstChild.src=frame("final",item.time);save()}},h("img",{alt:"",src:frame("final",item.time),style:{width:"100%",height:"100%",objectFit:"cover",left:"0",top:"0"}}))));
   const chapters=h("textarea",{rows:Math.max(5,d.chapters.length+1),className:"num",value:d.chapters.map(x=>`${clock(x.time)} ${x.title}`).join("\n"),onchange(e){const rows=[];for(const line of e.target.value.split("\n").filter(x=>x.trim())){const m=line.trim().match(/^(\S+)\s+(.+)$/),t=m?parse(m[1]):NaN;if(isNaN(t)){fail(Error(`Dòng chapter chưa đúng: "${line}". Viết dạng 12:30 Tên phần.`));return}rows.push({time:t,title:m[2]})}ok();d.chapters=rows;save()}});
   return[h("h2",{},"Gói đăng"),h("div",{className:"two"},h("div",{},
     field("Tiêu đề",h("input",{type:"text",value:d.title,maxLength:100,oninput(e){d.title=e.target.value;save()}})),
     field("Mô tả",h("textarea",{rows:5,value:d.description,oninput(e){d.description=e.target.value;save()}})),
     field("Chapter",chapters,"Mỗi dòng: mốc thời gian rồi tên phần. YouTube cần ít nhất 3 mốc, bắt đầu từ 0:00."),
     field("Hashtag",h("input",{type:"text",value:d.hashtags.map(t=>"#"+t).join(" "),onchange(e){d.hashtags=e.target.value.split(/[\s,]+/).filter(Boolean);save()}}))),
-   h("div",{},field("Ảnh nền thumbnail",thumb,"Tiêu đề sẽ được in lên ảnh khi đóng gói."),h("div",{className:"bar"},"Lấy hình lúc",timeInput(d.thumbnail_time,v=>{d.thumbnail_time=v;thumb.firstChild.src=frame("final",v);save()},"Thời điểm ảnh nền")),
+   h("div",{},field("Thumbnail · frame từ video",thumb,"MediaLab chọn cảnh có độ nét, tương phản và phơi sáng tốt. Ảnh được trích nguyên frame, không phủ panel chữ nhật hoặc tiêu đề."),
+    h("p",{className:"soft"},"Gợi ý cảnh khác (bấm để chọn):"),candidateButtons,
+    h("div",{className:"bar"},"Mốc thời gian",timeInput(d.thumbnail_time,v=>{d.thumbnail_time=v;thumb.firstChild.src=frame("final",v);save()},"Thời điểm thumbnail")),
     field("Clip",h("div",{className:"clips"},...c.clips.filter(x=>x.enabled).map(x=>h("video",{src:`/media/${x.id}.mp4`,controls:true,preload:"metadata",title:x.title})))))),
    foot("package","Duyệt và xuất gói đăng",h("button",{onclick:()=>reopen("clips")},"Sửa clip"))]}
 };
