@@ -702,8 +702,11 @@ def _probe_render(path: Path) -> dict[str, Any]:
     if not math.isfinite(duration) or duration <= 0:
         raise RuntimeError("Thời lượng video đầu ra không hợp lệ.")
     def stream_duration(stream: dict[str, Any], fallback: float) -> float:
+        raw_duration = stream.get("duration")
+        if raw_duration is None:
+            return fallback
         try:
-            value = float(stream.get("duration"))
+            value = float(raw_duration)
         except (TypeError, ValueError):
             return fallback
         return value if math.isfinite(value) and value > 0 else fallback
