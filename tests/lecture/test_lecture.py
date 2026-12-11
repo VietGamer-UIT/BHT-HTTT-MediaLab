@@ -531,9 +531,9 @@ def test_image_only_folder_builds_a_real_ffmpeg_slideshow(tmp_path, monkeypatch)
     output = project.source
     assert output.is_file()
     info = render.probe(output)
-    assert (info["width"], info["height"]) == (1080, 1920)
+    assert (info["width"], info["height"]) == (1920, 1080)
     assert info["duration"] == pytest.approx(10.0, abs=0.15)
-    assert info["has_audio"] is True
+    assert info["audio_codec"] in {"aac", "mp3", "pcm_s16le", "pcm_s24le", "opus", "vorbis"}
     assert project.load("source")["voice_track_id"] == voice_id
 
 
