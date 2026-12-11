@@ -209,6 +209,12 @@ def clean(project: Project, name: str, data: dict[str, Any], *, reviewed: bool =
             if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
                 raise ValueError("Độ tin cậy của đề xuất phải nằm trong khoảng 0 đến 1.")
             proposal_action = str(item.get("proposal_action", "cut_candidate" if item.get("enabled", True) else "review"))
+            if action == "keep":
+                proposal_action = "preserve_animation" if item.get("kind") == "silence" else "preserve_explanation"
+            elif action == "fast":
+                proposal_action = "shorten"
+            elif not item.get("enabled", True):
+                proposal_action = "review"
             if proposal_action not in {"keep", "cut_candidate", "shorten", "review", "preserve_animation", "preserve_explanation"}:
                 raise ValueError(f"proposal_action không hợp lệ: {proposal_action!r}")
             raw_evidence = item.get("source_evidence", {})
