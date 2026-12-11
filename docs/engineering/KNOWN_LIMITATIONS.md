@@ -11,7 +11,7 @@
 - Phase 5A (#13) and 5B (#14) have successful CI on their candidate heads.
 - Phase 5C (#15) and 5D (#16) have successful CI on their candidate heads.
 - Phase 5E (#17) has successful CI on its exact candidate head.
-- Trainer/Operator handover and A–F pilot documentation are prepared on `docs/phase-5-bht-handover`; they remain staged for review and do not constitute production sign-off.
+- Trainer/Operator handover and A–F pilot documentation are included in PR #20: `docs/TRAINER_QUICKSTART_BHT.md`, `docs/MEDIALAB_OPERATOR_GUIDE.md` and `docs/engineering/PHASE_5_PILOT_ACCEPTANCE.md`; they remain staged for review and do not constitute production sign-off.
 - No Phase 5 PR has been merged into `main`. A passing branch CI does not mean the branch is approved or deployed.
 
 ## Runtime and platform
