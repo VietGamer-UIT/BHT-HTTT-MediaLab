@@ -188,9 +188,52 @@ def test_relative_input_is_resolved_before_transcription(tmp_path, monkeypatch):
 
     monkeypatch.setattr(pipeline, "inspect_input", fake_inspect)
     monkeypatch.setattr(pipeline, "_transcribe_child", fake_transcribe)
+    monkeypatch.setattr(pipeline, "_has_faster_whisper", lambda: True)
     manifest = run_media_job(["relative.wav"], tmp_path / "job", transcribe=True)
 
     assert seen["inspected_path"] == audio.resolve()
     assert seen["worker_source"] == audio.resolve()
     assert manifest["transcription"]["status"] == "completed"
     assert (tmp_path / "job" / "transcripts" / "000-relative.srt").is_file()
+
+
+
+def test_transcription_dependency_is_checked_before_worker(tmp_path, monkeypatch):
+    import lecture.media_pipeline as pipeline
+
+    audio = tmp_path / "audio.wav"
+    audio.write_bytes(b"audio placeholder")
+    called = {"worker": False}
+
+    def fake_inspect(path, timeout):
+        return {
+            "path": str(path), "kind": "audio", "status": "ok",
+            "metadata": {"audio_streams": 1}, "warnings": [], "errors": [],
+        }
+
+    def fake_transcribe(*args, **kwargs):
+        called["worker"] = True
+        raise AssertionError("worker must not run without faster-whisper")
+
+    monkeypatch.setattr(pipeline, "inspect_input", fake_inspect)
+    monkeypatch.setattr(pipeline, "_transcribe_child", fake_transcribe)
+    monkeypatch.setattr(pipeline, "_has_faster_whisper", lambda: False)
+
+    manifest = run_media_job([audio], tmp_path / "job", transcribe=True)
+    assert not called["worker"]
+    assert manifest["transcription"]["status"] == "failed"
+    assert manifest["status"] == "partial"
+    assert any("faster-whisper is not installed" in item["message"] for item in manifest["errors"])
+
+
+def test_document_only_batch_skips_transcription_without_asr_dependency(tmp_path, monkeypatch):
+    import lecture.media_pipeline as pipeline
+
+    document = tmp_path / "notes.txt"
+    document.write_text("Nội dung tiếng Việt", encoding="utf-8")
+    monkeypatch.setattr(pipeline, "_has_faster_whisper", lambda: False)
+
+    manifest = run_media_job([document], tmp_path / "job", transcribe=True)
+    assert manifest["status"] == "completed"
+    assert manifest["transcription"]["status"] == "skipped"
+    assert not manifest["errors"]
