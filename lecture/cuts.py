@@ -36,6 +36,8 @@ BREAK = re.compile(
     r"\bgiai lao|lao \w+ phut|nghi (\w+ )?phut|diem danh"
 )
 BEGIN = re.compile(r"(chung ta|minh|ta|lop|buoi hoc|buoi hom nay)[^.]{0,25}(bat dau|vao bai)|hom nay (chung ta|minh|ta) (se )?(hoc|tim hieu|noi)")
+EXPLANATION = re.compile(r"cong thuc|bieu do|do thi|phuong trinh|dinh nghia|khai niem|chung minh|giai thich|vi du|suy ra|he so|gia tri|theo cong thuc")
+SECTION = re.compile(r"chuong|phan (tiep theo|nay|truoc)|muc (tiep theo|nay)|bai (tiep theo|nay)|tiep theo (la|chung ta)|tom lai|ket luan|chuyen sang")
 
 
 def plain(text: str) -> str:
@@ -156,7 +158,23 @@ def propose(
     lines = sentences(words)
     for line in lines:
         text = plain(line["text"])
-        short = line["end"] - line["start"] <= 8 and len(text.split()) <= 16
+        duration = line["end"] - line["start"]
+        explanation = EXPLANATION.search(text) and duration >= 2.0
+        section = SECTION.search(text)
+        if explanation or section:
+            kind = "explanation" if explanation else "section"
+            reason = (
+                "Câu giải thích công thức/biểu đồ/khái niệm: giữ nguyên thời gian học thuật"
+                if explanation else "Mốc chuyển phần/chủ đề: giữ ngữ cảnh chuyển tiếp"
+            )
+            add(
+                line["start"] - 0.1, line["end"] + 0.1, kind, reason, True, line["text"],
+                proposal_action="preserve_explanation", confidence=0.88,
+                evidence={"matched_rule": "academic_explanation" if explanation else "section_transition",
+                          "sentence_duration": round(duration, 2)},
+                timeline_action="keep",
+            )
+        short = duration <= 8 and len(text.split()) <= 16
         for found, kind, reason in (
             (TECHNICAL.search(text), "technical", "Câu về lỗi kỹ thuật"),
             (WAITING.search(line["text"]) or BREAK.search(text), "waiting", "Câu về chờ, giải lao"),
