@@ -34,6 +34,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -52,6 +54,29 @@ jobs:
 
       - name: Compile local Python modules
         run: python -m compileall -q lecture lib/observability.py tools/video/bht_lesson.py tools/video/bht_explainer_pipeline.py
+
+      - name: Validate YAML and JSON contracts
+        run: |
+          python - <<'PY'
+          import json
+          import subprocess
+          from pathlib import Path
+          import yaml
+
+          tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\\0")
+          roots = (".github/workflows/", "pipeline_defs/", "schemas/", "styles/")
+          selected = [Path(name) for name in tracked if name and name.startswith(roots)]
+          for path in selected:
+              text = path.read_text(encoding="utf-8")
+              if path.suffix.lower() == ".json":
+                  json.loads(text)
+              elif path.suffix.lower() in {".yaml", ".yml"}:
+                  yaml.safe_load(text)
+          print(f"Validated {len(selected)} YAML/JSON configuration and schema files.")
+          PY
+
+      - name: Check PR diff whitespace
+        run: git diff --check HEAD^1 HEAD
 
       - name: Check review page JavaScript syntax
         run: |
