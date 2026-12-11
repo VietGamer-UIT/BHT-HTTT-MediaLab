@@ -1,54 +1,62 @@
 # MediaLab — Production Readiness Assessment
 
-**Decision: NOT PRODUCTION-READY.** Current evidence supports a controlled internal Beta/pilot only. There is no multi-device production acceptance record or verified Windows RTX 4060 E2E run.
+**Decision: NOT PRODUCTION-READY.** The evidence supports a controlled internal Beta pilot only. A green Ubuntu CI run is not Windows acceptance, academic validation or operator sign-off.
+
+**Main inspected:** `60c8e480aa332a1da2081b22a94adfcfc95b766b`.
+**Main CI:** [run 48791816098](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48791816098) — Success, 3,169 passed, 17 skipped, 14 subtests passed.
+**Phase 5 candidate PRs:** #13–#17 are stacked and unmerged; all five have successful CI on their exact candidate heads. Documentation/handover PR #20 is stacked on #17 and its exact head passed [CI run 48810828402](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48810828402): 3,190 passed, 17 skipped, 14 subtests passed. All PRs remain unmerged pending repository-owner review/approval.
 
 ## Readiness scorecard
 
 | Area | Evidence | Gap / action | Status |
 |---|---|---|---|
-| Installation | Windows setup creates managed Python env, installs lecture deps and FFmpeg if absent | Network/disk needed; Node/Remotion and model downloads are separate | Beta |
-| Configuration | `.env`, `OPENMONTAGE_MODELS_DIR`, `LECTURE_WHISPER_SIZE`, encoder selection | Machine-specific config and secret review | Beta |
-| Dependencies | Python requirements and npm lockfile; CI install | Optional providers/Windows matrix not tested | Beta |
-| CLI | `python -m lecture doctor/run/edit/approve/reopen`; separate Explainer CLI | Guided BHT onboarding still needed | Beta |
-| Logging | Privacy-conscious JSONL lifecycle events | Retention/rotation not automated end-to-end | Beta |
-| Error handling | Timeouts, per-input errors, atomic manifest, partial-file cleanup | General interrupted-job resume not implemented | Beta |
-| Resources | Encoder probe and x264 fallback; CUDA now opt-in | Whisper large-v3-turbo is heavy; smaller model quality needs review | Beta |
-| Security | Local review UI loopback/host checks; path-safe artifacts | Formal threat model, signed builds, dependency audit incomplete | Beta |
-| Backup/recovery | Source immutable; workspace and manifest persist | Backup/restore and operator recovery procedure | Beta |
-| Documentation | Phase guides, team quickstart, troubleshooting and Phase 4B handoff | Some older status text is historical and must be read with newer reports | Beta |
-| Windows/RTX | Windows setup and scripts exist | No real RTX 4060 render in this handoff | Not verified |
-| Human approval | Editing stage gates and Explainer script gate | Human acceptance required before export/publish | Beta |
+| Architecture | Existing `lecture/`, `lecture-edit`, stages, manifest, FFmpeg, Remotion and approval gates retained | No replacement pipeline introduced | Beta |
+| Installation | `setup.cmd` creates managed Python 3.12 environment, installs Python requirements and FFmpeg if absent | Clean install/recovery still needs multiple Windows machines | Beta |
+| Models/resources | Whisper model and CUDA downloads are opt-in; encoder selection probes actual hardware and falls back to x264 | Peak RAM/VRAM, model loading and CPU/GPU throughput not benchmarked on BHT workstation | Not verified |
+| Auto orientation | Phase 5A duration-weighted portrait/landscape/square profile, explicit override, per-source fit/pad metadata and UI preview | PR #13 CI passed; not merged to main; real readability still untested | Candidate |
+| Long-form ingest | Phase 5B stream metadata, same-lesson confirmation, missing-audio guard and source order review | PR #14 CI passed; no real 20–30 minute or multi-trainer pilot | Candidate |
+| Slide preservation | Phase 5C long silent slide periods are review-only/keep by default; synthetic FFmpeg fixture added | PR #15 CI passed; human review of formulas/animation/Teams disconnect still needed | Candidate |
+| Audio/subtitle QA | Phase 5D stream timing metadata, decoded sample-peak check and estimated/unverified subtitle provenance | PR #16 CI passed; perceptual A/V sync, microphone naturalness and Vietnamese accuracy need pilot | Candidate |
+| Shorts | Phase 5E contained 9:16 no-crop layout, per-clip QA and low-confidence manual fallback | PR #17 CI passed; phone readability and semantic context need pilot | Candidate |
+| Privacy/security | Local review server loopback/host checks; path-safe artifacts; consent gate and no auto-publish | Formal threat model, signed builds, dependency audit and backup/restore incomplete | Beta |
+| Error handling | Per-input errors, timeouts, partial-file cleanup and manifest; transcription chunk checkpoints | General interrupted-job resume across all stages not implemented | Beta |
+| Documentation | Trainer/Operator guides and pilot acceptance plan authored on docs branch; PR #20 exact-head CI passed (3,190 passed, 17 skipped, 14 subtests) | Not merged; pilot usability not field-tested | Candidate |
+| Windows/mobile | Setup scripts and local UI exist | No real Windows/multiple-device/mobile playback acceptance | Not verified |
+| Human approval | Stage gates, consent check, per-clip QA and package manifest | Trainer/academic/media sign-off still required for every release | Required |
 
 ## Release gates
 
-1. CI on exact candidate: compile, Ruff, Mypy, focused regressions, full suite, contracts and Remotion TypeScript.
-2. Clean Windows 10/11 install; rerun setup and recover from interrupted dependency download.
-3. Run `python -m lecture doctor`; record encoder, model/device and warnings.
-4. Execute one real talking-head job, one lecture/slides job and one BHT Explainer render.
-5. Probe/decode each MP4; verify streams, resolution, duration, subtitles, audio, branding, transitions, thumbnail, manifest and QA.
-6. Vietnamese human reviewer watches every output and verifies facts, terms, consent, privacy and media rights.
-7. Confirm no cloud/provider call or publication without explicit approval.
-8. Archive sanitized logs, manifests, versions and sign-off; never publish private footage/transcripts in CI.
+1. Merge Phase 5 changes only after the stacked PR chain has green CI on exact heads and the repository owner reviews/approves it.
+2. Run clean Windows 10/11 install and re-run `setup.cmd`; verify setup interruption handling and local review UI.
+3. Confirm configured model/device using the approved technical preflight; do not silently download large models.
+4. Execute pilot scenarios A–F in [PHASE_5_PILOT_ACCEPTANCE.md](PHASE_5_PILOT_ACCEPTANCE.md), including both orientations, multi-trainer source groups, formula/animation, fan-noise audio and CPU/x264.
+5. Record actual ingest, transcription, render, peak RAM/VRAM, workspace size and encoder; use `NOT MEASURED` when not captured.
+6. Verify stream metadata, decode, duration, ratio, no-crop slide readability, subtitles, audio quality, privacy, brand, transitions, thumbnail and manifest.
+7. Trainer/academic reviewer checks all learning content and terms; Media Operator checks technical quality, consent and rights.
+8. Play the full MP4 on Windows and at least one mobile device. Review each Shorts clip independently.
+9. Archive sanitized logs, version/hash, QA manifest and sign-off. Never add private footage/audio/transcripts to the public repo.
+10. Keep publication manual; no account, cloud renderer or auto-upload is part of this scope.
 
 ## Resource profiles
 
-| Machine | Recommended path | Limitation |
+| Machine profile | Recommended handling | Constraint |
 |---|---|---|
-| Low RAM / CPU | Ingest/inspect; manual transcript/captions; silent or supplied-audio Explainer; short x264 tests | Whisper large-v3-turbo/face analysis may be too slow |
-| CPU with adequate RAM | Explicitly install Whisper `small` or `base`; x264 | Vietnamese technical terms may be less accurate; human review |
-| NVIDIA GPU | Opt-in CUDA libs; probe NVENC and CUDA | GPU presence alone does not prove either works |
-| No model | Ingest/inspect, supplied transcript/SRT/audio, silent lesson | Automated transcription/Piper unavailable |
-| Offline | Already-installed dependencies and models only | Fresh setup/missing models cannot download |
+| Low RAM / CPU | Ingest/inspect, manual transcript or supplied SRT, short x264 preview; ask technical maintainer before model selection | Do not default to Whisper large-v3-turbo without measuring |
+| CPU with adequate memory | Test a smaller local Whisper model explicitly; x264 is the supported fallback | Benchmark time and verify Vietnamese terminology before use |
+| NVIDIA GPU | Install CUDA dependencies only by opt-in; use NVENC only after runtime probe passes | GPU presence does not prove CUDA/NVENC works |
+| No model installed | Do not run automatic transcription; use approved manually supplied transcript/SRT/audio workflows where supported | Do not let the application download large models silently |
+| Offline | Use only already installed dependencies/models | First-time setup and missing model install need network |
 
-The current lecture analyzer defaults to `large-v3-turbo`, not a low-resource default. Missing models fail closed; download them only through `python -m lecture doctor --download-models`. Set `LECTURE_WHISPER_SIZE=small` or `base` before explicit model download and validate Vietnamese accuracy.
+The lecture analyzer currently defaults to `large-v3-turbo`. Smaller `small` or `base` models may reduce resource requirements but can reduce Vietnamese technical-term accuracy. Select and validate on the target workstation; no RAM/VRAM estimate or runtime is claimed as measured in this report.
 
 ## Security and data handling
 
 - Treat source media, transcripts and project workspaces as private.
-- Keep credentials in ignored local `.env`; never place them in lesson JSON, manifests, logs or commits.
-- Use local rendering by default. Review provider configuration before optional external use.
-- Back up source and project directories independently; never delete originals after render.
-- Review consent/copyright for people, slides, images, audio and clips.
-- The local review server is intended for loopback; do not expose it via public tunnel/LAN without security review.
+- Keep credentials in ignored local `.env`; never place secrets in lesson JSON, manifests, logs or commits.
+- Keep source immutable and back it up separately from render output.
+- Confirm consent and copyright for presenters, voices, slides, images, fonts, code and audio.
+- The review server is intended for loopback only. Do not expose it through a public tunnel or LAN without security review.
+- Privacy masking is assistive; a human must inspect names, faces, chat and desktop notifications.
+- No automatic upload or publication is permitted.
 
-Until Windows E2E and human acceptance pass, keep the release classification **Beta / controlled pilot**. Green Ubuntu CI is not proof of production operation.
+Until pilot scenarios are completed and signed off, keep the release classification **Beta / controlled pilot**.

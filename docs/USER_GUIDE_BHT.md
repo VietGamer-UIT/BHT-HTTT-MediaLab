@@ -1,137 +1,51 @@
-# MediaLab — Hướng dẫn sử dụng cho thành viên BHT (Windows)
+# MediaLab — Hướng dẫn sử dụng BHT
 
-MediaLab chạy local và **không tự đăng video**. Luôn giữ source gốc; xem/nghe toàn bộ output trước khi dùng.
+**Phạm vi:** Windows 10/11, sử dụng thông qua script `setup.cmd` / `edit.cmd` và giao diện review local.
+**Người dùng:** Trainer Ban Học tập và Operator Ban Truyền thông.
+**Trạng thái:** Beta / controlled pilot; không phải xác nhận production-ready.
 
-## 1. Cài lần đầu
+## Chọn hướng dẫn
 
-Yêu cầu: Windows 10/11 64-bit, Internet khi cài dependencies, tối thiểu 6 GB trống theo setup script (video dài cần nhiều hơn). Không bắt buộc NVIDIA GPU. Node.js cần cho Remotion; cài Node.js 24 rồi mở PowerShell mới.
+- **Trainer — ghi hình và bàn giao:** [TRAINER_QUICKSTART_BHT.md](TRAINER_QUICKSTART_BHT.md). Hướng dẫn chuẩn bị slide, quay màn hình 16:9/9:16, thu micro, chia phần và đặt tên file.
+- **Media Operator — hậu kỳ và xuất bản:** [MEDIALAB_OPERATOR_GUIDE.md](MEDIALAB_OPERATOR_GUIDE.md). Hướng dẫn nhận folder, kiểm tra source, duyệt edit, audio/subtitle, full render, Shorts, QA và package.
 
-1. Tải ZIP từ branch/PR đã được BHT chấp thuận và giải nén vào thư mục local.
-2. Chạy `setup.cmd`. Script tạo Python riêng, cài lecture dependencies và FFmpeg nếu máy chưa có.
-3. Setup mặc định **không tải model Whisper/face lớn** và không cài CUDA tự động.
-4. Kiểm tra Node/npm và cài Remotion:
+Thành viên thông thường không cần biết Git, Python hoặc terminal.
 
-```powershell
-node --version
-npm --version
-Set-Location "C:\\BHT\\BHT-HTTT-MediaLab"
-Set-Location .\\remotion-composer
-npm ci
-Set-Location ..
-.\\.venv\\Scripts\\python.exe -m lecture doctor
-```
+## Cài đặt nhanh
 
-Model warnings là bình thường nếu chưa dùng transcription/face features. FFmpeg/brand errors phải xử lý.
+1. Lấy gói MediaLab đã được Ban kỹ thuật phê duyệt và giải nén vào thư mục cố định.
+2. Đảm bảo máy Windows 64-bit có tối thiểu 6 GB ổ trống và Internet trong lần cài đầu.
+3. Nhấp đúp `setup.cmd` và chờ thông báo **Xong**.
+4. Script cài Python 3.12 riêng cho project, thư viện và FFmpeg nếu máy chưa có. Script không tự tải Whisper model lớn và không tự cài CUDA.
+5. Operator kéo folder source vào `edit.cmd` để mở trang review local.
 
-## 2. Model và tài nguyên
+Nếu model chưa được cài hoặc máy không đủ tài nguyên, liên hệ người phụ trách kỹ thuật để chọn model/device. Không tự tải model lớn trên máy yếu.
 
-Chuyển model sang ổ khác:
+## Quy tắc vận hành
 
-```powershell
-$env:OPENMONTAGE_MODELS_DIR = "D:\\MediaLabModels"
-```
+- Một folder source nên đại diện cho một bài/chương hoặc một nhóm phần đã xác nhận thuộc cùng bài học.
+- Nhiều file phải được sắp xếp thủ công và xác nhận cùng bài/chương trước khi nối. Audio rời chưa được tự đồng bộ.
+- Giữ nguyên source. Không trộn source với bản export cũ hoặc bản Shorts.
+- Xác nhận consent/quyền sử dụng trước khi render phục vụ đăng.
+- Auto orientation dựa trên tổng thời lượng từng orientation; nguồn khác tỷ lệ được fit/pad, không crop. Operator phải kiểm tra preview.
+- Lời nói, khoảng đọc slide, animation, công thức và code không được cắt chỉ vì im lặng. Khoảng lặng dài cần review.
+- Tua nhanh đoạn chỉ giữ hình, không giữ âm thanh.
+- SRT timestamps là ước lượng từ ASR cho đến khi người duyệt nghe/xem và xác minh.
+- Đề xuất Shorts là heuristic; phải kiểm tra ngữ cảnh và QA riêng từng clip.
+- Không có tự động đăng bài. Người được phân quyền thực hiện sau khi sign-off.
 
-Chọn Whisper nhỏ trước khi tải:
+## Pilot và nghiệm thu
 
-```powershell
-$env:LECTURE_WHISPER_SIZE = "small"
-.\\.venv\\Scripts\\python.exe -m lecture doctor --download-models
-```
+Dùng [Phase 5 Pilot Acceptance Plan](engineering/PHASE_5_PILOT_ACCEPTANCE.md) để chạy các tình huống A–F, ghi thời gian ingest/transcription/render, RAM/VRAM, dung lượng workspace, encoder thực tế, lỗi silence, transcript, audio/subtitle sync và playback trên Windows/mobile.
 
-Đây là opt-in và có thể tải nhiều GB (Whisper, face model, denoiser). Model nhỏ tiết kiệm RAM hơn nhưng có thể sai thuật ngữ tiếng Việt. Human phải review transcript. Nếu chưa cài model, job sẽ dừng với hướng dẫn; không tự tải qua mạng.
+**Không ghi số benchmark ước lượng.** Khi chưa chạy trên máy thật, điền `NOT MEASURED`. Không commit footage, audio, transcript cá nhân hoặc dữ liệu lớp học lên repository công khai.
 
-Bật CUDA libs khi chủ động muốn cài trên máy NVIDIA:
+## Tài liệu kỹ thuật
 
-```powershell
-$env:MEDIALAB_INSTALL_CUDA = "1"
-.\\setup.cmd
-```
+- [Known limitations](engineering/KNOWN_LIMITATIONS.md)
+- [Production readiness](engineering/PRODUCTION_READINESS.md)
+- [Final test report](engineering/FINAL_TEST_REPORT.md)
+- [Phase 5 pilot acceptance](engineering/PHASE_5_PILOT_ACCEPTANCE.md)
+- [Checklist trước khi đăng](CHECKLIST_TRUOC_KHI_DANG.md)
 
-GPU có mặt không bảo đảm CUDA/NVENC chạy. Không có model thì có thể ingest/inspect qua media foundation và chạy BHT Explainer với lesson/audio có sẵn hoặc silent. Workflow `python -m lecture edit/run` hiện cần Whisper local ở bước analyze; không thể hoàn tất video-edit job nếu chưa cài model. Local Piper cũng cần voice/model riêng. Không có cloud/English/paid fallback tự động.
-
-## 3. Talking-head
-
-```powershell
-.\\.venv\\Scripts\\python.exe -m lecture edit "D:\\BHT\\input\\talking-head.mp4" --workflow talking-head
-```
-
-Duyệt ingest, transcript, cuts, privacy, render, clips, package. Chỉ approve stage đang chờ.
-
-## 4. Lecture / Slides
-
-```powershell
-.\\.venv\\Scripts\\python.exe -m lecture edit "D:\\BHT\\input\\lecture-folder" --workflow lecture --content-type slides
-```
-
-Ưu tiên landscape. Kiểm tra thời gian đọc slide, animation, công thức và nội dung không bị cắt.
-
-## 5. Clip Factory
-
-```powershell
-.\\.venv\\Scripts\\python.exe -m lecture edit "D:\\BHT\\input\\long-recording.mp4" --workflow clip-factory
-```
-
-Với slide/screen recording thêm `--content-type slides`. Timeline nguồn được giữ nguyên; review từng clip boundary, ngữ cảnh, subtitle và audio.
-
-## 6. Hybrid event
-
-```powershell
-.\\.venv\\Scripts\\python.exe -m lecture edit "D:\\BHT\\event-folder" --workflow hybrid-event
-```
-
-Review thứ tự nguồn, orientation, audio, quyền sử dụng và transitions. Maturity hiện Prototype/Beta.
-
-## 7. Approve/reopen project
-
-Lấy slug từ terminal, chỉ approve đúng stage đang chờ:
-
-```powershell
-.\\.venv\\Scripts\\python.exe -m lecture approve "<project-slug>" cuts
-.\\.venv\\Scripts\\python.exe -m lecture reopen "<project-slug>" cuts
-```
-
-## 8. BHT Explainer
-
-Tạo UTF-8 lesson JSON theo `schemas/artifacts/bht-lesson.schema.json`; khai báo source/fact refs, chart data, profile, Vietnamese script và để `script_review.status=draft`.
-
-Validate/prepare trước:
-
-```powershell
-.\\.venv\\Scripts\\python.exe -m tools.video.bht_explainer_pipeline .\\lessons\\lesson.json --output .\\renders\\lesson.mp4 --artifacts-dir .\\projects\\lesson-001 --render-runtime remotion
-```
-
-Kiểm tra `lesson.json`, `sources.json`, `scene-plan.json`, `captions.json`, `subtitles.vi.srt`, `render-input.json`, `manifest.json` và QA. Chỉ sau khi người phụ trách nội dung thật sự duyệt, đổi script_review.status thành approved và chạy:
-
-```powershell
-.\\.venv\\Scripts\\python.exe -m tools.video.bht_explainer_pipeline .\\lessons\\lesson.json --output .\\renders\\lesson.mp4 --artifacts-dir .\\projects\\lesson-001 --render-runtime remotion --render
-```
-
-Adapter hiện chỉ hỗ trợ Remotion. Piper yêu cầu voice/model local tiếng Việt; có thể chọn silent hoặc supplied audio. Caption timing ước lượng cần nghe/đọc đối chiếu.
-
-## 9. Final review
-
-- Mở MP4 và xem từ đầu đến cuối.
-- Kiểm tra resolution/aspect, stream, transitions, black frames và BHT branding.
-- Nghe audio; kiểm tra clipping, volume, pronunciation và sync.
-- Đọc SRT, dấu tiếng Việt, tên riêng, công thức, thuật ngữ.
-- Chọn thumbnail từ frame thật.
-- Đối chiếu QA/manifest với output.
-- Xác nhận consent, source attribution và media rights.
-
-Package Editing thường nằm ở `projects/<project>/renders/package/`. Giữ source và workspace; MediaLab không tự upload.
-
-## 10. Troubleshooting
-
-| Lỗi | Cách xử lý |
-|---|---|
-| Thiếu disk | Dọn ổ hoặc chuyển model directory; render cần thêm workspace |
-| Doctor báo thiếu Whisper | Chọn small/base rồi chạy doctor --download-models hoặc dùng transcript có sẵn |
-| Không thấy FFmpeg | Chạy lại setup, mở PowerShell mới, kiểm tra `ffmpeg -version` |
-| Remotion/npm lỗi | Kiểm tra Node/npm và chạy `npm ci` trong remotion-composer |
-| CUDA/NVENC lỗi | Bỏ CUDA option, dùng CPU/x264 sau khi probe |
-| Piper thiếu model | Cài đúng voice tiếng Việt; không fallback English |
-| SRT lệch audio | Chỉnh SRT/narration rồi render lại; chưa có forced alignment |
-| Job gián đoạn | Giữ workspace/manifest/log; không xóa source; kiểm tra checkpoint trước job mới |
-| QA fail | Không publish; xử lý nguyên nhân và render lại |
-
-Khi báo lỗi, loại bỏ transcript, API keys, đường dẫn cá nhân và dữ liệu riêng tư khỏi log. Không đính kèm footage gốc vào issue công khai.
+GitHub CI xanh không có nghĩa video đã đạt chất lượng thực tế. Mỗi output vẫn cần được kiểm tra toàn bộ, được người có chuyên môn duyệt nội dung và được Operator xác nhận trước khi bàn giao đăng.

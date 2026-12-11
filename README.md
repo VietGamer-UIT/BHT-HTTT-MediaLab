@@ -4,14 +4,16 @@
 
 MediaLab là bộ công cụ biên tập video học thuật và nội dung truyền thông của Ban Học tập Khoa Hệ thống Thông tin, UIT. Thành viên đưa footage, ảnh và tài liệu kịch bản vào một thư mục; MediaLab phân loại nguồn, đọc tài liệu, phiên âm tiếng Việt có glossary chuyên ngành, đề xuất cắt, dựng đúng tỷ lệ, áp dụng nhận diện BHT, chọn thumbnail từ cảnh trong video và tạo gói xuất bản để duyệt.
 
-> **Trạng thái:** bản pilot nội bộ. Mã nguồn có kiểm thử tự động, nhưng chưa được xác minh trên nhiều máy Windows và chưa có kết luận từ pilot với video quay bảng/bục giảng thực tế.
+> **Trạng thái:** Beta / controlled pilot. Phase 2–4B đã có trên `main`. Phase 5A–5E đang được phát triển trên các PR xếp tầng; các thay đổi này chưa được xem là tính năng phát hành cho tới khi CI và owner review hoàn tất. GitHub CI xanh không thay thế pilot Windows và review nội dung thật.
 
 ## Dành cho thành viên Ban Học tập
 
-- [Hướng dẫn cài đặt và sử dụng cho người mới](.github/README.md)
-- [Cách khắc phục lỗi thường gặp](docs/KHAC_PHUC_SU_CO.md)
+- [Hướng dẫn Trainer ghi hình và bàn giao](docs/TRAINER_QUICKSTART_BHT.md)
+- [Hướng dẫn Operator Ban Truyền thông](docs/MEDIALAB_OPERATOR_GUIDE.md)
+- [Hướng dẫn cài đặt nhanh](.github/README.md)
+- [Khắc phục lỗi thường gặp](docs/KHAC_PHUC_SU_CO.md)
 - [Checklist trước khi đăng video](docs/CHECKLIST_TRUOC_KHI_DANG.md)
-- [Kế hoạch pilot nội bộ](docs/PILOT_NOI_BO.md)
+- [Phase 5 — Pilot acceptance plan](docs/engineering/PHASE_5_PILOT_ACCEPTANCE.md)
 
 Thành viên thông thường **không cần biết Git, không cần terminal và không cần tài khoản GitHub**. Chỉ cần tải ZIP, cài bằng `setup.cmd`, rồi kéo thư mục video vào `edit.cmd`.
 
@@ -19,7 +21,7 @@ Thành viên thông thường **không cần biết Git, không cần terminal v
 
 1. Trên GitHub, chọn **Code → Download ZIP** rồi giải nén.
 2. Kiểm tra ổ đĩa còn ít nhất **6 GB trống** và có kết nối Internet.
-3. Chạy `setup.cmd`, chờ tới dòng **Xong**. Lần đầu sẽ tải Python riêng cho dự án, thư viện, FFmpeg nếu máy chưa có và model cần thiết cho phiên âm. Dung lượng tải thực tế phụ thuộc môi trường.
+3. Chạy `setup.cmd`, chờ tới dòng **Xong**. Script cài Python riêng cho dự án, thư viện và FFmpeg nếu máy chưa có. Script **không tự tải Whisper model lớn hoặc CUDA**; model chỉ được cài chủ động sau khi Operator/người phụ trách kỹ thuật đánh giá cấu hình.
 4. Kéo thư mục chứa video/ảnh vào `edit.cmd`.
 
 Chi tiết từng bước và cách xử lý lỗi nằm trong các tài liệu dành cho thành viên ở phía trên.
@@ -28,12 +30,13 @@ Chi tiết từng bước và cách xử lý lỗi nằm trong các tài liệu 
 
 Pipeline `lecture-edit` chạy trên máy Windows của thành viên. Trang duyệt local mở tại địa chỉ `127.0.0.1`; cửa sổ lệnh cần tiếp tục chạy trong lúc xử lý.
 
-1. **Nhận file:** đọc tài liệu kịch bản, kiểm tra danh sách media, xác nhận file nguồn/bản xuất, sắp xếp thứ tự, chọn loại nội dung và tỷ lệ đầu ra, xác nhận quyền đăng.
-2. **Phân tích:** tạo bản phiên âm và nhận diện hoạt động trên màn hình.
-3. **Duyệt xử lý:** với từng đoạn, chọn giữ nguyên x1, cắt bỏ hoặc tua nhanh x2/x4/x8. Dữ liệu cũ `action: fast` không có tốc độ vẫn được hiểu là x8.
-4. **Che riêng tư:** chỉ chạy khi thành viên bật tùy chọn. Cần tự kiểm tra cả tên, chat và người tham gia.
-5. **Xem bản full:** nghe/xem hết video và xem các cảnh báo của bước kiểm chứng.
-6. **Chọn clip và gói đăng:** sửa tiêu đề, mô tả, chapter và tải gói kết quả.
+1. **Nhận file:** kiểm tra thời lượng, độ phân giải, orientation, frame rate, codec và audio stream; xác nhận consent/quyền sử dụng; sắp xếp source thủ công. Nhiều video chỉ được ghép sau khi Operator xác nhận thuộc cùng bài/chương. Không tự đồng bộ audio rời.
+2. **Chọn profile:** Auto chọn theo tổng thời lượng orientation; UI hiển thị lý do, preview và padding warning. Explicit 9:16 / 16:9 / 1:1 luôn ưu tiên hơn Auto.
+3. **Phân tích:** local Whisper tạo transcript; timestamp phụ đề là ước lượng và cần người kiểm tra. Thời gian xử lý/RAM/VRAM phải benchmark trên máy thật.
+4. **Duyệt edit:** giữ lời nói, thời gian đọc slide và animation; khoảng lặng dài là review, không tự động cắt. Tua nhanh x2/x4/x8 không giữ âm thanh đoạn được tua nhanh.
+5. **Privacy và audio:** kiểm tra mask, âm lượng, clipping risk, audio/video metadata và phụ đề.
+6. **Render full:** xem toàn bộ video, kiểm tra slide, công thức, code, audio, SRT và QA.
+7. **Shorts/đóng gói:** đề xuất Shorts chỉ dựa trên heuristic từ khóa + mạch timestamp; kiểm tra ngữ cảnh/câu mở đầu/kết luận, sửa mốc và duyệt QA riêng từng clip.
 
 Intro/outro chính thức của Ban Học tập được thêm vào video thành phẩm. Logo mặc định ở chính giữa phía trên với safe zone; video slide có thể tắt watermark để không che nội dung đã có nhận diện. Tỷ lệ đầu ra hỗ trợ tự nhận diện, dọc 9:16, ngang 16:9 và vuông 1:1.
 
@@ -68,9 +71,12 @@ Công cụ **không tự đăng** lên YouTube, Facebook hoặc TikTok. Thành v
 - Pipeline `lecture-edit` hiện ở trạng thái beta/pilot; chất lượng phụ thuộc video nguồn, âm thanh, ánh sáng và cấu hình máy.
 - Chưa xác minh trên nhiều thiết bị Windows khác nhau.
 - Chưa có kết quả pilot xác nhận chất lượng với video quay bảng/bục giảng thực tế. CI dùng môi trường Ubuntu và fixture video tổng hợp, không thay thế kiểm thử tại lớp.
-- Video từ nhiều máy quay hiện được ghép nối tiếp; không đồng bộ nhiều góc quay.
-- Chưa hỗ trợ xử lý file ghi âm rời như một track độc lập.
-- Tua nhanh đoạn viết giữ hình nhưng không phát âm thanh trong đoạn đó, theo thiết kế hiện tại.
+- Nhiều source video được nối theo thứ tự Operator, không phải multicamera sync. Không ghép các buổi học khác nhau và không tự đồng bộ file ghi âm rời.
+- Whisper/ASR và transcript timestamps vẫn có thể sai; glossary chỉ chuẩn hóa alias được khai báo. Forced alignment chưa được tích hợp.
+- Lọc nhiễu/normalize không thể phục hồi bản thu hỏng nghiêm trọng.
+- Shorts dựa trên heuristic, không hiểu ngữ nghĩa hoàn chỉnh; transcript yếu cần chọn thủ công.
+- Tua nhanh giữ hình nhưng bỏ âm thanh đoạn tua nhanh.
+- Phase 5 real-world pilot (Windows, microphone, RAM/VRAM, NVENC, mobile readability) chưa được nghiệm thu.
 
 ## AI Explainer · beta
 
