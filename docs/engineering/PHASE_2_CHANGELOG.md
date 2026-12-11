@@ -195,7 +195,7 @@ Potentially reusable interfaces are the edit-proposal/evidence contract, source-
 **Status:** implementation and docs prepared; Phase 4B CI pending. No merge/deploy/publish.
 
 - Added system integration map, production-readiness assessment, known-limitations register, Vietnamese BHT user guide and final test report.
-- Recorded that `docs/engineering/MEDIALAB_REPOSITORY_AUDIT.md` is absent on the inspected branch; performed direct source-tree review instead.
+- Recorded that the repository audit document (not present on the inspected branch) is absent on the inspected branch; performed direct source-tree review instead.
 - Changed `python -m lecture doctor` to preflight without downloading Whisper/face/denoiser models by default; `--download-models` is explicit opt-in.
 - Windows setup installs CUDA libraries only when `MEDIALAB_INSTALL_CUDA=1`; missing Whisper/face models fail closed rather than silently downloading.
 - Added regression tests for no-download default and explicit opt-in; included the new module/test in Makefile lint/regression gates.
