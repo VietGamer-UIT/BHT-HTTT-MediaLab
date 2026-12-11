@@ -281,10 +281,20 @@ def join(project: Project, log: Log) -> None:
     profile = options.get("output_ratio", "auto")
     size = output_size(items, profile)
     camera = options.get("type") != "slides"
-    key = hashlib.sha256(json.dumps([camera, profile, size, [[i["path"], i["mtime"], i["bytes"]] for i in items]]).encode()).hexdigest()[:16]
+    voice_id = options.get("voice_track_id")
+    audio_assets = {item["id"]: item for item in source.get("audio_assets", [])}
+    voice_asset = audio_assets.get(voice_id) if voice_id else None
+    if voice_id and (voice_asset is None or options.get("voice_rights_confirmed") is not True):
+        raise ValueError("Voiceover chưa có trong inventory hoặc chưa xác nhận quyền sử dụng.")
+    if voice_id and voice_id == options.get("music_track_id"):
+        raise ValueError("Một file audio không thể đồng thời là voiceover và nhạc nền.")
+    key = hashlib.sha256(json.dumps([
+        camera, profile, size, voice_id,
+        [[i["path"], i["mtime"], i["bytes"]] for i in items],
+    ]).encode()).hexdigest()[:16]
     final = project.dir / "join" / "joined.mp4"
-    # A lone screen recording is used as-is only when the user selected automatic sizing.
-    alone = not camera and profile == "auto" and len(items) == 1 and items[0]["sound"] and not items[0]["hdr"]
+    # A lone screen recording is used as-is only when no sidecar voiceover was selected.
+    alone = not voice_id and not camera and profile == "auto" and len(items) == 1 and items[0]["sound"] and not items[0]["hdr"]
     if source.get("key") == key and (alone or final.is_file()):
         return
     # A new order moves every timestamp, so nothing measured before is valid.
@@ -312,12 +322,24 @@ def join(project: Project, log: Log) -> None:
     log("Ghép các file")
     listing, track = project.work / "join.txt", project.work / "join.wav"
     listing.write_text("".join(f"file '{p.as_posix()}'\n" for p, _, _ in pieces), encoding="utf-8")
-    with wave.open(str(track), "wb") as out:
-        out.setparams((1, 2, RATE, 0, "NONE", ""))
-        for _, sound, frames in pieces:
-            length = frames * RATE // FPS
-            with wave.open(str(sound)) as part:
-                out.writeframes(part.readframes(length).ljust(length * 2, b"\0"))
+    if voice_asset:
+        timeline_seconds = at / FPS
+        ffmpeg(
+            "-i", voice_asset["path"],
+            "-af", (
+                f"aresample={RATE}:async=1:first_pts=0,"
+                f"apad=pad_dur={timeline_seconds:.3f},atrim=duration={timeline_seconds:.3f},"
+                "asetpts=PTS-STARTPTS"
+            ),
+            "-ac", "1", "-ar", RATE, "-c:a", "pcm_s16le", track,
+        )
+    else:
+        with wave.open(str(track), "wb") as out:
+            out.setparams((1, 2, RATE, 0, "NONE", ""))
+            for _, sound, frames in pieces:
+                length = frames * RATE // FPS
+                with wave.open(str(sound)) as part:
+                    out.writeframes(part.readframes(length).ljust(length * 2, b"\0"))
     partial = final.with_suffix(".part.mp4")
     ffmpeg("-f", "concat", "-safe", "0", "-i", listing, "-i", track, "-map", "0:v", "-map", "1:a",
            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", partial)
@@ -326,7 +348,10 @@ def join(project: Project, log: Log) -> None:
     info = probe(final)
     if abs(info["duration"] - at / FPS) > 0.1:
         raise RuntimeError(f"Bản ghép dài {info['duration']:.2f}s, cần {at / FPS:.2f}s.")
-    project.save("source", {**source, **info, "path": str(final), "key": key, "joined": True, "still": still})
+    project.save("source", {
+        **source, **info, "path": str(final), "key": key, "joined": True, "still": still,
+        "voice_track_id": voice_id,
+    })
 
 
 def spare(cuts: list[dict[str, Any]], ranges: list[list[float]]) -> list[dict[str, Any]]:
