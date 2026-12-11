@@ -259,6 +259,7 @@ def test_manifest_package_stage_refreshes_thumbnail_qa_and_final_status(tmp_path
             self.data = {
                 "source": {"duration": 2.0, "path": str(tmp_path / "source.mp4")},
                 "report": {"checks": [{"ok": True, "text": "thumbnail valid"}], "problems": []},
+                "clip_qa": {"checks": [{"ok": True, "text": "clip decode valid", "check": "decode"}]},
             }
 
         def load(self, name, default=None):
@@ -278,6 +279,7 @@ def test_manifest_package_stage_refreshes_thumbnail_qa_and_final_status(tmp_path
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["status"] == "completed"
     assert manifest["qa"]["status"] == "passed"
+    assert any(check.get("check") == "decode" for check in manifest["qa"]["checks"])
     assert {row["type"] for row in manifest["artifacts"]} >= {"package_video", "thumbnail", "package_manifest"}
 
 
