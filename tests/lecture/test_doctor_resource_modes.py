@@ -41,3 +41,19 @@ def test_doctor_downloads_models_only_with_explicit_opt_in(monkeypatch, tmp_path
     assert calls["whisper"]
     assert calls["face"] == ["download"]
     assert calls["denoiser"] == ["download"]
+
+
+def test_missing_whisper_model_does_not_download(monkeypatch, tmp_path):
+    import lib.models
+
+    monkeypatch.setattr(lib.models, "models_dir", lambda: tmp_path)
+    with pytest.raises(FileNotFoundError, match="doctor --download-models"):
+        lib.models.whisper_model("small")
+
+
+def test_missing_face_model_does_not_download(monkeypatch, tmp_path):
+    import lib.models
+
+    monkeypatch.setattr(lib.models, "models_dir", lambda: tmp_path)
+    with pytest.raises(FileNotFoundError, match="doctor --download-models"):
+        lib.models.face_model()
