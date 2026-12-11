@@ -104,56 +104,85 @@ def propose(
                 "evidence": record["evidence"], "review_status": record["review_status"],
             })
 
-    for a, b in quiet_runs(level, GENTLE_SILENCE if gentle else MIN_SILENCE):
-        # Any transcript word intersecting the quiet interval protects it.
-        # Whisper boundaries can drift; cutting on audio silence alone can clip a word.
-        if any(float(word.get("s", 0)) < b and float(word.get("e", 0)) > a for word in words):
-            continue
-        start = a + edge if a > 0 else 0.0
-        end = b - edge if b < duration - WINDOW else duration
-        active = [v for v in changed[int(a / step) + 1: int(b / step)] if v > 0.015]
-        active_ratio = len(active) / max(1.0, (b - a) / step)
-        if preserve_motion and active_ratio >= 0.08:
-            add(
-                start, end, "silence", "Slide/animation vẫn thay đổi trong lúc im lặng: giữ nguyên chuyển động",
-                True, proposal_action="preserve_animation", confidence=0.95,
-                evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
-                timeline_action="keep",
-            )
-        elif preserve_motion:
-            add(
-                start, end, "silence", "Slide tĩnh vẫn cần thời gian đọc và giải thích: giữ nguyên, không cắt chỉ vì im lặng",
-                True, proposal_action="preserve_explanation", confidence=0.9,
-                evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3),
-                          "preservation_rule": "static_slide_reading_time"},
-                timeline_action="keep",
-            )
-        elif b - a > 8 and len(active) >= max(2, 0.15 * (b - a) / step):
-            add(
-                start, end, "silence", "Im lặng nhưng hình đang thay đổi: tua nhanh", True,
-                proposal_action="shorten", confidence=0.78,
-                evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
-                timeline_action="fast",
-            )
-        elif b - a >= 120 and active_ratio < 0.015:
-            add(
-                start, end, "waiting", "Footage tĩnh không lời nói kéo dài: kiểm tra xem có nội dung thừa không",
-                False, proposal_action="review", confidence=0.42,
-                evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3),
-                          "review_hint": "potentially_irrelevant_footage"},
-            )
-        elif b - a >= 60:
-            add(
-                start, end, "waiting", "Im lặng dài: chờ hoặc giải lao", True,
-                proposal_action="cut_candidate", confidence=0.72,
-                evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
-            )
-        else:
-            add(
-                start, end, "silence", "Khoảng lặng", True,
-                proposal_action="cut_candidate", confidence=0.62,
-                evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
-            )
+    minimum_silence = GENTLE_SILENCE if gentle else MIN_SILENCE
+    for silence_start, silence_end in quiet_runs(level, minimum_silence):
+        # Split a detected quiet run around transcript words instead of discarding
+        # the whole run when Whisper timing grazes one of its boundaries.
+        protected: list[tuple[float, float]] = []
+        for word in words:
+            try:
+                word_start, word_end = float(word.get("s", 0)), float(word.get("e", 0))
+            except (TypeError, ValueError):
+                continue
+            if (
+                not np.isfinite(word_start) or not np.isfinite(word_end)
+                or word_end <= word_start
+                or word_start >= silence_end or word_end <= silence_start
+            ):
+                continue
+            protected.append((max(silence_start, word_start), min(silence_end, word_end)))
+
+        protected.sort()
+        speech_free_runs: list[tuple[float, float]] = []
+        cursor = silence_start
+        for word_start, word_end in protected:
+            if word_start > cursor:
+                speech_free_runs.append((cursor, word_start))
+            cursor = max(cursor, word_end)
+            if cursor >= silence_end:
+                break
+        if cursor < silence_end:
+            speech_free_runs.append((cursor, silence_end))
+
+        for a, b in speech_free_runs:
+            if b - a < minimum_silence:
+                continue
+            # Keep an additional margin at both speech boundaries.
+            start = a + edge if a > 0 else 0.0
+            end = b - edge if b < duration - WINDOW else duration
+            active = [v for v in changed[int(a / step) + 1: int(b / step)] if v > 0.015]
+            active_ratio = len(active) / max(1.0, (b - a) / step)
+            if preserve_motion and active_ratio >= 0.08:
+                add(
+                    start, end, "silence", "Slide/animation vẫn thay đổi trong lúc im lặng: giữ nguyên chuyển động",
+                    True, proposal_action="preserve_animation", confidence=0.95,
+                    evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
+                    timeline_action="keep",
+                )
+            elif preserve_motion:
+                add(
+                    start, end, "silence", "Slide tĩnh vẫn cần thời gian đọc và giải thích: giữ nguyên, không cắt chỉ vì im lặng",
+                    True, proposal_action="preserve_explanation", confidence=0.9,
+                    evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3),
+                              "preservation_rule": "static_slide_reading_time"},
+                    timeline_action="keep",
+                )
+            elif b - a > 8 and len(active) >= max(2, 0.15 * (b - a) / step):
+                add(
+                    start, end, "silence", "Im lặng nhưng hình đang thay đổi: tua nhanh", True,
+                    proposal_action="shorten", confidence=0.78,
+                    evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
+                    timeline_action="fast",
+                )
+            elif b - a >= 120 and active_ratio < 0.015:
+                add(
+                    start, end, "waiting", "Footage tĩnh không lời nói kéo dài: kiểm tra xem có nội dung thừa không",
+                    False, proposal_action="review", confidence=0.42,
+                    evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3),
+                              "review_hint": "potentially_irrelevant_footage"},
+                )
+            elif b - a >= 60:
+                add(
+                    start, end, "waiting", "Im lặng dài: chờ hoặc giải lao", True,
+                    proposal_action="cut_candidate", confidence=0.72,
+                    evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
+                )
+            else:
+                add(
+                    start, end, "silence", "Khoảng lặng", True,
+                    proposal_action="cut_candidate", confidence=0.62,
+                    evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
+                )
 
     lines = sentences(words)
     for line in lines:

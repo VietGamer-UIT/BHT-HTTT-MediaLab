@@ -342,6 +342,23 @@ def test_long_static_silent_footage_is_flagged_for_review_not_auto_cut():
 
 
 
+def test_silence_is_split_around_transcript_words_without_cutting_them():
+    levels = np.full(1600, -65.0)
+    levels[:100] = -20.0
+    words = [
+        {"w": "Mở đầu.", "s": 0.0, "e": 5.0},
+        {"w": "một từ giữa khoảng lặng", "s": 40.0, "e": 42.0},
+    ]
+    proposals = cuts.propose(levels, words, [0.0] * 1600, 0.05)
+    enabled_silence = [
+        item for item in proposals
+        if item["enabled"] and item["kind"] in {"silence", "waiting"}
+    ]
+    assert enabled_silence
+    assert all(not (item["start"] < 42.0 and item["end"] > 40.0) for item in enabled_silence)
+    assert any(5.0 < item["start"] < 6.0 and 39.0 < item["end"] <= 40.0 for item in enabled_silence)
+
+
 def test_academic_formula_and_section_transition_are_preserved():
     levels = np.full(400, -20.0)
     words = [

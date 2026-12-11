@@ -188,3 +188,16 @@ Phase 4 should reuse, not replace:
 - local CLI/review approval gates.
 
 Phase 4 may add semantic understanding or new workflow orchestration, but must preserve deterministic safeguards and human approval. Do not create a parallel timeline, brand configuration, manifest or renderer.
+
+
+## Regression follow-up: speech-boundary-safe silence proposals
+
+A detected quiet run is split around transcript word intervals rather than discarded
+when a provider timestamp touches a silence boundary. Only the word-free portions
+are eligible for edit proposals, and the configured keep-edge margin is applied to
+each resulting boundary. This keeps speech protected while retaining usable silent
+portions for review or shortening. Regression coverage includes words at the edge
+of a quiet run and words inside a longer quiet run.
+
+WAV assembly uses a single NUL-byte padding value when filling truncated audio
+frames; byte-padding operations must use a one-byte fill value.
