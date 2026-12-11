@@ -272,7 +272,7 @@ def test_pdf_without_pypdf_is_a_warning_not_a_crash(tmp_path, monkeypatch):
 
 
 def test_scanned_pdf_reports_missing_text_layer_without_ocr(tmp_path):
-    pypdf = pytest.importorskip("pypdf")
+    pytest.importorskip("pypdf")
     from pypdf import PdfWriter
     import lecture.media_inspection as inspection
 
