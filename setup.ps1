@@ -1,4 +1,4 @@
-﻿# Cài mọi thứ để dựng video bài giảng trên Windows. Không cần quyền quản trị, không cần cài sẵn gì.
+﻿# Cài dependency nền tảng cho MediaLab trên Windows. Model lớn và CUDA chỉ cài khi người dùng chủ động yêu cầu.
 # Mọi công cụ nằm trong thư mục .tools và .venv của repo. Chạy lại nhiều lần vẫn an toàn.
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -48,9 +48,11 @@ if ($base -like "$tools*") {
     Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '.venv') -Recurse -Filter 'msvcp140*.dll' |
         Where-Object { $_.FullName -notlike '*site-packages*' } | Copy-Item -Destination $base -Force
 }
-if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
-    Invoke-Checked 'Có GPU NVIDIA: cài thư viện tăng tốc phiên âm (khoảng 600 MB)' { & $venv -m pip install --disable-pip-version-check -q 'nvidia-cublas-cu12' }
+if ((Get-Command nvidia-smi -ErrorAction SilentlyContinue) -and $env:MEDIALAB_INSTALL_CUDA -eq '1') {
+    Invoke-Checked 'Cài thư viện tăng tốc phiên âm CUDA (khoảng 600 MB)' { & $venv -m pip install --disable-pip-version-check -q 'nvidia-cublas-cu12' }
+} elseif (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
+    Write-Host '[BỎ QUA] CUDA chưa được chọn. Đặt MEDIALAB_INSTALL_CUDA=1 nếu muốn cài thư viện tăng tốc.' -ForegroundColor Yellow
 }
-Invoke-Checked 'Tải model và kiểm tra (lần đầu khoảng 1,6 GB)' { & $venv -m lecture doctor }
+Invoke-Checked 'Kiểm tra công cụ và cấu hình (không tự tải model lớn)' { & $venv -m lecture doctor }
 Set-Content -LiteralPath (Join-Path $PSScriptRoot '.venv\setup-done') -Value (Get-Date)
 Write-Host "`nXong. Kéo thư mục chứa video thả vào edit.cmd để bắt đầu." -ForegroundColor Green
