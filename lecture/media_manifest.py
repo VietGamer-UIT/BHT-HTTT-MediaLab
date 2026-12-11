@@ -9,7 +9,7 @@ from typing import Any
 
 from lecture.editing_contracts import validate_timeline
 from lecture.job_manifest import new_manifest, safe_artifact_path, save_manifest
-from lecture.project import FPS, frames_of, speed_of
+from lecture.project import FPS, frames_of
 
 
 def _source_inputs(project: Any) -> list[str]:
