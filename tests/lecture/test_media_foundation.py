@@ -332,3 +332,21 @@ def test_manifest_path_validation_is_independent_of_current_directory(tmp_path, 
     manifest["artifacts"] = [{"path": "documents/transcript.txt", "type": "document_text"}]
     monkeypatch.chdir(workspace)
     validate_manifest(manifest)
+
+
+
+def test_save_manifest_rejects_symlink_artifact_escape(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    job = tmp_path / "job"
+    job.mkdir()
+    try:
+        (job / "linked").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable on this platform")
+
+    manifest = new_manifest([])
+    manifest["artifacts"] = [{"path": "linked/escape.txt", "type": "subtitle"}]
+    with pytest.raises(ValueError):
+        save_manifest(job, manifest)
+    assert not (job / "manifest.json").exists()
