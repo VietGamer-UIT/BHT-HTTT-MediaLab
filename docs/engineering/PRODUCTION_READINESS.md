@@ -17,7 +17,7 @@
 | Long-form ingest | Phase 5B stream metadata, same-lesson confirmation, missing-audio guard and source order review | PR #14 CI passed; no real 20–30 minute or multi-trainer pilot | Candidate |
 | Slide preservation | Phase 5C long silent slide periods are review-only/keep by default; synthetic FFmpeg fixture added | PR #15 CI passed; human review of formulas/animation/Teams disconnect still needed | Candidate |
 | Audio/subtitle QA | Phase 5D stream timing metadata, decoded sample-peak check and estimated/unverified subtitle provenance | PR #16 CI passed; perceptual A/V sync, microphone naturalness and Vietnamese accuracy need pilot | Candidate |
-| Shorts | Phase 5E contained 9:16 no-crop layout, per-clip QA and low-confidence manual fallback | PR #17 CI pending; phone readability and semantic context need pilot | Candidate |
+| Shorts | Phase 5E contained 9:16 no-crop layout, per-clip QA and low-confidence manual fallback | PR #17 CI passed; phone readability and semantic context need pilot | Candidate |
 | Privacy/security | Local review server loopback/host checks; path-safe artifacts; consent gate and no auto-publish | Formal threat model, signed builds, dependency audit and backup/restore incomplete | Beta |
 | Error handling | Per-input errors, timeouts, partial-file cleanup and manifest; transcription chunk checkpoints | General interrupted-job resume across all stages not implemented | Beta |
 | Documentation | Trainer/Operator guides and pilot acceptance plan authored on docs branch | Documentation PR not merged at report snapshot; pilot usability not field-tested | Candidate |
