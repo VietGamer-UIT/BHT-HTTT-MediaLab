@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import math
 import re
 import shutil
 import subprocess
+import wave
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -13,6 +16,31 @@ from lecture.analyze import Log, loudness, sentences, speech_wav
 from lecture.project import FPS, Project, ffmpeg, frames_of, probe, speed_of, to_output
 
 HEARD = -42.0  # the mix puts speech near -16 dB
+CLIP_SAMPLE_LIMIT = 32760
+CLIP_RATIO_LIMIT = 0.00001
+
+
+def audio_peak_stats(path: Path) -> tuple[float, float]:
+    """Return decoded PCM sample peak (dBFS) and near-full-scale sample ratio."""
+    peak = 0
+    near_full = 0
+    count = 0
+    with wave.open(str(path), "rb") as audio:
+        if audio.getsampwidth() != 2:
+            raise ValueError("Audio peak QA expects 16-bit PCM WAV.")
+        while True:
+            chunk = audio.readframes(audio.getframerate() * 10)
+            if not chunk:
+                break
+            samples = np.frombuffer(chunk, dtype="<i2").astype(np.int32)
+            if not samples.size:
+                continue
+            magnitudes = np.abs(samples)
+            peak = max(peak, int(magnitudes.max()))
+            near_full += int(np.count_nonzero(magnitudes >= CLIP_SAMPLE_LIMIT))
+            count += int(samples.size)
+    peak_dbfs = 20 * math.log10(peak / 32768) if peak else -120.0
+    return peak_dbfs, near_full / max(1, count)
 
 
 def clock(seconds: float) -> str:
@@ -43,6 +71,12 @@ def verify(project: Project, keeps: list, cards: dict[str, int], log: Log) -> li
     result(not broken, "File có đoạn bị hỏng" if broken else "File đọc được từ đầu tới cuối")
     result(abs(info["duration"] - expected) < 0.15,
            f"Thời lượng {info['duration']:.1f} giây, phần được giữ dài {expected:.1f} giây")
+    stream_duration_delta = abs(info["video_duration"] - info["audio_duration"])
+    stream_start_delta = abs(info.get("video_start_time", 0.0) - info.get("audio_start_time", 0.0))
+    result(stream_duration_delta <= 0.15,
+           f"Chênh lệch thời lượng stream hình/tiếng {stream_duration_delta:.3f}s")
+    result(stream_start_delta <= 0.15,
+           f"Chênh lệch mốc bắt đầu stream hình/tiếng {stream_start_delta:.3f}s")
     black = re.findall(r"black_start:([\d.]+)", proc.stderr)
     result(not black, "Hình đen lúc " + ", ".join(clock(float(b)) for b in black[:8]) if black else "Không có đoạn hình đen")
 
@@ -50,6 +84,12 @@ def verify(project: Project, keeps: list, cards: dict[str, int], log: Log) -> li
     sound = project.work / "final16k.wav"
     ffmpeg("-i", final, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", sound)
     level = loudness(sound)
+    peak_dbfs, near_full_ratio = audio_peak_stats(sound)
+    result(
+        near_full_ratio <= CLIP_RATIO_LIMIT,
+        f"Sample peak {peak_dbfs:.1f} dBFS; {near_full_ratio:.5%} mẫu gần full-scale "
+        + ("(có nguy cơ clipping, cần nghe lại)" if near_full_ratio > CLIP_RATIO_LIMIT else "(không phát hiện clipping đáng kể)"),
+    )
     sound.unlink()
     original = loudness(speech_wav(project))
     voiced = np.percentile(original, 90) - 26  # as far below speech as HEARD is in the mix
