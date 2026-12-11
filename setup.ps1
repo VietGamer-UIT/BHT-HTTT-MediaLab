@@ -1,4 +1,4 @@
-﻿# Cài mọi thứ để dựng video bài giảng trên Windows. Không cần quyền quản trị, không cần cài sẵn gì.
+﻿# Cài dependency nền tảng cho MediaLab trên Windows. Model lớn và CUDA chỉ cài khi người dùng chủ động yêu cầu.
 # Mọi công cụ nằm trong thư mục .tools và .venv của repo. Chạy lại nhiều lần vẫn an toàn.
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
