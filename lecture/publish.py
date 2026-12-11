@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 import shutil
 from pathlib import Path
@@ -74,7 +73,6 @@ def propose_text(project: Project) -> None:
         if TOPICS.search(plain(line["text"])) and line["start"] - chapters[-1]["time"] >= gap and report["duration"] - line["start"] > 30:
             chapters.append({"time": round(line["start"], 1), "title": _short(line["text"], 50)})
 
-    source = project.load("source")
     intro_seconds = float(project.load("cues", {}).get("offset", 0.0))
     brand = load_brand()
     outro_seconds = float((brand or {}).get("outro", {}).get("seconds", 0.0))
