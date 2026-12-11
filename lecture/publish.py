@@ -119,18 +119,28 @@ def _ass_time(seconds: float) -> str:
 
 
 def _ass(path: Path, size: tuple[int, int], styles: dict[str, tuple[int, str, int, int]], events: list[tuple[float, float, str, str]]) -> None:
-    """styles: name -> (font size, colour, alignment, vertical margin)."""
+    """Write readable ASS captions using an installed Vietnamese-capable brand font."""
     def clean(text: str) -> str:
-        return text.replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", " ")
+        return text.replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", r"\N")
 
-    rows = [f"Style: {n},Segoe UI,{fs},{_ass_color(c)},&H00000000,&H00000000,1,0,1,0,0,{al},60,60,{mv},1"
-            for n, (fs, c, al, mv) in styles.items()]
+    font = resolve_font_family()
+    rows = [
+        f"Style: {name},{font},{font_size},{_ass_color(color)},&H00000000,&H00000000,1,0,1,2,1,{alignment},72,72,{margin},1"
+        for name, (font_size, color, alignment, margin) in styles.items()
+    ]
+
+    def wrap_caption(text: str, style: str) -> str:
+        font_size = styles[style][0]
+        max_chars = max(14, int(size[0] / (font_size * 0.55)))
+        return "\n".join(textwrap.wrap(text, width=max_chars, break_long_words=True, break_on_hyphens=False))
+
     path.write_text(
         f"[Script Info]\nScriptType: v4.00+\nPlayResX: {size[0]}\nPlayResY: {size[1]}\nWrapStyle: 0\n\n"
-        "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, Italic, "
+        "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
         "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n" + "\n".join(rows) +
         "\n\n[Events]\nFormat: Layer, Start, End, Style, Text\n" +
-        "".join(f"Dialogue: 0,{_ass_time(a)},{_ass_time(b)},{s},{clean(t)}\n" for a, b, s, t in events),
+        "".join(f"Dialogue: 0,{_ass_time(start)},{_ass_time(end)},{style},{clean(wrap_caption(text, style))}\n"
+                for start, end, style, text in events),
         encoding="utf-8",
     )
 
