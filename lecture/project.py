@@ -193,6 +193,11 @@ class Project:
         for name in reversed(names[names.index(stage):]):
             if self.status(name):
                 self.mark(name, "in_progress")
+                if name == "package":
+                    publish = self.load("publish", {})
+                    if publish:
+                        publish["thumbnail_review_status"] = "pending"
+                        self.save("publish", publish)
                 record_stage(self, name, "in_progress", details={"reopened": True})
 
     # --- timeline ----------------------------------------------------------
