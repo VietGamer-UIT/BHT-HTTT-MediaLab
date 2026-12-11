@@ -313,3 +313,26 @@ def test_presenter_visual_activity_silence_is_only_a_shorten_proposal():
     assert silence["action"] == "fast"
     assert silence["proposal_action"] == "shorten"
     assert silence["review_status"] == "pending"
+
+
+
+def test_silence_candidate_is_blocked_when_a_word_overlaps_its_start_boundary():
+    levels = np.full(400, -65.0)
+    levels[:100] = -20.0
+    words = [
+        {"w": "Mở đầu.", "s": 0.0, "e": 5.0},
+        {"w": "ừ", "s": 5.35, "e": 5.7},
+    ]
+    proposals = cuts.propose(levels, words, [0.0] * 400, 0.05)
+    assert not any(item["enabled"] and item["start"] < 5.7 and item["end"] > 5.35 for item in proposals)
+
+
+def test_long_static_silent_footage_is_flagged_for_review_not_auto_cut():
+    levels = np.full(1600, -65.0)
+    levels[:100] = -20.0
+    words = [{"w": "Mở đầu.", "s": 0.0, "e": 5.0}]
+    proposals = cuts.propose(levels, words, [0.0] * 1600, 0.05)
+    candidate = next(item for item in proposals if item["evidence"].get("review_hint") == "potentially_irrelevant_footage")
+    assert candidate["proposal_action"] == "review"
+    assert candidate["enabled"] is False
+    assert candidate["review_status"] == "pending"
