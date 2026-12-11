@@ -13,28 +13,70 @@ from pathlib import Path
 from lib.env_loader import load_env
 
 
-def doctor() -> int:
-    """Check everything an edit needs, by using it."""
+def doctor(*, download_models: bool = False) -> int:
+    """Check local prerequisites without downloading large models by default."""
     from lecture.analyze import WHISPER_SIZE
     from lecture.render import encoder
     from lib.branding import load_brand, render_card
-    from lib.models import cuda_usable, denoiser, face_model, models_dir, whisper_model
+    from lib.models import (
+        YUNET_URL,
+        cuda_usable,
+        denoiser,
+        face_model,
+        models_dir,
+        whisper_model,
+    )
 
     failed = 0
+    warnings = 0
+    size = os.environ.get("LECTURE_WHISPER_SIZE") or WHISPER_SIZE
+    whisper_path = models_dir() / "Whisper" / f"faster-whisper-{size}" / "model.bin"
+    face_path = models_dir() / "OpenCV" / YUNET_URL.rsplit("/", 1)[1]
     checks = [
-        ("FFmpeg", lambda: f"mã hóa bằng {encoder()[1]}"),
-        ("Model phiên âm", lambda: f"{whisper_model(os.environ.get('LECTURE_WHISPER_SIZE') or WHISPER_SIZE)} ({'GPU' if cuda_usable() else 'CPU'})"),
-        ("Bộ lọc ồn", lambda: denoiser() or "bộ lọc của FFmpeg"),
-        ("Model nhận diện mặt", face_model),
-        ("Brand", lambda: str(render_card("watermark", brand, 160, 160)) if (brand := load_brand()) else "tắt"),
-        ("Ổ đĩa", lambda: f"còn {shutil.disk_usage('.').free / 1e9:.0f} GB, model ở {models_dir()}"),
+        ("FFmpeg", lambda: f"mã hóa bằng {encoder()[1]}", True),
+        (
+            "Model phiên âm",
+            lambda: (
+                f"{whisper_model(size)} ({'GPU' if cuda_usable() else 'CPU'})"
+                if download_models
+                else (str(whisper_path) if whisper_path.is_file() else None)
+            ),
+            False,
+        ),
+        (
+            "Model nhận diện mặt",
+            lambda: face_model() if download_models else (str(face_path) if face_path.is_file() else None),
+            False,
+        ),
+        (
+            "Bộ lọc ồn",
+            lambda: denoiser() or "bộ lọc của FFmpeg",
+            False,
+        ),
+        (
+            "Brand",
+            lambda: str(render_card("watermark", brand, 160, 160)) if (brand := load_brand()) else "tắt",
+            True,
+        ),
+        ("Ổ đĩa", lambda: f"còn {shutil.disk_usage('.').free / 1e9:.0f} GB, model ở {models_dir()}", True),
     ]
-    for name, check in checks:
+    for name, check, required in checks:
         try:
-            print(f"[OK]  {name}: {check()}", flush=True)
+            value = check()
+            if value is None:
+                warnings += 1
+                print(f"[CẢNH BÁO] {name}: chưa cài; chức năng liên quan sẽ yêu cầu model/dependency này.", flush=True)
+            else:
+                print(f"[OK]  {name}: {value}", flush=True)
         except Exception as exc:
-            failed = 1
-            print(f"[LỖI] {name}: {exc}", flush=True)
+            if required:
+                failed = 1
+                print(f"[LỖI] {name}: {exc}", flush=True)
+            else:
+                warnings += 1
+                print(f"[CẢNH BÁO] {name}: {exc}", flush=True)
+    if warnings:
+        print(f"[INFO] Có {warnings} cảnh báo tùy chọn. Chạy 'python -m lecture doctor --download-models' để tải model cần thiết.", flush=True)
     return failed
 
 
@@ -87,14 +129,15 @@ def main() -> int:
         p = sub.add_parser(name, help=text)
         p.add_argument("project")
         p.add_argument("stage")
-    sub.add_parser("doctor", help="Kiểm tra máy đã đủ công cụ chưa")
+    doctor_parser = sub.add_parser("doctor", help="Kiểm tra công cụ; không tải model nếu chưa được yêu cầu")
+    doctor_parser.add_argument("--download-models", action="store_true", help="Tải model Whisper/face còn thiếu (có thể tải nhiều GB)")
     hidden = sub.add_parser("_transcribe")
     hidden.add_argument("project")
     hidden.add_argument("language")
     args = parser.parse_args()
 
     if args.command == "doctor":
-        return doctor()
+        return doctor(download_models=args.download_models)
 
     from lecture.analyze import transcribe_chunks
     from lecture.project import Project
