@@ -92,9 +92,9 @@ const VIEWS={
   ):h("p",{className:"soft"},"Không tìm thấy tài liệu kịch bản được hỗ trợ trong thư mục đầu vào.");
   const files=h("div",{className:"list"}),items=Object.fromEntries((i.items||[]).map(x=>[x.id,x]));
   if(i.items&&!d.order)d.order=i.items.map(x=>({id:x.id,enabled:x.include_by_default!==false}));
-  const move=(n,by)=>{const[o]=d.order.splice(n,1);d.order.splice(n+by,0,o);draw();set()};
+  const move=(n,by)=>{d.same_session_confirmed=false;const[o]=d.order.splice(n,1);d.order.splice(n+by,0,o);draw();set()};
   function draw(){files.replaceChildren(...(d.order||[]).map((o,n)=>{const x=items[o.id];return h("div",{className:"item"+(o.enabled?"":" off")},
-    h("input",{type:"checkbox",checked:o.enabled,"aria-label":"Dùng "+x.name,onchange(e){o.enabled=e.target.checked;draw();set()}}),
+    h("input",{type:"checkbox",checked:o.enabled,"aria-label":"Dùng "+x.name,onchange(e){o.enabled=e.target.checked;d.same_session_confirmed=false;draw();set()}}),
     h("img",{src:"/api/item/"+x.id,alt:"",loading:"lazy",style:{width:"128px",height:"72px",objectFit:"contain",background:"#000",borderRadius:"4px"}}),
     h("div",{className:"grow",style:{overflowWrap:"anywhere"}},`${n+1}. ${x.name}`,
      h("div",{className:"soft num"},`${x.kind==="image"?"Ảnh, hiện ":""}${span(x.seconds)}${x.kind==="video"&&!x.sound?", KHÔNG CÓ AUDIO":""}${x.width&&x.height?", "+x.width+"×"+x.height:""}${x.video_codec?", "+x.video_codec:""}${x.frame_rate?", "+x.frame_rate+" fps":""}${x.audio_codec?", audio "+x.audio_codec:""}`),
