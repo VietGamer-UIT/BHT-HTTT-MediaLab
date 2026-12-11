@@ -35,7 +35,11 @@ def encoder() -> list[str]:
         "amf": ["-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", "21", "-qp_p", "23"],
         "x264": ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21"],
     }
-    for name in [choice] if choice in options else ["nvenc", "amf", "x264"]:
+    preference = choice if choice in options else None
+    order = ([preference] if preference else []) + [
+        name for name in ("nvenc", "amf", "x264") if name != preference
+    ]
+    for name in order:
         try:
             ffmpeg("-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=0.5", "-pix_fmt", "yuv420p",
                    *options[name], "-f", "null", "-")
