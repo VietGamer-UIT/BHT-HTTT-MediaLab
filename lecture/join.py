@@ -99,6 +99,7 @@ def scan_folder(folder: Path) -> dict[str, Any]:
                 "-show_streams", "-show_format", str(path),
             ]))
             video = next(s for s in info["streams"] if s["codec_type"] == "video")
+            audio = next((s for s in info["streams"] if s["codec_type"] == "audio"), None)
             seconds = IMAGE_SECONDS if kind == "image" else float(info["format"]["duration"])
             if seconds < 0.5:
                 raise ValueError
@@ -115,8 +116,13 @@ def scan_folder(folder: Path) -> dict[str, Any]:
             "bytes": size, "mtime": path.stat().st_mtime, "mtime_ns": path.stat().st_mtime_ns,
             "taken": taken, "basis": basis, "lines": min(width, height),
             "width": width, "height": height,
+            "video_codec": video.get("codec_name"),
+            "frame_rate": video.get("avg_frame_rate") or video.get("r_frame_rate"),
             "hdr": video.get("color_transfer") in ("arib-std-b67", "smpte2084"),
-            "sound": any(s["codec_type"] == "audio" for s in info["streams"]),
+            "sound": audio is not None,
+            "audio_codec": audio.get("codec_name") if audio else None,
+            "audio_sample_rate": audio.get("sample_rate") if audio else None,
+            "audio_channels": audio.get("channels") if audio else None,
             **classification,
         })
 

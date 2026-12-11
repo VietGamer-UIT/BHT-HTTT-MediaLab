@@ -204,6 +204,37 @@ def test_gate_needs_consent_and_order(recording):
         stages.approve(recording, "render")
 
 
+def test_multi_video_ingest_requires_explicit_same_lesson_confirmation(recording):
+    assert stages.advance(recording, print) == "ingest"
+    source = recording.load("source")
+    source["items"] = [
+        {"id": "trainer-a", "name": "phan-1.mp4", "kind": "video", "sound": True, "include_by_default": True},
+        {"id": "trainer-b", "name": "phan-2.mp4", "kind": "video", "sound": True, "include_by_default": True},
+    ]
+    recording.save("source", source)
+    recording.save("options", {
+        "workflow": "lecture", "type": "slides", "consent": True,
+        "same_session_confirmed": False,
+    })
+    with pytest.raises(ValueError, match="cùng một bài/chương"):
+        stages.approve(recording, "ingest")
+
+
+def test_lecture_ingest_rejects_selected_video_without_audio_stream(recording):
+    assert stages.advance(recording, print) == "ingest"
+    source = recording.load("source")
+    source["items"] = [
+        {"id": "silent-screen", "name": "screen-no-mic.mp4", "kind": "video",
+         "sound": False, "include_by_default": True},
+    ]
+    recording.save("source", source)
+    recording.save("options", {
+        "workflow": "lecture", "type": "slides", "consent": True,
+    })
+    with pytest.raises(ValueError, match="không có audio stream"):
+        stages.approve(recording, "ingest")
+
+
 def test_every_kind_of_video_gets_the_intro_but_slides_get_no_logo(recording):
     made = {k: stages.clean(recording, "options", {"type": k, "cards": False, "branding": False})
             for k in ("board", "paper", "slides", "other")}
@@ -322,6 +353,11 @@ def test_a_messy_folder_becomes_one_recording(tmp_path, monkeypatch):
     project = Project.create(raw)
     source = project.load("source")
     assert len(source["items"]) == 4 and len(source["skipped"]) == 2
+    videos = [item for item in source["items"] if item["kind"] == "video"]
+    assert all(item["video_codec"] for item in videos)
+    assert all(item["frame_rate"] for item in videos)
+    assert all(item["audio_codec"] and item["audio_sample_rate"] for item in videos if item["sound"])
+    assert any(not item["sound"] and item["audio_codec"] is None for item in videos)
     ids = {Path(i["name"]).suffix: i["id"] for i in source["items"]}
     order = [{"id": ids[s], "enabled": s != ".avi"} for s in (".mov", ".png", ".mkv", ".avi")]
     project.save("options", stages.clean(project, "options", {"order": order}))

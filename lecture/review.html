@@ -92,17 +92,30 @@ const VIEWS={
   ):h("p",{className:"soft"},"Không tìm thấy tài liệu kịch bản được hỗ trợ trong thư mục đầu vào.");
   const files=h("div",{className:"list"}),items=Object.fromEntries((i.items||[]).map(x=>[x.id,x]));
   if(i.items&&!d.order)d.order=i.items.map(x=>({id:x.id,enabled:x.include_by_default!==false}));
-  const move=(n,by)=>{const[o]=d.order.splice(n,1);d.order.splice(n+by,0,o);draw();set()};
+  const move=(n,by)=>{d.same_session_confirmed=false;const[o]=d.order.splice(n,1);d.order.splice(n+by,0,o);draw();set()};
   function draw(){files.replaceChildren(...(d.order||[]).map((o,n)=>{const x=items[o.id];return h("div",{className:"item"+(o.enabled?"":" off")},
-    h("input",{type:"checkbox",checked:o.enabled,"aria-label":"Dùng "+x.name,onchange(e){o.enabled=e.target.checked;draw();set()}}),
+    h("input",{type:"checkbox",checked:o.enabled,"aria-label":"Dùng "+x.name,onchange(e){o.enabled=e.target.checked;d.same_session_confirmed=false;draw();set()}}),
     h("img",{src:"/api/item/"+x.id,alt:"",loading:"lazy",style:{width:"128px",height:"72px",objectFit:"contain",background:"#000",borderRadius:"4px"}}),
     h("div",{className:"grow",style:{overflowWrap:"anywhere"}},`${n+1}. ${x.name}`,
-     h("div",{className:"soft num"},`${x.kind==="image"?"Ảnh, hiện ":""}${span(x.seconds)}${x.kind==="video"&&!x.sound?", không có tiếng":""}${x.width&&x.height?", "+x.width+"×"+x.height:""}`),
+     h("div",{className:"soft num"},`${x.kind==="image"?"Ảnh, hiện ":""}${span(x.seconds)}${x.kind==="video"&&!x.sound?", KHÔNG CÓ AUDIO":""}${x.width&&x.height?", "+x.width+"×"+x.height:""}${x.video_codec?", "+x.video_codec:""}${x.frame_rate?", "+x.frame_rate+" fps":""}${x.audio_codec?", audio "+x.audio_codec:""}`),
      h("div",{className:"soft num"},`${new Date(x.taken*1000).toLocaleString("vi-VN")} (${x.basis}) · ${x.orientation||"không rõ tỷ lệ"}`),
      h("div",{className:"soft"},x.classification_label||"Chưa phân loại"),
      x.role!=="source_candidate"&&h("p",{className:"note"},x.classification_reason)),
     h("button",{disabled:!n,"aria-label":"Đưa lên: "+x.name,onclick:()=>move(n,-1)},"Lên"),h("button",{disabled:n===d.order.length-1,"aria-label":"Đưa xuống: "+x.name,onclick:()=>move(n,1)},"Xuống"))}))}
   draw();
+  const videoSourceCount=(i.items||[]).filter(x=>x.kind==="video").length;
+  const sessionConfirmation=videoSourceCount>1?h("div",{className:"field"},
+    h("label",{},"Xác nhận nhóm nguồn"),
+    h("p",{className:"soft"},"Khi ghép nhiều file, hãy xác nhận tất cả video đang chọn thuộc cùng một bài/chương (có thể do nhiều trainer quay nối tiếp) và thứ tự đã được kiểm tra. Không ghép các buổi học khác nhau vào cùng project."),
+    h("label",{className:"row"},
+     h("input",{type:"checkbox",checked:d.same_session_confirmed===true,onchange(e){d.same_session_confirmed=e.target.checked;set()}}),
+     h("span",{},"Tôi đã xác nhận nhóm video này thuộc cùng một bài/chương và thứ tự ghép là có chủ đích."))
+    )
+  :null;
+  const selectedSilentVideos=()=>{
+   const selected=new Set((d.order||[]).filter(o=>o.enabled).map(o=>o.id));
+   return (i.items||[]).filter(x=>selected.has(x.id)&&x.kind==="video"&&!x.sound);
+  };
   const box={padding:"6px",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px"};
   const pick=(key,title,options,note,then)=>h("div",{className:"field"},h("label",{},title),note&&h("p",{className:"soft"},note),...options.map(([v,t,s])=>h("label",{className:"row"},h("input",{type:"radio",name:key,checked:d[key]===v,onchange(){d[key]=v;then&&then();set()}}),h("span",{},t,s&&h("br"),s&&h("span",{className:"soft"},s)))));
   const outputPreview=h("div",{className:"field"});
@@ -170,7 +183,9 @@ const VIEWS={
    pick("pace","Muốn cắt tới mức nào?",[["full","Giữ trọn nội dung","Chỉ bỏ khoảng lặng từ 4 giây. Đoạn nào có lời nói cũng giữ."],["tight","Cắt gọn","Bỏ cả khoảng lặng ngắn và các câu như “nghe rõ không”, “đợi mình xíu”."]],"Lúc im lặng mà đang viết thì máy tua nhanh, không cắt."),
    h("div",{className:"field"},h("label",{},"Nhận diện Ban Học tập"),h("p",{className:"soft"},"Intro và outro chính thức luôn được thêm vào video. Logo góc video có thể chọn vị trí; slide mặc định không chèn thêm logo."),h("div",{className:"bar"},logo)),
    scriptPanel,
-   i.items&&(i.items.length>1||i.skipped.length>0)&&h("div",{},h("h3",{},"Nguồn media và thứ tự ghép"),h("p",{className:"soft"},"File nghi là bản export/clip đã xuất được tắt mặc định để tránh ghép lồng. Xem từng thumbnail, bật lại file nguồn bị nhận nhầm và kiểm tra thứ tự trước khi duyệt."),...i.skipped.map(x=>h("p",{className:"note"},"Bỏ qua "+x)),files),h("p",{className:"num"},`${span(i.duration)}, ${i.width}×${i.height}, ${(i.size_bytes/1e9).toFixed(2)} GB`),
+   i.items&&(i.items.length>1||i.skipped.length>0)&&h("div",{},h("h3",{},"Nguồn media và thứ tự ghép"),h("p",{className:"soft"},"File nghi là bản export/clip đã xuất được tắt mặc định để tránh ghép lồng. Xem từng thumbnail, bật lại file nguồn bị nhận nhầm và kiểm tra thứ tự trước khi duyệt."),...i.skipped.map(x=>h("p",{className:"note"},"Bỏ qua "+x)),files),
+   sessionConfirmation,
+   d.workflow==="lecture"&&selectedSilentVideos().length>0&&h("p",{className:"note"},"Video bài giảng đang chọn không có audio: "+selectedSilentVideos().map(x=>x.name).join(", ")+". MediaLab không tự ghép audio rời; loại file hoặc khắc phục trước khi duyệt."),h("p",{className:"num"},`${span(i.duration)}, ${i.width}×${i.height}, ${(i.size_bytes/1e9).toFixed(2)} GB`),
    h("div",{className:"field"},h("label",{},"Thuật ngữ và tên riêng trong buổi học"),h("p",{className:"soft"},"Glossary MediaLab giữ cách viết chuẩn cho thuật ngữ dựng phim và công nghệ. Bạn có thể thêm tên môn học, tên riêng hoặc thuật ngữ đặc thù; không cần nhập lại các từ phổ biến như B-roll, jump cut, source footage."),h("input",{type:"text",value:d.terms||"",maxLength:500,oninput(e){d.terms=e.target.value;set()}})),
    h("h3",{},"Riêng tư"),h("label",{className:"row"},h("input",{type:"checkbox",checked:d.hide,onchange(e){d.hide=e.target.checked;set()}}),h("span",{},"Che người tham gia",h("br"),h("span",{className:"soft"},"Mặc định giữ nguyên khung hình. Bật để máy đề xuất ô che khuôn mặt và cho bạn vẽ thêm ô che tên."))),
    h("h3",{},"Quyền đăng"),h("label",{className:"row"},h("input",{type:"checkbox",checked:d.consent,onchange(e){d.consent=e.target.checked;set()}}),h("span",{},"Người trình bày và những người có thể nhận diện trong video đã đồng ý cho đăng công khai.")),
