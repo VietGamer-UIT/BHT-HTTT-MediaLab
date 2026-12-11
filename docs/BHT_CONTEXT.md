@@ -196,3 +196,15 @@ Tài liệu nên giống cách một thành viên giải thích công việc cho
 - Nếu chưa có dữ liệu, ghi rõ chưa xác nhận thay vì tự điền.
 
 Mục tiêu là để người đọc hiểu và làm đúng việc. Người phụ trách vẫn cần đọc duyệt trước khi phát hành; không có cách viết nào bảo đảm kết quả của một công cụ nhận diện AI.
+
+## 13. Cách quản lý nhánh trên GitHub
+
+- `main` là nhánh dùng chung; chỉ đưa thay đổi vào sau khi đã kiểm tra và duyệt yêu cầu hợp nhất.
+- Công việc mới nên tạo nhánh riêng theo loại việc, ví dụ `feat/`, `fix/` hoặc `docs/`.
+- Khi yêu cầu hợp nhất đã được nhập vào `main`, có thể xóa nhánh công việc nếu không còn thay đổi riêng cần giữ.
+- Nhánh thử nghiệm đã hoàn tất và không còn được sử dụng có thể xóa.
+- Không xóa nhánh còn chứa mã nguồn hoặc tài liệu chưa được nhập vào `main` nếu chưa kiểm tra phần khác biệt.
+- Với nhánh đã đóng yêu cầu hợp nhất nhưng còn chức năng riêng, chỉ lấy từng thay đổi cần thiết; không nhập toàn bộ nhánh cũ vào `main`.
+- Giữ nhánh đang gắn với yêu cầu hợp nhất còn mở cho đến khi yêu cầu đó được nhập hoặc đóng.
+
+Không cần xóa mọi nhánh ngay sau khi tạo. Chỉ nên giữ các nhánh đang làm việc hoặc còn lưu thay đổi có thể cần dùng; dọn các nhánh thử nghiệm đã hết mục đích.
