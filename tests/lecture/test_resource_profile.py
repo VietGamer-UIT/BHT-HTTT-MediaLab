@@ -45,3 +45,52 @@ def test_invalid_resource_configuration_fails_closed():
         resolve_profile("low", environ={"LECTURE_CPU_THREADS": "0"})
     with pytest.raises(ValueError, match="LECTURE_WHISPER_SIZE"):
         resolve_profile("low", environ={"LECTURE_WHISPER_SIZE": "untrusted-model"})
+
+from types import SimpleNamespace
+
+from tools.analysis.transcriber import Transcriber
+
+
+def test_transcriber_uses_explicit_local_model_and_cpu_profile(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    audio = tmp_path / "audio.wav"
+    audio.write_bytes(b"local-test-audio")
+    model_dir = tmp_path / "models" / "faster-whisper-small"
+    model_dir.mkdir(parents=True)
+
+    seen = {}
+
+    class FakeWhisperModel:
+        def __init__(self, model_ref, *, device, compute_type, cpu_threads):
+            seen.update({
+                "model_ref": model_ref,
+                "device": device,
+                "compute_type": compute_type,
+                "cpu_threads": cpu_threads,
+            })
+
+        def transcribe(self, path, **kwargs):
+            return iter([]), SimpleNamespace(language="vi", duration=1.0)
+
+    monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=FakeWhisperModel))
+
+    result = Transcriber().execute({
+        "input_path": str(audio),
+        "model_size": "small",
+        "model_path": str(model_dir),
+        "language": "vi",
+        "device": "cpu",
+        "cpu_threads": 2,
+    })
+
+    assert result.success is True
+    assert seen == {
+        "model_ref": str(model_dir),
+        "device": "cpu",
+        "compute_type": "int8",
+        "cpu_threads": 2,
+    }
+    assert result.data["device_mode"] == "cpu"
+    assert result.data["model_path"] == str(model_dir)
