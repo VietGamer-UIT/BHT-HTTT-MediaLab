@@ -80,19 +80,24 @@ def advance(project: Project, log: Log) -> str | None:
             input_summary=input_summary, **details,
         )
 
+    from lecture.media_manifest import record_stage
+
     while stage := current(project):
         if project.status(stage) == "awaiting_human":
+            record_stage(project, stage, "awaiting_human")
             event("stage_awaiting_approval", stage, status="awaiting_human",
                   next_action="Review the current stage in the local MediaLab review page.")
             return stage
 
         started = time.monotonic()
         project.mark(stage, "in_progress")
+        record_stage(project, stage, "in_progress")
         event("stage_started", stage, status="in_progress")
         try:
             _prepare(project, stage, log)
         except Exception as exc:
             project.mark(stage, "failed")
+            record_stage(project, stage, "failed", details={"error_type": type(exc).__name__})
             event(
                 "stage_failed", stage, status="failed",
                 duration_ms=int((time.monotonic() - started) * 1000),
@@ -103,6 +108,7 @@ def advance(project: Project, log: Log) -> str | None:
 
         if stage == "privacy" and not project.load("options").get("hide"):
             project.mark(stage, "completed", approved=True)
+            record_stage(project, stage, "completed", details={"approved": True})
             event(
                 "stage_completed", stage, status="completed",
                 duration_ms=int((time.monotonic() - started) * 1000),
@@ -112,6 +118,7 @@ def advance(project: Project, log: Log) -> str | None:
 
         if gated(stage):
             project.mark(stage, "awaiting_human")
+            record_stage(project, stage, "awaiting_human")
             event(
                 "stage_awaiting_approval", stage, status="awaiting_human",
                 duration_ms=int((time.monotonic() - started) * 1000),
@@ -120,6 +127,7 @@ def advance(project: Project, log: Log) -> str | None:
             return stage
 
         project.mark(stage, "completed")
+        record_stage(project, stage, "completed")
         event("stage_completed", stage, status="completed",
               duration_ms=int((time.monotonic() - started) * 1000))
 
@@ -133,12 +141,20 @@ def approve(project: Project, stage: str, log: Log = print) -> None:
         raise ValueError(f"Bước '{stage}' chưa tới lượt duyệt.")
     if stage in REVIEWED:
         name = REVIEWED[stage]
-        project.save(name, clean(project, name, project.load(name, {})))
+        reviewed = clean(project, name, project.load(name, {}))
+        if stage == "cuts":
+            for proposal in reviewed.get("cuts", []):
+                if proposal.get("review_status") == "pending":
+                    proposal["review_status"] = "approved" if proposal.get("enabled", True) else "rejected"
+        project.save(name, reviewed)
     if stage == "ingest" and not project.load("options").get("consent"):
         raise ValueError("Cần xác nhận người xuất hiện trong video đã đồng ý cho đăng.")
     if stage == "package":
         publish.build_package(project, log)  # the text may have changed during review
     project.mark(stage, "completed", approved=True)
+    from lecture.media_manifest import record_stage
+
+    record_stage(project, stage, "completed", details={"approved": True})
 
 
 def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
