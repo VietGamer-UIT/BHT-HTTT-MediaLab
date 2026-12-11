@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MediaLab Media Job Manifest",
+  "type": "object",
+  "required": ["schema_version", "job_id", "status", "input_files", "inspection", "artifacts"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "job_id": {"type": "string", "format": "uuid"},
+    "created_at": {"type": "string"},
+    "updated_at": {"type": "string"},
+    "status": {"enum": ["created", "running", "completed", "partial", "failed"]},
+    "input_files": {"type": "array", "items": {"type": "object", "required": ["path", "status"], "properties": {"path": {"type": "string"}, "status": {"type": "string"}}}},
+    "ingestion": {"type": "object"},
+    "inspection": {"type": "object", "required": ["status", "results"], "properties": {"status": {"type": "string"}, "results": {"type": "array"}}},
+    "transcription": {"type": "object"},
+    "artifacts": {"type": "array", "items": {"type": "object", "required": ["path", "type"], "properties": {"path": {"type": "string", "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+"}, "type": {"type": "string"}}}},
+    "tool_versions": {"type": "object"},
+    "warnings": {"type": "array"},
+    "errors": {"type": "array"},
+    "stages": {"type": "object"}
+  },
+  "additionalProperties": true
+}

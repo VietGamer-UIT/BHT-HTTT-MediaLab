@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - fix/phase-2-ci-quality-hardening
+      - feat/phase-3a-media-foundation
     # Draft PRs created with GITHUB_TOKEN only start CI when a human marks
     # them ready for review.
     types:
