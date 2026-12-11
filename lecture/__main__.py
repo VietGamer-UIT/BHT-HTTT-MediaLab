@@ -19,6 +19,7 @@ def doctor(*, download_models: bool = False) -> int:
     from lecture.render import encoder
     from lib.branding import load_brand, render_card
     from lib.models import (
+        DENOISER,
         YUNET_URL,
         cuda_usable,
         denoiser,
@@ -50,7 +51,15 @@ def doctor(*, download_models: bool = False) -> int:
         ),
         (
             "Bộ lọc ồn",
-            lambda: denoiser() or "bộ lọc của FFmpeg",
+            lambda: (
+                denoiser() or "bộ lọc của FFmpeg"
+                if download_models
+                else (
+                    str(models_dir() / "DeepFilterNet" / DENOISER.rsplit("/", 1)[1])
+                    if (models_dir() / "DeepFilterNet" / DENOISER.rsplit("/", 1)[1]).is_file()
+                    else "bộ lọc của FFmpeg (chưa cài DeepFilterNet)"
+                )
+            ),
             False,
         ),
         (
