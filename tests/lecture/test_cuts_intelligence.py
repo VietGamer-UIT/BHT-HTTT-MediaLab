@@ -21,7 +21,12 @@ def test_slide_motion_during_silence_is_kept_instead_of_compressed():
 
     cuts = propose(levels, [], changed, step=2.0, gentle=True, preserve_motion=True)
 
-    assert any(c["action"] == "keep" and "animation" in c["reason"].lower() for c in cuts)
+    preserved = next(c for c in cuts if c["action"] == "keep" and "animation" in c["reason"].lower())
+    assert preserved["proposal_action"] == "preserve_animation"
+    assert preserved["review_status"] == "pending"
+    assert preserved["confidence"] >= 0.9
+    assert preserved["source_evidence"]["source"] == "audio_and_screen_activity"
+    assert preserved["source_evidence"]["motion_preserved_by_pipeline"] is True
 
 
 def test_silent_pauses_without_motion_remain_cut_candidates():
@@ -29,7 +34,11 @@ def test_silent_pauses_without_motion_remain_cut_candidates():
 
     cuts = propose(levels, [], [0.0] * 8, step=2.0, gentle=True, preserve_motion=True)
 
-    assert any(c["kind"] == "silence" and c["action"] == "cut" for c in cuts)
+    candidate = next(c for c in cuts if c["kind"] == "silence" and c["action"] == "cut")
+    assert candidate["proposal_action"] == "cut_candidate"
+    assert candidate["review_status"] == "pending"
+    assert candidate["source_evidence"]["audio_state"] == "silence"
+    assert candidate["source_evidence"]["screen_activity_ratio"] == 0.0
 
 
 def test_repeated_sentences_are_suggested_but_disabled_by_default():
