@@ -20,10 +20,10 @@ class LectureResourceProfile:
     max_concurrency: int = 1
 
 
-_PROFILES = {
-    "low": {"whisper_size": "small", "device": "cpu", "cpu_threads": 2, "chunk_seconds": 180},
-    "balanced": {"whisper_size": "medium", "device": "auto", "cpu_threads": 4, "chunk_seconds": 300},
-    "quality": {"whisper_size": "large-v3-turbo", "device": "auto", "cpu_threads": 8, "chunk_seconds": 600},
+_PROFILES: dict[str, LectureResourceProfile] = {
+    "low": LectureResourceProfile("low", "small", "cpu", 2, 180),
+    "balanced": LectureResourceProfile("balanced", "medium", "auto", 4, 300),
+    "quality": LectureResourceProfile("quality", "large-v3-turbo", "auto", 8, 600),
 }
 _ALLOWED_MODELS = {"tiny", "base", "small", "medium", "large-v2", "large-v3", "large-v3-turbo"}
 
@@ -38,26 +38,28 @@ def resolve_profile(
     if name not in _PROFILES:
         raise ValueError(f"LECTURE_PROFILE không hợp lệ: {name!r}. Chọn low, balanced hoặc quality.")
 
-    selected = dict(_PROFILES[name])
-    model = env.get("LECTURE_WHISPER_SIZE", selected["whisper_size"]).strip().casefold()
+    selected = _PROFILES[name]
+    model_override = env.get("LECTURE_WHISPER_SIZE")
+    model = (model_override if model_override is not None else selected.whisper_size).strip().casefold()
     if model not in _ALLOWED_MODELS:
         raise ValueError(f"LECTURE_WHISPER_SIZE không được hỗ trợ: {model!r}.")
-    device = env.get("LECTURE_DEVICE", selected["device"]).strip().casefold()
+    device_override = env.get("LECTURE_DEVICE")
+    device = (device_override if device_override is not None else selected.device).strip().casefold()
     if device not in {"auto", "cpu"}:
         raise ValueError("LECTURE_DEVICE chỉ nhận auto hoặc cpu.")
 
     def positive_int(key: str, default: int, minimum: int, maximum: int) -> int:
         raw = env.get(key)
         try:
-            value = default if raw in (None, "") else int(raw)
+            value = default if raw is None or raw == "" else int(raw)
         except (TypeError, ValueError) as exc:
             raise ValueError(f"{key} phải là số nguyên.") from exc
         if not minimum <= value <= maximum:
             raise ValueError(f"{key} phải nằm trong khoảng {minimum}–{maximum}.")
         return value
 
-    threads = positive_int("LECTURE_CPU_THREADS", int(selected["cpu_threads"]), 1, 64)
-    chunk_seconds = positive_int("LECTURE_CHUNK_SECONDS", int(selected["chunk_seconds"]), 60, 900)
+    threads = positive_int("LECTURE_CPU_THREADS", selected.cpu_threads, 1, 64)
+    chunk_seconds = positive_int("LECTURE_CHUNK_SECONDS", selected.chunk_seconds, 60, 900)
     return LectureResourceProfile(
         name=name,
         whisper_size=model,
