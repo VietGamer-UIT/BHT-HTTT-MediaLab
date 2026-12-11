@@ -1,28 +1,47 @@
 {
   "name": "talking_head_basic",
   "pipeline_type": "talking-head",
-  "description": "Basic talking-head pipeline: 15s vertical clip with burned subtitles",
+  "description": "Contract-only talking-head scenario. A synthetic 15s portrait footage fixture must be provisioned before an end-to-end replay; no private footage is stored in the repository.",
   "inputs": {
-    "footage_path": "C:/Users/ishan/Documents/SocialMedia/IshanAIVideos/pipeline/2026-03-08/seg1_intro.mp4",
+    "footage_fixture": "synthetic/talking_head_basic_15s_portrait",
+    "fixture_status": "not_provisioned",
+    "end_to_end_replay_ready": false,
     "model_size": "base",
     "target_platform": "youtube"
   },
   "expected_artifacts": {
     "brief": {
       "version": "1.0",
-      "required_fields": ["title", "hook", "key_points", "tone", "style", "target_platform", "target_duration_seconds"]
+      "required_fields": [
+        "title",
+        "hook",
+        "key_points",
+        "tone",
+        "style",
+        "target_platform",
+        "target_duration_seconds"
+      ]
     },
     "script": {
       "version": "1.0",
-      "required_fields": ["title", "total_duration_seconds", "sections"],
+      "required_fields": [
+        "title",
+        "total_duration_seconds",
+        "sections"
+      ],
       "assertions": {
         "sections_not_empty": true,
-        "total_duration_range": [10, 20]
+        "total_duration_range": [
+          10,
+          20
+        ]
       }
     },
     "scene_plan": {
       "version": "1.0",
-      "required_fields": ["scenes"],
+      "required_fields": [
+        "scenes"
+      ],
       "assertions": {
         "scenes_not_empty": true,
         "all_scenes_are_talking_head": true
@@ -30,7 +49,9 @@
     },
     "asset_manifest": {
       "version": "1.0",
-      "required_fields": ["assets"],
+      "required_fields": [
+        "assets"
+      ],
       "assertions": {
         "has_subtitle_asset": true,
         "has_source_footage_asset": true
@@ -38,7 +59,9 @@
     },
     "edit_decisions": {
       "version": "1.0",
-      "required_fields": ["cuts"],
+      "required_fields": [
+        "cuts"
+      ],
       "assertions": {
         "subtitles_enabled": true,
         "cuts_cover_full_duration": true
@@ -46,7 +69,9 @@
     },
     "render_report": {
       "version": "1.0",
-      "required_fields": ["outputs"],
+      "required_fields": [
+        "outputs"
+      ],
       "assertions": {
         "output_file_exists": true,
         "output_is_playable": true,
@@ -55,7 +80,9 @@
     },
     "publish_log": {
       "version": "1.0",
-      "required_fields": ["entries"],
+      "required_fields": [
+        "entries"
+      ],
       "assertions": {
         "has_at_least_one_entry": true
       }
@@ -63,5 +90,10 @@
   },
   "eval_mode": "stochastic",
   "tolerance": 0.1,
-  "tags": ["phase1", "talking_head", "subtitles", "vertical"]
+  "tags": [
+    "phase1",
+    "talking_head",
+    "subtitles",
+    "vertical"
+  ]
 }
