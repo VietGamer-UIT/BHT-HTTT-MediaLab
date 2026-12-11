@@ -131,7 +131,10 @@ def inspect_input(value: str | Path, *, timeout: float = 20.0) -> dict[str, Any]
                     "aspect_ratio": (width / height) if width and height else None,
                     "rotation_degrees": next(
                         (int(side.get("rotation")) for side in stream.get("side_data_list", [])
-                         if side.get("rotation") is not None), None
+                         if side.get("rotation") is not None),
+                        int(stream.get("tags", {}).get("rotate"))
+                        if str(stream.get("tags", {}).get("rotate", "")).lstrip("-").isdigit()
+                        else None,
                     ),
                 })
             if audio:
