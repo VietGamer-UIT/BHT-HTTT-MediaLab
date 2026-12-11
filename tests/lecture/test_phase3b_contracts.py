@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from lecture import publish, render
+from lecture import cuts, publish, render
 from lecture.editing_contracts import (
     edit_proposal,
     validate_cut_proposals,
@@ -278,3 +278,38 @@ def test_manifest_package_stage_refreshes_thumbnail_qa_and_final_status(tmp_path
     assert manifest["status"] == "completed"
     assert manifest["qa"]["status"] == "passed"
     assert {row["type"] for row in manifest["artifacts"]} >= {"package_video", "thumbnail", "package_manifest"}
+
+
+
+def test_static_slide_silence_is_preserved_for_reading_and_explanation():
+    levels = np.full(400, -65.0)
+    levels[:100] = -20.0
+    words = [{"w": "Xin chào", "s": 0.0, "e": 5.0}]
+    proposals = cuts.propose(levels, words, [0.0] * 400, 0.05, preserve_motion=True)
+    silence = next(item for item in proposals if item["kind"] == "silence")
+    assert silence["action"] == "keep"
+    assert silence["proposal_action"] == "preserve_explanation"
+    assert silence["review_status"] == "pending"
+    assert silence["evidence"]["preservation_rule"] == "static_slide_reading_time"
+
+
+def test_slide_animation_silence_is_preserved_as_animation():
+    levels = np.full(400, -65.0)
+    levels[:100] = -20.0
+    words = [{"w": "Xin chào", "s": 0.0, "e": 5.0}]
+    proposals = cuts.propose(levels, words, [0.05] * 400, 0.05, preserve_motion=True)
+    silence = next(item for item in proposals if item["kind"] == "silence")
+    assert silence["action"] == "keep"
+    assert silence["proposal_action"] == "preserve_animation"
+    assert silence["evidence"]["visual_activity_ratio"] >= 0.08
+
+
+def test_presenter_visual_activity_silence_is_only_a_shorten_proposal():
+    levels = np.full(400, -65.0)
+    levels[:100] = -20.0
+    words = [{"w": "Xin chào", "s": 0.0, "e": 5.0}]
+    proposals = cuts.propose(levels, words, [0.05] * 400, 0.05, preserve_motion=False)
+    silence = next(item for item in proposals if item["kind"] == "silence")
+    assert silence["action"] == "fast"
+    assert silence["proposal_action"] == "shorten"
+    assert silence["review_status"] == "pending"
