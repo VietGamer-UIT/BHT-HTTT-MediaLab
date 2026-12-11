@@ -154,6 +154,7 @@ def scan_folder(folder: Path) -> dict[str, Any]:
         items.append({
             "path": str(path), "name": name, "kind": kind, "seconds": round(seconds, 3),
             "bytes": size, "mtime": path.stat().st_mtime, "mtime_ns": path.stat().st_mtime_ns,
+            "fingerprint": mark[1],
             "taken": taken, "basis": basis, "lines": min(width, height),
             "width": width, "height": height,
             "hdr": video.get("color_transfer") in ("arib-std-b67", "smpte2084"),
