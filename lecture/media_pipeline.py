@@ -130,6 +130,7 @@ def run_media_job(
         raise FileExistsError(f"Job directory is not empty or is not a directory: {root}")
 
     manifest = new_manifest([str(item) for item in inputs])
+    LOGGER.info("Starting media job %s with %d inputs", manifest["job_id"], len(inputs))
     manifest["status"] = "running"
     manifest["ingestion"]["status"] = "completed"
     manifest["stages"]["ingest"] = {"status": "completed"}
@@ -185,6 +186,9 @@ def run_media_job(
         and item["metadata"].get("audio_streams")
         for item in manifest["inspection"]["results"]
     )
+    if transcribe:
+        manifest["transcription"]["language"] = language
+        manifest["transcription"]["diarization_requested"] = diarize
     if transcribe and has_transcribable_inputs and not _has_faster_whisper():
         manifest["transcription"]["status"] = "failed"
         manifest["stages"]["transcribe"] = {"status": "failed"}
@@ -196,8 +200,6 @@ def run_media_job(
 
     if transcribe and (not has_transcribable_inputs or _has_faster_whisper()):
         manifest["transcription"]["status"] = "running"
-        manifest["transcription"]["language"] = language
-        manifest["transcription"]["diarization_requested"] = diarize
         manifest["stages"]["transcribe"] = {"status": "running"}
         script_context = "\n".join(script_context_parts)
         for index, result in enumerate(manifest["inspection"]["results"]):
@@ -290,4 +292,5 @@ def run_media_job(
         else "partial" if any_ok else "failed"
     )
     save_manifest(root, manifest)
+    LOGGER.info("Finished media job %s with status %s", manifest["job_id"], manifest["status"])
     return manifest
