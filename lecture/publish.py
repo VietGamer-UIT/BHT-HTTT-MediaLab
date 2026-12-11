@@ -193,43 +193,7 @@ def build_package(project: Project, log: Log) -> Path:
         f"TIÊU ĐỀ\n{text['title']}\n\nMÔ TẢ\n" + "\n\n".join(b for b in blocks if b)
         + ("\n\nCLIP NGẮN\n" + "\n".join(clips) if clips else "") + "\n", encoding="utf-8")
 
-    report = project.load("report")
-    checks = report.get("checks", [])
-    problems = report.get("problems", [])
-    ready = bool(checks) and all(item.get("ok") is True for item in checks) and not problems
-    source = project.load("source")
-    assets = []
-    for path in sorted(folder.rglob("*")):
-        if path.is_file():
-            assets.append({
-                "path": path.relative_to(folder).as_posix(),
-                "size_bytes": path.stat().st_size,
-            })
-    manifest = {
-        "product": "MediaLab",
-        "publication_status": "ready_for_human_approval" if ready else "needs_review",
-        "human_review_required": True,
-        "source": {
-            "documents": [
-                {"name": doc.get("name"), "format": doc.get("format"), "words": doc.get("words")}
-                for doc in source.get("documents", [])
-            ],
-            "skipped": source.get("skipped", []),
-        },
-        "output": {
-            "duration_seconds": report.get("duration"),
-            "resolution": report.get("resolution"),
-            "aspect_ratio": source.get("output_ratio", "auto"),
-        },
-        "thumbnail": {
-            "selected_time_seconds": text["thumbnail_time"],
-            "candidates": text.get("thumbnail_candidates", []),
-            "strategy": "clean_still_scored_by_sharpness_contrast_and_exposure",
-        },
-        "quality": {"checks": checks, "problems": problems},
-        "assets": assets,
-    }
-    (folder / "media-manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    from lecture.manifest import build_delivery_manifest
+
+    build_delivery_manifest(project, folder)
     return folder
