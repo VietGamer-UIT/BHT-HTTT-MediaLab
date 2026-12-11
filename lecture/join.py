@@ -221,12 +221,12 @@ def output_size(
     if content_type in {"slides", "screen", "screen_recording", "lecture"}:
         return profiles["landscape"]
 
-    videos = [item for item in items if item.get("kind") == "video"]
-    if not videos:
+    oriented = [item for item in items if item.get("orientation") in {"portrait", "landscape", "square"}]
+    if not oriented:
         return profiles["landscape"]
 
     weights = {"portrait": 0.0, "landscape": 0.0, "square": 0.0}
-    for item in videos:
+    for item in oriented:
         orientation = str(item.get("orientation") or "landscape").strip().casefold()
         if orientation not in weights:
             orientation = "landscape"
