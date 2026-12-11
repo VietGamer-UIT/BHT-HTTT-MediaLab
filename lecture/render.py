@@ -212,11 +212,14 @@ def _clean_audio(project: Project) -> Path:
         if not project.load("source").get("joined"):  # joined recordings were cleaned clip by clip
             voice = project.work / "voice.wav"
             clean_voice(project.source, voice)
-        ffmpeg("-i", voice, "-map", "0:a:0", "-ac", "1", "-af",
-               f"aresample={AUDIO_RATE}:async=1:first_pts=0,loudnorm=I=-16:TP=-1.5:LRA=11,aresample={AUDIO_RATE}",
-               "-c:a", "pcm_s16le", partial)
-        (project.work / "voice.wav").unlink(missing_ok=True)
-        partial.replace(path)
+        try:
+            ffmpeg("-i", voice, "-map", "0:a:0", "-ac", "1", "-af",
+                   f"aresample={AUDIO_RATE}:async=1:first_pts=0,loudnorm=I=-16:TP=-1.5:LRA=11,aresample={AUDIO_RATE}",
+                   "-c:a", "pcm_s16le", partial)
+            partial.replace(path)
+        finally:
+            partial.unlink(missing_ok=True)
+            (project.work / "voice.wav").unlink(missing_ok=True)
     return path
 
 
@@ -224,38 +227,43 @@ def _cut_audio(project: Project, keeps: list[tuple[int, int]], cards: dict[str, 
     per_frame = AUDIO_RATE // FPS
     fade = AUDIO_RATE // 100
     output = project.work / "audio_cut.wav"
-    with wave.open(str(_clean_audio(project))) as source, wave.open(str(output), "wb") as out:
-        out.setparams((1, 2, AUDIO_RATE, 0, "NONE", ""))
+    partial = output.with_suffix(".part.wav")
+    try:
+        with wave.open(str(_clean_audio(project))) as source, wave.open(str(partial), "wb") as out:
+            out.setparams((1, 2, AUDIO_RATE, 0, "NONE", ""))
 
-        def chime(kind: str) -> None:
-            if kind in cards:
-                clip = project.work / "chime.wav"
-                seconds = cards[kind] / FPS
-                ffmpeg("-f", "lavfi", "-i", f"aevalsrc={CHIME}:d={seconds}:s={AUDIO_RATE}",
-                       "-c:a", "pcm_s16le", clip)
-                with wave.open(str(clip)) as c:
-                    data = c.readframes(c.getnframes())[: cards[kind] * per_frame * 2]
-                out.writeframes(data.ljust(cards[kind] * per_frame * 2, b"\0"))
+            def chime(kind: str) -> None:
+                if kind in cards:
+                    clip = project.work / "chime.wav"
+                    seconds = cards[kind] / FPS
+                    ffmpeg("-f", "lavfi", "-i", f"aevalsrc={CHIME}:d={seconds}:s={AUDIO_RATE}",
+                           "-c:a", "pcm_s16le", clip)
+                    with wave.open(str(clip)) as c:
+                        data = c.readframes(c.getnframes())[: cards[kind] * per_frame * 2]
+                    out.writeframes(data.ljust(cards[kind] * per_frame * 2, b"\\0"))
 
-        chime("intro")
-        for keep in keeps:
-            a, b = keep[:2]
-            if speed_of(keep) > 1:
-                out.writeframes(b"\0" * (frames_of(keep) * per_frame * 2))
-                continue
-            source.setpos(min(a * per_frame, source.getnframes()))
-            left, first = (b - a) * per_frame, True
-            while left:
-                want = min(left, AUDIO_RATE * 60)
-                data = np.frombuffer(source.readframes(want).ljust(want * 2, b"\0"), np.int16).astype(np.float32)
-                if first:
-                    data[:fade] *= np.linspace(0, 1, fade)[: len(data)]
-                if want == left:
-                    data[-fade:] *= np.linspace(1, 0, fade)[-len(data):]
-                out.writeframes(data.astype(np.int16).tobytes())
-                left, first = left - want, False
-        chime("outro")
-    return output
+            chime("intro")
+            for keep in keeps:
+                a, b = keep[:2]
+                if speed_of(keep) > 1:
+                    out.writeframes(b"\\0" * (frames_of(keep) * per_frame * 2))
+                    continue
+                source.setpos(min(a * per_frame, source.getnframes()))
+                left, first = (b - a) * per_frame, True
+                while left:
+                    want = min(left, AUDIO_RATE * 60)
+                    data = np.frombuffer(source.readframes(want).ljust(want * 2, b"\\0"), np.int16).astype(np.float32)
+                    if first:
+                        data[:fade] *= np.linspace(0, 1, fade)[: len(data)]
+                    if want == left:
+                        data[-fade:] *= np.linspace(1, 0, fade)[-len(data):]
+                    out.writeframes(data.astype(np.int16).tobytes())
+                    left, first = left - want, False
+            chime("outro")
+        partial.replace(output)
+        return output
+    finally:
+        partial.unlink(missing_ok=True)
 
 
 def subtitle_cues(words: list[dict[str, Any]], keeps: list[tuple[int, int]], offset: float) -> list[dict[str, Any]]:
