@@ -78,7 +78,7 @@ const VIEWS={
   },
 
  async ingest(){
-  const d={type:"board",logo:"top-center",output_ratio:"auto",cards:true,pace:"full",hide:false,consent:false,...await api("/api/data/options")},i=S.source,set=()=>later("options",d);set();
+  const d={workflow:"talking_head",type:"board",logo:"top-center",output_ratio:"auto",cards:true,pace:"full",hide:false,consent:false,...await api("/api/data/options")},i=S.source,set=()=>later("options",d);set();
   const script=i.documents?.length?await api("/api/data/script"):{documents:[]};
   const scriptPanel=script.documents?.length?h("details",{className:"field"},
     h("summary",{},`Đã đọc ${script.documents.length} tài liệu kịch bản`),
@@ -106,7 +106,18 @@ const VIEWS={
   const logo=h("select",{style:box,"aria-label":"Vị trí logo",onchange(e){d.logo=e.target.value;set()}},...Object.entries({"":"Không chèn logo","top-center":"Logo chính giữa phía trên","top-right":"Logo ở góc phải trên","top-left":"Logo ở góc trái trên","bottom-right":"Logo ở góc phải dưới","bottom-left":"Logo ở góc trái dưới"}).map(([v,t])=>h("option",{value:v},t)));
   const brand=()=>{logo.value=d.logo};brand();
   return[h("h2",{},"Bạn cần video như thế nào?"),
-   pick("type","Đây là loại video nào?",[["board","Sinh viên đứng trình bày trước bảng"],["paper","Sinh viên viết lời giải trên giấy"],["slides","Ghi màn hình / trình chiếu slide","Không có webcam vẫn xử lý được; ưu tiên giữ chữ và biểu đồ rõ nét."],["other","Video đời thường, hoạt động CLB hoặc loại khác"]],"",()=>{d.logo=d.type==="slides"?"":"top-center";brand()}),
+   pick("workflow","Workflow biên tập",[
+    ["talking_head","Talking-head / Presenter","Video có người dẫn; phân tích lời nói và khoảng lặng."],
+    ["lecture","Lecture / Slide-based","Ưu tiên giữ slide tĩnh, animation và thời gian đọc nội dung."],
+    ["clip_factory","Clip Factory","Giữ nguyên timeline nguồn; duyệt timestamp trước khi tạo clip ngắn."],
+    ["hybrid_event","Hybrid event","Ghép footage, ảnh và slide theo thứ tự đã duyệt."]
+   ],"Đây là preset workflow; bạn vẫn có thể chọn loại footage và tỷ lệ đầu ra bên dưới.",()=>{
+    if(d.workflow==="talking_head"){d.type="talking_head";d.logo="top-center"}
+    if(d.workflow==="lecture"){d.type="slides";d.logo=""}
+    if(d.workflow==="hybrid_event"){d.type="hybrid";d.logo="top-center"}
+    brand()
+   }),
+   pick("type","Đây là loại video nào?",[["board","Sinh viên đứng trình bày trước bảng"],["paper","Sinh viên viết lời giải trên giấy"],["slides","Ghi màn hình / trình chiếu slide","Không có webcam vẫn xử lý được; ưu tiên giữ chữ và biểu đồ rõ nét."],["talking_head","Người dẫn / talking-head"],["hybrid","Footage sự kiện kết hợp nhiều nguồn"],["other","Video đời thường, hoạt động CLB hoặc loại khác"]],"",()=>{d.logo=d.type==="slides"?"":"top-center";brand()}),
    pick("output_ratio","Tỷ lệ video đầu ra",[["auto","Tự nhận diện theo footage","Video dọc giữ dọc, video slide ngang giữ ngang."],["vertical","Dọc 9:16","TikTok, Reels, Shorts."],["landscape","Ngang 16:9","Bài giảng, YouTube và screen recording."],["square","Vuông 1:1","Bài đăng feed."]],"Logo được đặt trong safe zone phía trên; kiểm tra lại khi hình có nội dung sát mép."),
    pick("pace","Muốn cắt tới mức nào?",[["full","Giữ trọn nội dung","Chỉ bỏ khoảng lặng từ 4 giây. Đoạn nào có lời nói cũng giữ."],["tight","Cắt gọn","Bỏ cả khoảng lặng ngắn và các câu như “nghe rõ không”, “đợi mình xíu”."]],"Lúc im lặng mà đang viết thì máy tua nhanh, không cắt."),
    h("div",{className:"field"},h("label",{},"Nhận diện Ban Học tập"),h("p",{className:"soft"},"Intro và outro chính thức luôn được thêm vào video. Logo góc video có thể chọn vị trí; slide mặc định không chèn thêm logo."),h("div",{className:"bar"},logo)),
