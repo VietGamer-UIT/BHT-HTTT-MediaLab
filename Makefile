@@ -104,7 +104,7 @@ test-contracts: ensure-venv
 	"$(RUN_PYTHON)" -m pytest tests/contracts/ -v
 
 test-regressions: ensure-venv
-	"$(RUN_PYTHON)" -m pytest -q tests/eval/test_golden_scenario_portability.py tests/contracts/test_runtime_presentation_contract.py tests/contracts/test_theme_text_contrast_contract.py tests/lecture/test_cuts_intelligence.py tests/lecture/test_ingest.py tests/lecture/test_output_profiles.py tests/lecture/test_thumbnail.py tests/lecture/test_reliability_contracts.py tests/video/test_bht_lesson.py
+	"$(RUN_PYTHON)" -m pytest -q tests/eval/test_golden_scenario_portability.py tests/contracts/test_runtime_presentation_contract.py tests/contracts/test_theme_text_contrast_contract.py tests/lecture/test_cuts_intelligence.py tests/lecture/test_ingest.py tests/lecture/test_output_profiles.py tests/lecture/test_thumbnail.py tests/lecture/test_reliability_contracts.py tests/lecture/test_resource_profile.py tests/video/test_bht_lesson.py
 
 # ---- Utilities ----
 
