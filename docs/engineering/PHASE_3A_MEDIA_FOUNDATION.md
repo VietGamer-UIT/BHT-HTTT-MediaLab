@@ -52,7 +52,7 @@ python -m pytest -q tests/lecture/test_media_foundation.py
 The synthetic FFmpeg tests run when both `ffmpeg` and `ffprobe` are available; otherwise those integration tests are skipped. Basic document/image intake does not require a transcription model. For the existing local faster-whisper provider, install the repository's lecture dependency set (`pip install -r requirements-lecture.txt`) and ensure the model is available before opting into transcription. The provider may fetch its model on first use; no model download is initiated by ingestion or inspection.
 
 - Python standard library for orchestration, filesystem safety and subprocess management.
-- FFmpeg/ffprobe for media metadata.
+- ffprobe for audio/video metadata; FFmpeg plus ffprobe are used by the synthetic media integration tests.
 - Pillow for image metadata (optional).
 - Existing faster-whisper provider and its installed local model for transcription (opt-in).
 - Existing pypdf for PDF text-layer inspection (optional).
