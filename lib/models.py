@@ -30,19 +30,30 @@ def models_dir() -> Path:
 WHISPER_REPOS = {"large-v3-turbo": "deepdml/faster-whisper-large-v3-turbo-ct2"}
 
 
-def whisper_model(size: str = "small") -> str:
-    """Path of a local faster-whisper model, downloading it the first time."""
+def whisper_model(size: str = "small", *, download: bool = False) -> str:
+    """Resolve a local faster-whisper model; network download requires explicit opt-in."""
     path = models_dir() / "Whisper" / f"faster-whisper-{size}"
     if not (path / "model.bin").is_file():
+        if not download:
+            raise FileNotFoundError(
+                f"Chưa có Whisper model '{size}' tại {path}. "
+                "Chạy 'python -m lecture doctor --download-models' để tải chủ động."
+            )
         from huggingface_hub import snapshot_download
 
         snapshot_download(WHISPER_REPOS.get(size, f"Systran/faster-whisper-{size}"), local_dir=str(path))
     return str(path)
 
 
-def face_model() -> str:
+def face_model(*, download: bool = False) -> str:
+    """Resolve the local face model; network download requires explicit opt-in."""
     path = models_dir() / "OpenCV" / YUNET_URL.rsplit("/", 1)[1]
     if not path.is_file():
+        if not download:
+            raise FileNotFoundError(
+                f"Chưa có face model tại {path}. "
+                "Chạy 'python -m lecture doctor --download-models' để tải chủ động."
+            )
         path.parent.mkdir(parents=True, exist_ok=True)
         partial = path.with_suffix(".part")
         urllib.request.urlretrieve(YUNET_URL, partial)
