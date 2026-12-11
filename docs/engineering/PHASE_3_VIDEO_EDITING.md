@@ -111,7 +111,7 @@ Overrides are validated and applied before model execution:
 - LECTURE_CPU_THREADS=1..64
 - LECTURE_CHUNK_SECONDS=60..900
 
-The default workflow does not set concurrency above one. GPU is optional; CPU int8 is the safe fallback. Model weights are local after installation/download. A first run may need to download the selected Whisper model; no paid transcription API is used. doctor checks the selected model and system tools and may cause that model to be present locally.
+The default workflow does not set concurrency above one. GPU is optional; CPU int8 is the safe fallback. Privacy/face-detection weights are not preloaded by the normal doctor path; they are only needed when the operator enables hide. Model weights are local after installation/download. A first run may need to download the selected Whisper model; no paid transcription API is used. Auto profile tie-breaking prefers landscape over portrait, then portrait over square, so equal-duration slide/screen sources are not cropped by default. doctor checks the selected model and system tools and may cause that model to be present locally.
 
 ## 5. Intelligent edit proposals
 
