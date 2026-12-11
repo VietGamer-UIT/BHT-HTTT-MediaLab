@@ -8,6 +8,7 @@ are not available.
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any, Optional
@@ -58,10 +59,12 @@ class Transcriber(BaseTool):
             "input_path": {"type": "string", "description": "Path to audio or video file"},
             "model_size": {
                 "type": "string",
-                "enum": ["tiny", "base", "small", "medium", "large-v2", "large-v3"],
+                "enum": ["tiny", "base", "small", "medium", "large-v2", "large-v3", "large-v3-turbo"],
                 "default": "base",
             },
             "language": {"type": "string", "description": "ISO 639-1 language code, or null for auto-detect"},
+            "device": {"type": "string", "enum": ["auto", "cpu"], "default": "auto"},
+            "cpu_threads": {"type": "integer", "minimum": 1, "maximum": 64, "default": 4},
             "diarize": {"type": "boolean", "default": False},
             "output_dir": {"type": "string", "description": "Directory for output files"},
         },
@@ -119,6 +122,12 @@ class Transcriber(BaseTool):
         language = inputs.get("language")
         diarize = inputs.get("diarize", False)
         output_dir = Path(inputs.get("output_dir", input_path.parent))
+        device_mode = str(inputs.get("device", "auto")).strip().casefold()
+        cpu_threads = inputs.get("cpu_threads", 4)
+        if device_mode not in {"auto", "cpu"}:
+            return ToolResult(success=False, error="device must be auto or cpu")
+        if type(cpu_threads) is not int or not 1 <= cpu_threads <= 64:
+            return ToolResult(success=False, error="cpu_threads must be an integer from 1 to 64")
 
         if not input_path.exists():
             return ToolResult(success=False, error=f"Input file not found: {input_path}")
@@ -144,7 +153,7 @@ class Transcriber(BaseTool):
 
             from lib.models import cuda_usable
 
-            if ctranslate2.get_cuda_device_count() > 0 and cuda_usable():
+            if device_mode == "auto" and ctranslate2.get_cuda_device_count() > 0 and cuda_usable():
                 supported = ctranslate2.get_supported_compute_types("cuda")
                 for candidate in ("float16", "int8_float16", "float32"):
                     if candidate in supported:
@@ -160,6 +169,7 @@ class Transcriber(BaseTool):
                 model_size,
                 device=selected_device,
                 compute_type=selected_compute_type,
+                cpu_threads=cpu_threads,
             )
             segments_iter, transcription_info = model.transcribe(
                 str(input_path),
@@ -230,6 +240,8 @@ class Transcriber(BaseTool):
             "device": device,
             "compute_type": compute_type,
             "gpu_fallback_reason": gpu_fallback_reason,
+            "device_mode": device_mode,
+            "cpu_threads": cpu_threads,
         }
 
         # Write transcript JSON
