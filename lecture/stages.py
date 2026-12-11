@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import shutil
+import time
+import uuid
+from pathlib import Path
 from typing import Any
 
 from lecture import publish
@@ -11,6 +14,7 @@ from lecture.cuts import propose_cuts
 from lecture.join import join
 from lecture.project import FAST, FPS, SPEEDS, Project, gated, keeps_from_cuts, stages
 from lecture.render import render
+from lib.observability import write_project_event
 
 # The artifact a person reviews (and may edit) at each gate.
 REVIEWED = {"ingest": "options", "cuts": "cuts", "privacy": "masks", "clips": "clips", "package": "publish"}
@@ -48,25 +52,78 @@ def current(project: Project) -> str | None:
     return next((s for s in stages() if project.status(s) != "completed"), None)
 
 
+def _input_summary(project: Project) -> dict[str, Any]:
+    """Describe source characteristics without recording a source path or filename."""
+    source = project.load("source", {}) or {}
+    try:
+        source_bytes = max(0, int(source.get("size_bytes") or 0))
+    except (TypeError, ValueError):
+        source_bytes = 0
+    items = source.get("items") or []
+    return {
+        "source_extension": Path(str(source.get("path") or "")).suffix.casefold(),
+        "source_bytes": source_bytes,
+        "source_items": len(items) if isinstance(items, list) else 0,
+    }
+
+
 def advance(project: Project, log: Log) -> str | None:
     """Work until a person is needed. Returns the stage waiting, or None when done."""
+    run_id = uuid.uuid4().hex[:16]
+    input_summary = _input_summary(project)
+
+    def event(name: str, stage: str | None, **details: Any) -> None:
+        write_project_event(
+            project.dir, run_id=run_id, project_id=project.slug,
+            module="lecture.stages", event=name, stage=stage,
+            input_summary=input_summary, **details,
+        )
+
     while stage := current(project):
         if project.status(stage) == "awaiting_human":
+            event("stage_awaiting_approval", stage, status="awaiting_human",
+                  next_action="Review the current stage in the local MediaLab review page.")
             return stage
+
+        started = time.monotonic()
         project.mark(stage, "in_progress")
+        event("stage_started", stage, status="in_progress")
         try:
             _prepare(project, stage, log)
-        except Exception:
+        except Exception as exc:
             project.mark(stage, "failed")
+            event(
+                "stage_failed", stage, status="failed",
+                duration_ms=int((time.monotonic() - started) * 1000),
+                error_type=type(exc).__name__,
+                next_action="Inspect the local project error, correct the source or dependency, then retry this stage.",
+            )
             raise
+
         if stage == "privacy" and not project.load("options").get("hide"):
-            # The person already chose "no hiding" in the options they approved at ingest.
             project.mark(stage, "completed", approved=True)
+            event(
+                "stage_completed", stage, status="completed",
+                duration_ms=int((time.monotonic() - started) * 1000),
+                next_action="Privacy masking was disabled by approved ingest options; continue to the next review gate.",
+            )
             continue
+
         if gated(stage):
             project.mark(stage, "awaiting_human")
+            event(
+                "stage_awaiting_approval", stage, status="awaiting_human",
+                duration_ms=int((time.monotonic() - started) * 1000),
+                next_action="Review the generated artifact and approve or reopen this stage.",
+            )
             return stage
+
         project.mark(stage, "completed")
+        event("stage_completed", stage, status="completed",
+              duration_ms=int((time.monotonic() - started) * 1000))
+
+    event("pipeline_completed", None, status="completed",
+          next_action="Inspect the full export package and complete the human publication checklist.")
     return None
 
 

@@ -9,7 +9,7 @@ PIP = "$(RUN_PYTHON)" -m pip
 
 .DEFAULT_GOAL := setup
 
-.PHONY: setup install install-dev install-gpu bootstrap test test-contracts lint clean preflight demo demo-list hyperframes-doctor hyperframes-warm venv ensure-venv
+.PHONY: setup install install-dev install-gpu bootstrap test test-contracts test-regressions lint clean preflight demo demo-list hyperframes-doctor hyperframes-warm venv ensure-venv
 
 # ---- Virtual environment ----
 
@@ -103,6 +103,9 @@ test: ensure-venv
 test-contracts: ensure-venv
 	"$(RUN_PYTHON)" -m pytest tests/contracts/ -v
 
+test-regressions: ensure-venv
+	"$(RUN_PYTHON)" -m pytest -q tests/eval/test_golden_scenario_portability.py tests/contracts/test_runtime_presentation_contract.py tests/contracts/test_theme_text_contrast_contract.py tests/lecture/test_cuts_intelligence.py tests/lecture/test_ingest.py tests/lecture/test_thumbnail.py tests/lecture/test_reliability_contracts.py tests/video/test_bht_lesson.py
+
 # ---- Utilities ----
 
 preflight: ensure-venv
@@ -128,10 +131,9 @@ demo-list: ensure-venv
 	"$(RUN_PYTHON)" render_demo.py --list
 
 lint: ensure-venv
-	"$(RUN_PYTHON)" -m py_compile tools/base_tool.py
-	"$(RUN_PYTHON)" -m py_compile tools/tool_registry.py
-	"$(RUN_PYTHON)" -m py_compile tools/cost_tracker.py
-	"$(RUN_PYTHON)" -m py_compile tools/analysis/composition_validator.py
+	"$(RUN_PYTHON)" -m compileall -q lecture lib/observability.py tools/video/bht_lesson.py
+	"$(RUN_PYTHON)" -m ruff check lecture/project.py lecture/stages.py lib/observability.py tools/video/bht_lesson.py tests/eval/test_golden_scenario_portability.py tests/lecture/test_reliability_contracts.py tests/video/test_bht_lesson.py
+	"$(RUN_PYTHON)" -m mypy
 
 clean:
 	$(BASE_PYTHON) -c "import pathlib, shutil; excluded=[pathlib.Path('$(VENV_DIR)'), pathlib.Path('venv')]; skip=lambda p: any(p == root or root in p.parents for root in excluded); roots=[p for p in pathlib.Path('.').rglob('__pycache__') if not skip(p)]; [shutil.rmtree(p) for p in roots]; files=[p for p in pathlib.Path('.').rglob('*.pyc') if not skip(p)]; [p.unlink() for p in files]"

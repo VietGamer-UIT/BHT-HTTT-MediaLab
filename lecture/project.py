@@ -57,7 +57,8 @@ def probe(path: Path) -> dict[str, Any]:
 def slugify(name: str) -> str:
     text = unicodedata.normalize("NFD", name.lower().replace("đ", "d"))
     text = "".join(c for c in text if not unicodedata.combining(c))
-    return re.sub(r"[^a-z0-9]+", "-", text).strip("-")[:60] or "lecture"
+    slug = re.sub(r"[^a-z0-9]+", "-", text).strip("-")[:60].strip("-")
+    return slug or "lecture"
 
 
 def _save_ingest(project: "Project", info: dict[str, Any]) -> None:
@@ -80,8 +81,14 @@ class Project:
     """One recording. Artifacts are JSON files; stage state is the checkpoints."""
 
     def __init__(self, slug: str):
+        if not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?", slug):
+            raise ValueError("Tên project không hợp lệ. Chỉ dùng chữ thường, số và dấu gạch nối (tối đa 60 ký tự).")
+        root = Path(PROJECTS_DIR).resolve()
+        project_dir = (root / slug).resolve()
+        if project_dir.parent != root:
+            raise ValueError("Thư mục project phải nằm trực tiếp bên trong thư mục projects.")
         self.slug = slug
-        self.dir = PROJECTS_DIR / slug
+        self.dir = project_dir
         self.artifacts = self.dir / "artifacts"
         self.work = self.dir / "work"
         self.renders = self.dir / "renders"
@@ -93,7 +100,7 @@ class Project:
         source = source.resolve()
         if not source.exists():
             raise FileNotFoundError(f"Không thấy file hoặc thư mục: {source}")
-        project = cls(slug or slugify(source.name if source.is_dir() else source.stem))
+        project = cls(slugify(slug) if slug else slugify(source.name if source.is_dir() else source.stem))
         if (project.artifacts / "source.json").is_file():
             saved = project.load("source")
             if Path(saved.get("origin", saved["path"])) != source:
