@@ -86,3 +86,12 @@ modules:
 by the GitHub connector session. The tests are committed but must be executed by
 the branch's CI before Phase 3A can be accepted. No transcription-model quality
 test, Windows/NVIDIA test, real BHT footage test, merge or deployment is claimed.
+
+
+### Phase 3A implementation review follow-up
+
+The first PR #7 review found and corrected a transcription worker argument/scope defect: the diarization flag is now passed explicitly, and the worker receives absolute input paths so changing its working directory cannot break relative inputs. The pipeline now preflights the optional `faster-whisper` dependency, distinguishes a batch with no transcribable audio from a missing provider, persists the manifest after each transcription item, validates finite subtitle timestamps, and emits privacy-conscious job lifecycle logs.
+
+Additional regression coverage was added for worker argument propagation, timeout propagation, missing ASR dependency, document-only jobs, relative input paths, missing ffprobe, scan-only PDFs, optional pypdf absence, missing video streams and symlink-based artifact path traversal.
+
+**Current verification remains pending:** GitHub Actions has not reported a workflow run or status check for the latest Phase 3A head. The GitHub connector cannot execute the Python/FFmpeg test suite in this session. These changes are not evidence of passing tests. No merge, deployment, source-media modification or Phase 3B work was performed.
