@@ -13,7 +13,7 @@
 - PDF support is text-layer extraction/inspection, not OCR. Scan-only PDFs need external OCR or manual text.
 - Transcription is optional in the media foundation; lecture editing uses the configured local Whisper model.
 - Subtitle timing is provider/segment based; exact word alignment/confidence is not guaranteed.
-- Interrupted jobs preserve last manifest/checkpoint, but automatic resume is not implemented for every stage.
+- Interrupted jobs preserve last manifest/checkpoint, but automatic resume is not implemented for every stage. The standard lecture CLI currently requires a local Whisper model for its analyze stage; no-model machines can use ingestion/inspection APIs and BHT Explainer with supplied script/audio or silent mode, but cannot complete the normal lecture edit workflow.
 - Optional Pillow/pypdf/provider dependencies affect metadata completeness.
 
 ## Editing and rendering (Phase 3B)
