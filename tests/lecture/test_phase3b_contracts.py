@@ -117,10 +117,15 @@ def test_stage_clean_does_not_clamp_invalid_cut_points():
         clean(Project(), "cuts", {"cuts": [{"start": 1, "end": 11, "enabled": True}]})
 
 
-def test_slide_and_screen_content_stays_landscape_in_auto_profile():
+def test_slide_and_screen_content_uses_source_orientation_in_auto_profile():
     portrait = [{"kind": "video", "orientation": "portrait", "seconds": 120}]
-    assert output_size(portrait, "auto", "slides") == (1920, 1080)
+    landscape = [{"kind": "video", "orientation": "landscape", "seconds": 120}]
+    square = [{"kind": "video", "orientation": "square", "seconds": 120}]
+    assert output_size(portrait, "auto", "slides") == (1080, 1920)
+    assert output_size(landscape, "auto", "slides") == (1920, 1080)
+    assert output_size(square, "auto", "slides") == (1080, 1080)
     assert output_size(portrait, "vertical", "slides") == (1080, 1920)
+    assert output_size(portrait, "landscape", "slides") == (1920, 1080)
 
 
 def test_nvenc_preference_falls_back_to_cpu_encoder(monkeypatch):
@@ -389,15 +394,15 @@ def test_subtitle_cues_distinguish_asr_estimates_from_human_edits():
     assert human[0]["timestamp_status"] == "human_edited"
 
 
-def test_mixed_orientation_slide_profile_forces_normalization_instead_of_false_passthrough():
+def test_auto_portrait_slide_profile_allows_matching_passthrough_and_normalizes_mismatch():
     portrait = {"kind": "video", "orientation": "portrait", "width": 1080, "height": 1920,
                 "seconds": 60, "sound": True, "hdr": False}
     landscape = {"kind": "video", "orientation": "landscape", "width": 1920, "height": 1080,
                  "seconds": 60, "sound": True, "hdr": False}
     slide_size = output_size([portrait], "auto", "slides")
-    assert slide_size == (1920, 1080)
-    assert not can_passthrough(portrait, slide_size)
-    assert can_passthrough(landscape, slide_size)
+    assert slide_size == (1080, 1920)
+    assert can_passthrough(portrait, slide_size)
+    assert not can_passthrough(landscape, slide_size)
 
 
 

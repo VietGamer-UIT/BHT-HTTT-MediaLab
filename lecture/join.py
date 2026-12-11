@@ -200,54 +200,127 @@ def can_passthrough(item: dict[str, Any], size: tuple[int, int]) -> bool:
     return item.get("orientation") == expected and (item.get("width"), item.get("height")) == size
 
 
-def output_size(
+def resolve_output_profile(
     items: list[dict[str, Any]],
     ratio: str = "auto",
     content_type: str = "auto",
-) -> tuple[int, int]:
-    """Resolve explicit profiles first, then duration-weighted source layout.
+) -> dict[str, Any]:
+    """Resolve the output canvas and describe every fit/padding decision.
 
-    Slide/screen-recording projects default to landscape because cropping a
-    readable slide to portrait is a content loss, not a cosmetic choice.
+    Auto is duration-weighted for every content type, including slides and
+    screen recordings. Sources are fitted inside the canvas; they are never
+    cropped to force a target ratio.
     """
     profiles = {
         "vertical": (1080, 1920),
         "landscape": (1920, 1080),
         "square": (1080, 1080),
     }
-    if ratio in profiles:
-        return profiles[ratio]
-
-    if content_type in {"slides", "screen", "screen_recording", "lecture"}:
-        return profiles["landscape"]
-
-    oriented = [item for item in items if item.get("orientation") in {"portrait", "landscape", "square"}]
-    if not oriented:
-        return profiles["landscape"]
-
+    labels = {"vertical": "9:16", "landscape": "16:9", "square": "1:1"}
     weights = {"portrait": 0.0, "landscape": 0.0, "square": 0.0}
-    for item in oriented:
-        orientation = str(item.get("orientation") or "landscape").strip().casefold()
-        if orientation not in weights:
-            orientation = "landscape"
-        try:
-            seconds = float(item.get("seconds", 1.0))
-        except (TypeError, ValueError):
-            seconds = 0.0
-        if not math.isfinite(seconds) or seconds < 0:
-            seconds = 0.0
-        weights[orientation] += seconds
+    if ratio in profiles:
+        selected = ratio
+        reason = f"Operator chọn thủ công tỷ lệ {labels[selected]}."
+    else:
+        for item in items:
+            orientation = str(item.get("orientation") or "").strip().casefold()
+            width, height = item.get("width"), item.get("height")
+            if orientation not in weights and width and height:
+                orientation = "square" if width == height else "portrait" if height > width else "landscape"
+            if orientation not in weights:
+                continue
+            try:
+                seconds = float(item.get("seconds", 0.0))
+            except (TypeError, ValueError):
+                seconds = 0.0
+            if not math.isfinite(seconds) or seconds < 0:
+                seconds = 0.0
+            weights[orientation] += seconds
 
-    portrait_seconds = weights["portrait"]
-    landscape_seconds = weights["landscape"]
-    square_seconds = weights["square"]
-    if portrait_seconds <= 0 and landscape_seconds <= 0 and square_seconds <= 0:
-        return profiles["landscape"]
-    if portrait_seconds >= landscape_seconds and portrait_seconds >= square_seconds:
-        return profiles["vertical"]
-    if square_seconds > landscape_seconds:
-        return profiles["square"]
-    return profiles["landscape"]
+        # Stable tie-break: landscape, then portrait, then square. A tie is
+        # still surfaced as mixed input so the operator can override Auto.
+        priority = {"landscape": 2, "portrait": 1, "square": 0}
+        if max(weights.values(), default=0.0) <= 0:
+            selected = "landscape"
+            reason = "Không có thời lượng/tỷ lệ nguồn hợp lệ; dùng mặc định 16:9."
+        else:
+            selected_orientation = max(weights, key=lambda value: (weights[value], priority[value]))
+            selected = {"portrait": "vertical", "landscape": "landscape", "square": "square"}[selected_orientation]
+            total = sum(weights.values())
+            share = weights[selected_orientation] / total if total else 0.0
+            reason = (
+                f"Auto chọn {labels[selected]} vì nguồn {selected_orientation} chiếm "
+                f"{weights[selected_orientation]:.1f}s/{total:.1f}s ({share:.0%}) theo tổng thời lượng."
+            )
+
+    width, height = profiles[selected]
+    target_aspect = width / height
+    source_layouts: list[dict[str, Any]] = []
+    for item in items:
+        source_width, source_height = item.get("width"), item.get("height")
+        padding = False
+        if source_width and source_height:
+            try:
+                source_aspect = float(source_width) / float(source_height)
+                padding = not math.isclose(source_aspect, target_aspect, rel_tol=0.005, abs_tol=0.005)
+            except (TypeError, ValueError, ZeroDivisionError):
+                padding = True
+        source_layouts.append({
+            "source_id": item.get("id"),
+            "name": item.get("name"),
+            "orientation": item.get("orientation", "unknown"),
+            "source_width": source_width,
+            "source_height": source_height,
+            "seconds": item.get("seconds", 0.0),
+            "padding_required": padding,
+            "fit_policy": "scale_down_and_pad" if padding else "native_canvas",
+        })
+
+    orientations = {
+        str(item.get("orientation") or "").strip().casefold()
+        for item in items
+        if str(item.get("orientation") or "").strip().casefold() in {"portrait", "landscape", "square"}
+    }
+    warnings = []
+    if len(orientations) > 1:
+        warnings.append(
+            "Project có nhiều orientation nguồn. Auto dùng tổng thời lượng; "
+            "các nguồn khác tỷ lệ sẽ được fit và padding, không crop."
+        )
+    padded = [item for item in source_layouts if item["padding_required"]]
+    if padded:
+        warnings.append(
+            f"{len(padded)} nguồn cần padding/letterbox để vừa canvas {labels[selected]}; "
+            "hãy kiểm tra preview và độ dễ đọc của slide."
+        )
+
+    return {
+        "requested_ratio": ratio,
+        "selected_profile": selected,
+        "ratio": labels[selected],
+        "width": width,
+        "height": height,
+        "content_type": content_type,
+        "reason": reason,
+        "duration_by_orientation": {key: round(value, 3) for key, value in weights.items()}
+        if ratio not in profiles else None,
+        "mixed_orientations": len(orientations) > 1,
+        "padding_required": bool(padded),
+        "padding_source_ids": [item["source_id"] for item in padded],
+        "layout_policy": "fit_pad_no_crop",
+        "source_layouts": source_layouts,
+        "warnings": warnings,
+    }
+
+
+def output_size(
+    items: list[dict[str, Any]],
+    ratio: str = "auto",
+    content_type: str = "auto",
+) -> tuple[int, int]:
+    """Return the canvas dimensions from the shared output-profile decision."""
+    profile = resolve_output_profile(items, ratio, content_type)
+    return profile["width"], profile["height"]
 
 
 def join(project: Project, log: Log) -> None:
@@ -262,7 +335,8 @@ def join(project: Project, log: Log) -> None:
         raise RuntimeError("Chưa chọn video nào để ghép.")
     options = project.load("options", {})
     profile = options.get("output_ratio", "auto")
-    size = output_size(items, profile, options.get("type", "auto"))
+    output_profile = resolve_output_profile(items, profile, options.get("type", "auto"))
+    size = (output_profile["width"], output_profile["height"])
     camera = options.get("type") != "slides"
     key = hashlib.sha256(json.dumps([camera, profile, size, [[i["path"], i["mtime"], i["bytes"]] for i in items]]).encode()).hexdigest()[:16]
     final = project.dir / "join" / "joined.mp4"
@@ -288,8 +362,10 @@ def join(project: Project, log: Log) -> None:
             "source_start": 0.0, "source_end": duration,
             "timeline_start": 0.0, "timeline_end": duration,
             "kind": items[0]["kind"], "orientation": items[0].get("orientation", "unknown"),
+            "padding_applied": output_profile["source_layouts"][0]["padding_required"],
         }]
         project.save("source", {**source, **info, "width": size[0], "height": size[1], "output_ratio": profile,
+                                "output_profile": output_profile,
                                 "path": path, "key": key, "joined": False, "still": [],
                                 "timeline_sources": timeline_sources})
         return
@@ -311,6 +387,7 @@ def join(project: Project, log: Log) -> None:
             "source_start": 0.0, "source_end": frames / FPS,
             "timeline_start": at / FPS, "timeline_end": (at + frames) / FPS,
             "kind": item["kind"], "orientation": item.get("orientation", "unknown"),
+            "padding_applied": output_profile["source_layouts"][n - 1]["padding_required"],
         })
         at += frames
     log("Ghép các file")
@@ -334,6 +411,7 @@ def join(project: Project, log: Log) -> None:
     if abs(info["duration"] - at / FPS) > 0.1:
         raise RuntimeError(f"Bản ghép dài {info['duration']:.2f}s, cần {at / FPS:.2f}s.")
     project.save("source", {**source, **info, "path": str(final), "key": key, "joined": True,
+                            "output_profile": output_profile,
                             "still": still, "timeline_sources": timeline_sources})
 
 
