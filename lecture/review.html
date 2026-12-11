@@ -177,6 +177,7 @@ const VIEWS={
        c.proposal_action&&h("span",{className:"soft num"},` · ${PROPOSAL_ACTION[c.proposal_action]||c.proposal_action}`),
        c.confidence!==undefined&&h("span",{className:"soft num"},` · ${Math.round(c.confidence*100)}% · ${REVIEW_STATUS[c.review_status]||"Chờ duyệt"}`)),
       c.text&&h("div",{className:"soft"},`“${c.text}”`),
+      c.evidence&&h("details",{className:"soft"},h("summary",{},"Bằng chứng phân tích"),h("pre",{},JSON.stringify(c.evidence,null,2))),
       h("div",{className:"bar",style:{margin:"4px 0 0"}},
        timeInput(c.start,v=>{c.start=v;save()},"Từ"),"đến",timeInput(c.end,v=>{c.end=v;save()},"Đến"),
        h("button",{onclick(){skip.checked=false;video.currentTime=Math.max(0,c.start-2);video.play()}},"Nghe đoạn này"),
