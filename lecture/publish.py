@@ -270,8 +270,13 @@ def build_package(project: Project, log: Log) -> Path:
         + ("\n\nCLIP NGẮN\n" + "\n".join(clips) if clips else "") + "\n", encoding="utf-8")
 
     report = project.load("report")
-    checks = report.get("checks", [])
-    problems = report.get("problems", [])
+    checks = list(report.get("checks", []))
+    problems = list(report.get("problems", []))
+    clip_checks = project.load("clip_qa", {}).get("checks", [])
+    checks.extend(clip_checks)
+    problems.extend(item["text"] for item in clip_checks if not item.get("ok") and item.get("text") not in problems)
+    report["checks"], report["problems"] = checks, problems
+    project.save("report", report)
     ready = bool(checks) and all(item.get("ok") is True for item in checks) and not problems
     source = project.load("source")
     assets = []
@@ -309,6 +314,7 @@ def build_package(project: Project, log: Log) -> Path:
             "resolution": f"{thumbnail_size[0]}x{thumbnail_size[1]}",
         },
         "quality": {"checks": checks, "problems": problems},
+        "clip_quality": clip_checks,
         "assets": assets,
     }
     (folder / "media-manifest.json").write_text(
