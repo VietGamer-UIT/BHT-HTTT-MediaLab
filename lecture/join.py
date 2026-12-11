@@ -158,6 +158,8 @@ def _piece(project: Project, item: dict[str, Any], size: tuple[int, int], codec:
 
     key = hashlib.sha256(json.dumps([item["path"], item["mtime"], item["bytes"], size, codec, look, POLISH]).encode()).hexdigest()[:16]
     picture, sound = (project.dir / "join" / f"{key}{ext}" for ext in (".mp4", ".wav"))
+    picture.parent.mkdir(parents=True, exist_ok=True)
+    sound.parent.mkdir(parents=True, exist_ok=True)
     frames = round(item["seconds"] * FPS)
     if not picture.is_file():
         source = ["-loop", "1", "-framerate", FPS] if item["kind"] == "image" else []
