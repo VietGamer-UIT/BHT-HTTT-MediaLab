@@ -185,8 +185,16 @@ def _piece(project: Project, item: dict[str, Any], size: tuple[int, int], codec:
 
 
 
-def output_size(items: list[dict[str, Any]], ratio: str = "auto") -> tuple[int, int]:
-    """Resolve a canvas from the duration-weighted orientation of source videos."""
+def output_size(
+    items: list[dict[str, Any]],
+    ratio: str = "auto",
+    content_type: str = "auto",
+) -> tuple[int, int]:
+    """Resolve explicit profiles first, then duration-weighted source layout.
+
+    Slide/screen-recording projects default to landscape because cropping a
+    readable slide to portrait is a content loss, not a cosmetic choice.
+    """
     profiles = {
         "vertical": (1080, 1920),
         "landscape": (1920, 1080),
@@ -194,6 +202,9 @@ def output_size(items: list[dict[str, Any]], ratio: str = "auto") -> tuple[int, 
     }
     if ratio in profiles:
         return profiles[ratio]
+
+    if content_type in {"slides", "screen", "screen_recording", "lecture"}:
+        return profiles["landscape"]
 
     videos = [item for item in items if item.get("kind") == "video"]
     if not videos:
@@ -236,7 +247,7 @@ def join(project: Project, log: Log) -> None:
         raise RuntimeError("Chưa chọn video nào để ghép.")
     options = project.load("options", {})
     profile = options.get("output_ratio", "auto")
-    size = output_size(items, profile)
+    size = output_size(items, profile, options.get("type", "auto"))
     camera = options.get("type") != "slides"
     key = hashlib.sha256(json.dumps([camera, profile, size, [[i["path"], i["mtime"], i["bytes"]] for i in items]]).encode()).hexdigest()[:16]
     final = project.dir / "join" / "joined.mp4"
