@@ -13,6 +13,7 @@ from typing import Any, Iterable, Optional
 from lib.checkpoint import init_project, read_checkpoint, write_checkpoint
 from lib.paths import PROJECTS_DIR
 from lib.pipeline_loader import load_pipeline
+from lecture.editing_contracts import validate_cut_proposals, validate_keep_timeline
 
 PIPELINE = "lecture-edit"
 FAST = 8  # legacy action='fast' means x8 unless an explicit speed is stored
@@ -20,19 +21,34 @@ SPEEDS = (2, 4, 8)
 FPS = 30  # every cut lands on this grid, so picture and sound stay aligned
 
 
-def run(cmd: list[str], cwd: Optional[Path] = None) -> str:
+PROCESS_TIMEOUT_SECONDS = 4 * 60 * 60
+
+
+def run(
+    cmd: list[str],
+    cwd: Optional[Path] = None,
+    *,
+    timeout: float = PROCESS_TIMEOUT_SECONDS,
+) -> str:
     cmd = [shutil.which(cmd[0]) or cmd[0], *map(str, cmd[1:])]
-    proc = subprocess.run(
-        cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-        stdin=subprocess.DEVNULL,
-    )
+    try:
+        proc = subprocess.run(
+            cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            stdin=subprocess.DEVNULL, timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError(f"{Path(cmd[0]).stem} vượt timeout {timeout:g}s; process đã bị dừng.") from exc
     if proc.returncode != 0:
         raise RuntimeError(f"{Path(cmd[0]).stem} lỗi: {(proc.stderr or proc.stdout)[-1500:]}")
     return proc.stdout
 
 
-def ffmpeg(*args: Any, cwd: Optional[Path] = None) -> None:
-    run(["ffmpeg", "-y", "-v", "error", *args], cwd=cwd)
+def ffmpeg(
+    *args: Any,
+    cwd: Optional[Path] = None,
+    timeout: float = PROCESS_TIMEOUT_SECONDS,
+) -> None:
+    run(["ffmpeg", "-y", "-v", "error", *args], cwd=cwd, timeout=timeout)
 
 
 def probe(path: Path) -> dict[str, Any]:
@@ -45,6 +61,8 @@ def probe(path: Path) -> dict[str, Any]:
         raise ValueError("File cần có cả hình và tiếng.")
     return {
         "duration": float(info["format"]["duration"]),
+        "video_duration": float(video.get("duration") or info["format"]["duration"]),
+        "audio_duration": float(audio.get("duration") or info["format"]["duration"]),
         "width": int(video["width"]),
         "height": int(video["height"]),
         "video_codec": video["codec_name"],
@@ -170,17 +188,27 @@ class Project:
     def reopen(self, stage: str) -> None:
         """Go back to `stage`; it and everything after it must be approved again."""
         names = stages()
+        from lecture.media_manifest import record_stage
+
         for name in reversed(names[names.index(stage):]):
             if self.status(name):
                 self.mark(name, "in_progress")
+                if name == "package":
+                    publish = self.load("publish", {})
+                    if publish:
+                        publish["thumbnail_review_status"] = "pending"
+                        self.save("publish", publish)
+                record_stage(self, name, "in_progress", details={"reopened": True})
 
     # --- timeline ----------------------------------------------------------
 
     def keeps(self) -> list[tuple[int, int, int]]:
         """Kept ranges as (first frame, end frame, speed) of the source, at FPS."""
-        total = int(self.load("source")["duration"] * FPS)
+        duration = float(self.load("source")["duration"])
+        total = int(duration * FPS)
         cuts = self.load("cuts", {"cuts": []})["cuts"]
-        return keeps_from_cuts(total, cuts)
+        validate_cut_proposals(cuts, duration)
+        return validate_keep_timeline(keeps_from_cuts(total, cuts), total)
 
 
 def keep_ranges(total: int, cuts: Iterable[tuple[float, float]]) -> list[tuple[int, int]]:
@@ -261,6 +289,9 @@ def _normalise_fast(fast: Iterable[tuple]) -> list[tuple[int, int, int]]:
 
 def keeps_from_cuts(total: int, cuts: list[dict[str, Any]]) -> list[tuple[int, int, int]]:
     """Build the final timeline. Explicit keep overrides cut/fast; cut wins over fast."""
+    if type(total) is not int or total <= 0:
+        raise ValueError("Timeline duration must be a positive frame count.")
+    validate_cut_proposals(cuts, total / FPS)
     enabled = [cut for cut in cuts if cut.get("enabled", True)]
     removed: list[tuple[int, int]] = []
     overrides: list[tuple[int, int]] = []
@@ -288,7 +319,7 @@ def keeps_from_cuts(total: int, cuts: list[dict[str, Any]]) -> list[tuple[int, i
     normalized_fast = _normalise_fast(fast)
 
     keeps = keep_ranges(total, [(start / FPS, end / FPS) for start, end in removed])
-    return speed_up(keeps, normalized_fast)
+    return validate_keep_timeline(speed_up(keeps, normalized_fast), total)
 
 
 def speed_up(keeps: list[tuple[int, int]], fast: list[tuple]) -> list[tuple[int, int, int]]:

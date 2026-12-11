@@ -158,35 +158,58 @@ def _piece(project: Project, item: dict[str, Any], size: tuple[int, int], codec:
 
     key = hashlib.sha256(json.dumps([item["path"], item["mtime"], item["bytes"], size, codec, look, POLISH]).encode()).hexdigest()[:16]
     picture, sound = (project.dir / "join" / f"{key}{ext}" for ext in (".mp4", ".wav"))
+    picture.parent.mkdir(parents=True, exist_ok=True)
+    sound.parent.mkdir(parents=True, exist_ok=True)
     frames = round(item["seconds"] * FPS)
     if not picture.is_file():
         source = ["-loop", "1", "-framerate", FPS] if item["kind"] == "image" else []
         partial = picture.with_suffix(".part.mp4")
-        ffmpeg(*source, "-i", item["path"], "-map", "0:v:0", "-vf",
-               f"fps={FPS}:start_time=0,{HDR if item['hdr'] else ''}{look}{_finish(*size)},tpad=stop_mode=clone:stop_duration=10",
-               "-frames:v", frames, *_encode(codec), partial)
-        _check_frames(partial, frames)
-        partial.replace(picture)
+        try:
+            ffmpeg(*source, "-i", item["path"], "-map", "0:v:0", "-vf",
+                   f"fps={FPS}:start_time=0,{HDR if item['hdr'] else ''}{look}{_finish(*size)},tpad=stop_mode=clone:stop_duration=10",
+                   "-frames:v", frames, *_encode(codec), partial)
+            _check_frames(partial, frames)
+            partial.replace(picture)
+        finally:
+            partial.unlink(missing_ok=True)
     if not sound.is_file():
         partial = sound.with_suffix(".part.wav")
+        raw = sound.with_suffix(".raw.wav")
         out = ["-ac", "1", "-ar", RATE, "-c:a", "pcm_s16le"]
-        if item["sound"]:
-            raw = sound.with_suffix(".raw.wav")
-            clean_voice(Path(item["path"]), raw)
-            # Every microphone ends at the same speech level; silence stays silent.
-            speech = float(np.percentile(loudness(raw), 90))
-            gain = min(30.0, max(-12.0, -20 - speech)) if speech > -65 else 0.0
-            ffmpeg("-i", raw, "-af", f"volume={gain:.1f}dB,alimiter=limit=0.85:level=0,apad=whole_len={frames * RATE // FPS}", *out, partial)
-            raw.unlink()
-        else:
-            ffmpeg("-f", "lavfi", "-i", f"anullsrc=r={RATE}:cl=mono", "-t", item["seconds"] + 0.1, *out, partial)
-        partial.replace(sound)
+        try:
+            if item["sound"]:
+                clean_voice(Path(item["path"]), raw)
+                # Every microphone ends at the same speech level; silence stays silent.
+                speech = float(np.percentile(loudness(raw), 90))
+                gain = min(30.0, max(-12.0, -20 - speech)) if speech > -65 else 0.0
+                ffmpeg("-i", raw, "-af", f"volume={gain:.1f}dB,alimiter=limit=0.85:level=0,apad=whole_len={frames * RATE // FPS}", *out, partial)
+            else:
+                ffmpeg("-f", "lavfi", "-i", f"anullsrc=r={RATE}:cl=mono", "-t", item["seconds"] + 0.1, *out, partial)
+            partial.replace(sound)
+        finally:
+            partial.unlink(missing_ok=True)
+            raw.unlink(missing_ok=True)
     return picture, sound, frames
 
 
 
-def output_size(items: list[dict[str, Any]], ratio: str = "auto") -> tuple[int, int]:
-    """Resolve a canvas from the duration-weighted orientation of source videos."""
+def can_passthrough(item: dict[str, Any], size: tuple[int, int]) -> bool:
+    """A source can bypass normalization only when its canvas matches the chosen profile."""
+    width, height = size
+    expected = "square" if width == height else "portrait" if height > width else "landscape"
+    return item.get("orientation") == expected and (item.get("width"), item.get("height")) == size
+
+
+def output_size(
+    items: list[dict[str, Any]],
+    ratio: str = "auto",
+    content_type: str = "auto",
+) -> tuple[int, int]:
+    """Resolve explicit profiles first, then duration-weighted source layout.
+
+    Slide/screen-recording projects default to landscape because cropping a
+    readable slide to portrait is a content loss, not a cosmetic choice.
+    """
     profiles = {
         "vertical": (1080, 1920),
         "landscape": (1920, 1080),
@@ -195,12 +218,15 @@ def output_size(items: list[dict[str, Any]], ratio: str = "auto") -> tuple[int, 
     if ratio in profiles:
         return profiles[ratio]
 
-    videos = [item for item in items if item.get("kind") == "video"]
-    if not videos:
+    if content_type in {"slides", "screen", "screen_recording", "lecture"}:
+        return profiles["landscape"]
+
+    oriented = [item for item in items if item.get("orientation") in {"portrait", "landscape", "square"}]
+    if not oriented:
         return profiles["landscape"]
 
     weights = {"portrait": 0.0, "landscape": 0.0, "square": 0.0}
-    for item in videos:
+    for item in oriented:
         orientation = str(item.get("orientation") or "landscape").strip().casefold()
         if orientation not in weights:
             orientation = "landscape"
@@ -236,12 +262,15 @@ def join(project: Project, log: Log) -> None:
         raise RuntimeError("Chưa chọn video nào để ghép.")
     options = project.load("options", {})
     profile = options.get("output_ratio", "auto")
-    size = output_size(items, profile)
+    size = output_size(items, profile, options.get("type", "auto"))
     camera = options.get("type") != "slides"
     key = hashlib.sha256(json.dumps([camera, profile, size, [[i["path"], i["mtime"], i["bytes"]] for i in items]]).encode()).hexdigest()[:16]
     final = project.dir / "join" / "joined.mp4"
     # A lone screen recording is used as-is only when the user selected automatic sizing.
-    alone = not camera and profile == "auto" and len(items) == 1 and items[0]["sound"] and not items[0]["hdr"]
+    alone = (
+        not camera and profile == "auto" and len(items) == 1
+        and items[0]["sound"] and not items[0]["hdr"] and can_passthrough(items[0], size)
+    )
     if source.get("key") == key and (alone or final.is_file()):
         return
     # A new order moves every timestamp, so nothing measured before is valid.
@@ -252,7 +281,17 @@ def join(project: Project, log: Log) -> None:
     project.work.mkdir(parents=True)
     if alone:
         path = items[0]["path"]
-        project.save("source", {**source, **probe(Path(path)), "width": size[0], "height": size[1], "output_ratio": profile, "path": path, "key": key, "joined": False, "still": []})
+        info = probe(Path(path))
+        duration = float(info["duration"])
+        timeline_sources = [{
+            "source_id": items[0]["id"], "source_path": path,
+            "source_start": 0.0, "source_end": duration,
+            "timeline_start": 0.0, "timeline_end": duration,
+            "kind": items[0]["kind"], "orientation": items[0].get("orientation", "unknown"),
+        }]
+        project.save("source", {**source, **info, "width": size[0], "height": size[1], "output_ratio": profile,
+                                "path": path, "key": key, "joined": False, "still": [],
+                                "timeline_sources": timeline_sources})
         return
     final.parent.mkdir(exist_ok=True)
     log("Đo màu và độ sáng")
@@ -260,12 +299,20 @@ def join(project: Project, log: Log) -> None:
     middles = [s["middle"] for s in stats.values() if s]
     target = float(np.median(middles)) if middles else 0.5
     codec, pieces, still, at = encoder(), [], [], 0
+    timeline_sources = []
     for n, item in enumerate(items, 1):
         log(f"Chuẩn hóa {n}/{len(items)}: {item['name']}")
         pieces.append(_piece(project, item, size, codec, correction(stats.get(item["id"]), target)))
+        frames = pieces[-1][2]
         if not item["sound"]:
-            still.append([at / FPS, (at + pieces[-1][2]) / FPS])
-        at += pieces[-1][2]
+            still.append([at / FPS, (at + frames) / FPS])
+        timeline_sources.append({
+            "source_id": item["id"], "source_path": item["path"],
+            "source_start": 0.0, "source_end": frames / FPS,
+            "timeline_start": at / FPS, "timeline_end": (at + frames) / FPS,
+            "kind": item["kind"], "orientation": item.get("orientation", "unknown"),
+        })
+        at += frames
     log("Ghép các file")
     listing, track = project.work / "join.txt", project.work / "join.wav"
     listing.write_text("".join(f"file '{p.as_posix()}'\n" for p, _, _ in pieces), encoding="utf-8")
@@ -276,14 +323,18 @@ def join(project: Project, log: Log) -> None:
             with wave.open(str(sound)) as part:
                 out.writeframes(part.readframes(length).ljust(length * 2, b"\0"))
     partial = final.with_suffix(".part.mp4")
-    ffmpeg("-f", "concat", "-safe", "0", "-i", listing, "-i", track, "-map", "0:v", "-map", "1:a",
-           "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", partial)
-    partial.replace(final)
-    track.unlink()
+    try:
+        ffmpeg("-f", "concat", "-safe", "0", "-i", listing, "-i", track, "-map", "0:v", "-map", "1:a",
+               "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", partial)
+        partial.replace(final)
+    finally:
+        partial.unlink(missing_ok=True)
+        track.unlink(missing_ok=True)
     info = probe(final)
     if abs(info["duration"] - at / FPS) > 0.1:
         raise RuntimeError(f"Bản ghép dài {info['duration']:.2f}s, cần {at / FPS:.2f}s.")
-    project.save("source", {**source, **info, "path": str(final), "key": key, "joined": True, "still": still})
+    project.save("source", {**source, **info, "path": str(final), "key": key, "joined": True,
+                            "still": still, "timeline_sources": timeline_sources})
 
 
 def spare(cuts: list[dict[str, Any]], ranges: list[list[float]]) -> list[dict[str, Any]]:

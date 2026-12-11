@@ -1,3 +1,4 @@
+# Phase 3B baseline and regression checks also run against the Phase 2 integration base.
 name: CI
 
 on:

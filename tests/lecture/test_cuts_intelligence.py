@@ -24,12 +24,18 @@ def test_slide_motion_during_silence_is_kept_instead_of_compressed():
     assert any(c["action"] == "keep" and "animation" in c["reason"].lower() for c in cuts)
 
 
-def test_silent_pauses_without_motion_remain_cut_candidates():
+def test_static_slide_silence_without_motion_is_preserved_for_reading():
     levels = np.array([-80.0] * 300, dtype=np.float32)
 
     cuts = propose(levels, [], [0.0] * 8, step=2.0, gentle=True, preserve_motion=True)
 
-    assert any(c["kind"] == "silence" and c["action"] == "cut" for c in cuts)
+    assert any(
+        c["kind"] == "silence"
+        and c["action"] == "keep"
+        and c["proposal_action"] == "preserve_explanation"
+        and c["review_status"] == "pending"
+        for c in cuts
+    )
 
 
 def test_repeated_sentences_are_suggested_but_disabled_by_default():

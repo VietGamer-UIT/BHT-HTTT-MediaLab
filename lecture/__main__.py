@@ -46,6 +46,25 @@ def free_port(preferred: int) -> int:
     raise RuntimeError("Không còn cổng trống.")
 
 
+def apply_workflow(project, workflow: str | None = None, content_type: str | None = None) -> None:
+    """Apply a local workflow preset before the ingest review gate."""
+    presets = {
+        "talking-head": ("talking_head", "talking_head"),
+        "lecture": ("lecture", "slides"),
+        "clip-factory": ("clip_factory", "talking_head"),
+        "hybrid-event": ("hybrid_event", "hybrid"),
+    }
+    options = project.load("options", {})
+    if workflow:
+        selected = presets[workflow]
+        options["workflow"] = selected[0]
+        if content_type is None:
+            options["type"] = selected[1]
+    if content_type:
+        options["type"] = content_type
+    project.save("options", options)
+
+
 def main() -> int:
     load_env()
     for stream in (sys.stdout, sys.stderr):
@@ -57,9 +76,13 @@ def main() -> int:
     edit.add_argument("--name", help="Tên project, mặc định lấy theo tên file")
     edit.add_argument("--no-browser", action="store_true")
     edit.add_argument("--port", type=int, default=8765)
+    edit.add_argument("--workflow", choices=("talking-head", "lecture", "clip-factory", "hybrid-event"))
+    edit.add_argument("--content-type", choices=("board", "paper", "slides", "other", "talking_head", "hybrid"))
     run = sub.add_parser("run", help="Chạy tới bước cần duyệt rồi dừng, không mở trang")
     run.add_argument("file", type=Path)
     run.add_argument("--name")
+    run.add_argument("--workflow", choices=("talking-head", "lecture", "clip-factory", "hybrid-event"))
+    run.add_argument("--content-type", choices=("board", "paper", "slides", "other", "talking_head", "hybrid"))
     for name, text in (("approve", "Duyệt một bước"), ("reopen", "Mở lại một bước để sửa")):
         p = sub.add_parser(name, help=text)
         p.add_argument("project")
@@ -86,9 +109,12 @@ def main() -> int:
         if args.command == "edit":
             from lecture.server import serve
 
-            serve(Project.create(args.file, args.name), free_port(args.port), not args.no_browser)
+            project = Project.create(args.file, args.name)
+            apply_workflow(project, args.workflow, args.content_type)
+            serve(project, free_port(args.port), not args.no_browser)
         elif args.command == "run":
             project = Project.create(args.file, args.name)
+            apply_workflow(project, args.workflow, args.content_type)
             stage = advance(project, lambda line: print(line, flush=True))
             print(f"Chờ duyệt: {stage} (project {project.slug})" if stage else f"Xong: {project.renders / 'package'}")
         elif args.command == "approve":

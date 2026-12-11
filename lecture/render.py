@@ -7,7 +7,6 @@ import json
 import math
 import os
 import re
-import subprocess
 from fractions import Fraction
 import wave
 from pathlib import Path
@@ -35,7 +34,11 @@ def encoder() -> list[str]:
         "amf": ["-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", "21", "-qp_p", "23"],
         "x264": ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21"],
     }
-    for name in [choice] if choice in options else ["nvenc", "amf", "x264"]:
+    preference = choice if choice in options else None
+    order = ([preference] if preference else []) + [
+        name for name in ("nvenc", "amf", "x264") if name != preference
+    ]
+    for name in order:
         try:
             ffmpeg("-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=0.5", "-pix_fmt", "yuv420p",
                    *options[name], "-f", "null", "-")
@@ -160,9 +163,12 @@ def _render_part(
     if not output.is_file():
         output.parent.mkdir(parents=True, exist_ok=True)
         partial = output.with_suffix(".part.mp4")
-        ffmpeg(*inputs, "-filter_complex", graph, "-map", "[v]", "-frames:v", frames, *_encode(codec), partial)
-        _check_frames(partial, frames)
-        partial.replace(output)
+        try:
+            ffmpeg(*inputs, "-filter_complex", graph, "-map", "[v]", "-frames:v", frames, *_encode(codec), partial)
+            _check_frames(partial, frames)
+            partial.replace(output)
+        finally:
+            partial.unlink(missing_ok=True)
     return output
 
 
@@ -187,9 +193,13 @@ def _card_part(project: Project, kind: str, brand: dict[str, Any], size: tuple[i
     if not output.is_file():
         output.parent.mkdir(parents=True, exist_ok=True)
         partial = output.with_suffix(".part.mp4")
-        ffmpeg("-i", card, "-vf", f"fps={FPS},{_finish(*size)},tpad=stop_mode=clone:stop_duration=2",
-               "-frames:v", frames, *_encode(codec), partial)
-        partial.replace(output)
+        try:
+            ffmpeg("-i", card, "-vf", f"fps={FPS},{_finish(*size)},tpad=stop_mode=clone:stop_duration=2",
+                   "-frames:v", frames, *_encode(codec), partial)
+            _check_frames(partial, frames)
+            partial.replace(output)
+        finally:
+            partial.unlink(missing_ok=True)
     return output, frames
 
 
@@ -201,11 +211,14 @@ def _clean_audio(project: Project) -> Path:
         if not project.load("source").get("joined"):  # joined recordings were cleaned clip by clip
             voice = project.work / "voice.wav"
             clean_voice(project.source, voice)
-        ffmpeg("-i", voice, "-map", "0:a:0", "-ac", "1", "-af",
-               f"aresample={AUDIO_RATE}:async=1:first_pts=0,loudnorm=I=-16:TP=-1.5:LRA=11,aresample={AUDIO_RATE}",
-               "-c:a", "pcm_s16le", partial)
-        (project.work / "voice.wav").unlink(missing_ok=True)
-        partial.replace(path)
+        try:
+            ffmpeg("-i", voice, "-map", "0:a:0", "-ac", "1", "-af",
+                   f"aresample={AUDIO_RATE}:async=1:first_pts=0,loudnorm=I=-16:TP=-1.5:LRA=11,aresample={AUDIO_RATE}",
+                   "-c:a", "pcm_s16le", partial)
+            partial.replace(path)
+        finally:
+            partial.unlink(missing_ok=True)
+            (project.work / "voice.wav").unlink(missing_ok=True)
     return path
 
 
@@ -213,38 +226,43 @@ def _cut_audio(project: Project, keeps: list[tuple[int, int]], cards: dict[str, 
     per_frame = AUDIO_RATE // FPS
     fade = AUDIO_RATE // 100
     output = project.work / "audio_cut.wav"
-    with wave.open(str(_clean_audio(project))) as source, wave.open(str(output), "wb") as out:
-        out.setparams((1, 2, AUDIO_RATE, 0, "NONE", ""))
+    partial = output.with_suffix(".part.wav")
+    try:
+        with wave.open(str(_clean_audio(project))) as source, wave.open(str(partial), "wb") as out:
+            out.setparams((1, 2, AUDIO_RATE, 0, "NONE", ""))
 
-        def chime(kind: str) -> None:
-            if kind in cards:
-                clip = project.work / "chime.wav"
-                seconds = cards[kind] / FPS
-                ffmpeg("-f", "lavfi", "-i", f"aevalsrc={CHIME}:d={seconds}:s={AUDIO_RATE}",
-                       "-c:a", "pcm_s16le", clip)
-                with wave.open(str(clip)) as c:
-                    data = c.readframes(c.getnframes())[: cards[kind] * per_frame * 2]
-                out.writeframes(data.ljust(cards[kind] * per_frame * 2, b"\0"))
+            def chime(kind: str) -> None:
+                if kind in cards:
+                    clip = project.work / "chime.wav"
+                    seconds = cards[kind] / FPS
+                    ffmpeg("-f", "lavfi", "-i", f"aevalsrc={CHIME}:d={seconds}:s={AUDIO_RATE}",
+                           "-c:a", "pcm_s16le", clip)
+                    with wave.open(str(clip)) as c:
+                        data = c.readframes(c.getnframes())[: cards[kind] * per_frame * 2]
+                    out.writeframes(data.ljust(cards[kind] * per_frame * 2, b"\0"))
 
-        chime("intro")
-        for keep in keeps:
-            a, b = keep[:2]
-            if speed_of(keep) > 1:
-                out.writeframes(b"\0" * (frames_of(keep) * per_frame * 2))
-                continue
-            source.setpos(min(a * per_frame, source.getnframes()))
-            left, first = (b - a) * per_frame, True
-            while left:
-                want = min(left, AUDIO_RATE * 60)
-                data = np.frombuffer(source.readframes(want).ljust(want * 2, b"\0"), np.int16).astype(np.float32)
-                if first:
-                    data[:fade] *= np.linspace(0, 1, fade)[: len(data)]
-                if want == left:
-                    data[-fade:] *= np.linspace(1, 0, fade)[-len(data):]
-                out.writeframes(data.astype(np.int16).tobytes())
-                left, first = left - want, False
-        chime("outro")
-    return output
+            chime("intro")
+            for keep in keeps:
+                a, b = keep[:2]
+                if speed_of(keep) > 1:
+                    out.writeframes(b"\0" * (frames_of(keep) * per_frame * 2))
+                    continue
+                source.setpos(min(a * per_frame, source.getnframes()))
+                left, first = (b - a) * per_frame, True
+                while left:
+                    want = min(left, AUDIO_RATE * 60)
+                    data = np.frombuffer(source.readframes(want).ljust(want * 2, b"\0"), np.int16).astype(np.float32)
+                    if first:
+                        data[:fade] *= np.linspace(0, 1, fade)[: len(data)]
+                    if want == left:
+                        data[-fade:] *= np.linspace(1, 0, fade)[-len(data):]
+                    out.writeframes(data.astype(np.int16).tobytes())
+                    left, first = left - want, False
+            chime("outro")
+        partial.replace(output)
+        return output
+    finally:
+        partial.unlink(missing_ok=True)
 
 
 def subtitle_cues(words: list[dict[str, Any]], keeps: list[tuple[int, int]], offset: float) -> list[dict[str, Any]]:
@@ -286,7 +304,16 @@ def _cue(words: list[dict[str, Any]]) -> dict[str, Any]:
         if spaces:
             middle = min(spaces, key=lambda i: abs(i - len(text) / 2))
             text = text[:middle] + "\n" + text[middle + 1:]
-    return {"start": words[0]["s"], "end": words[-1]["e"], "text": text}
+    statuses = {str(word.get("timestamp_status", "asr_estimated")) for word in words}
+    timestamp_status = (
+        "human_edited" if "human_edited" in statuses
+        else "verified" if "verified" in statuses
+        else "asr_estimated"
+    )
+    return {
+        "start": words[0]["s"], "end": words[-1]["e"], "text": text,
+        "timestamp_status": timestamp_status,
+    }
 
 
 def write_srt(cues: list[dict[str, Any]], path: Path) -> None:
@@ -352,9 +379,12 @@ def render(project: Project, log: Log, *, _brand_loader=None) -> None:
     final = project.renders / "final.mp4"
     partial = final.with_suffix(".part.mp4")
     log("Ghép file")
-    ffmpeg("-f", "concat", "-safe", "0", "-i", listing, "-i", sound, "-map", "0:v", "-map", "1:a",
-           "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", partial)
-    partial.replace(final)
+    try:
+        ffmpeg("-f", "concat", "-safe", "0", "-i", listing, "-i", sound, "-map", "0:v", "-map", "1:a",
+               "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", partial)
+        partial.replace(final)
+    finally:
+        partial.unlink(missing_ok=True)
     for stale in set((project.work / "parts").glob("*.mp4")) - set(files):
         stale.unlink()
     offset = cards.get("intro", 0) / FPS
@@ -423,6 +453,11 @@ def check(project: Project, keeps: list, cards: dict[str, int], masks: list, log
     visible = [{"start": t["start"], "end": t["end"], "previews": t["previews"], "x": t["x"], "y": t["y"], "w": t["w"], "h": t["h"]}
                for t in tiles if t["seen"] >= 2]
     source, checks = project.load("source"), verify(project, keeps, cards, log)
+
+    checks.append({
+        "ok": info["size_bytes"] > 0,
+        "text": f"File output có dung lượng {info['size_bytes']} bytes" if info["size_bytes"] > 0 else "File output rỗng",
+    })
 
     expected_width, expected_height = _output_size(source)
     actual_size = (info["width"], info["height"])
