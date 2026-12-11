@@ -376,3 +376,88 @@ def test_mixed_orientation_slide_profile_forces_normalization_instead_of_false_p
     assert slide_size == (1920, 1080)
     assert not can_passthrough(portrait, slide_size)
     assert can_passthrough(landscape, slide_size)
+
+
+
+def test_render_clips_runs_post_render_qa_and_records_results(monkeypatch, tmp_path):
+    class Project:
+        def __init__(self):
+            self.dir = tmp_path
+            self.renders = tmp_path / "renders"
+            self.work = tmp_path / "work"
+            self.renders.mkdir()
+            self.work.mkdir()
+            self.data = {
+                "cues": {"cues": [{"start": 12.0, "end": 14.0, "text": "Xin chào"}]},
+                "clips": {"clips": [{"id": "k1", "start": 10.0, "end": 50.0, "title": "Ví dụ"}]},
+            }
+            self.saved = {}
+
+        def load(self, name, default=None):
+            return self.data.get(name, default)
+
+        def save(self, name, data):
+            self.saved[name] = data
+
+    project = Project()
+    monkeypatch.setattr(publish, "_colors", lambda _: {"background": "#101418", "accent": "#FFB84D", "text": "#FFFFFF"})
+    monkeypatch.setattr(publish, "encoder", lambda: ["-c:v", "libx264"])
+    monkeypatch.setattr(publish, "_ass", lambda path, *args: path.write_text("ASS", encoding="utf-8"))
+    monkeypatch.setattr(
+        publish, "ffmpeg",
+        lambda *args, **kwargs: Path(args[-1]).write_bytes(b"video"),
+    )
+    monkeypatch.setattr(
+        publish, "probe",
+        lambda _: {"duration": 40.0, "video_duration": 40.0, "audio_duration": 40.0,
+                   "width": 1080, "height": 1920, "size_bytes": 1000},
+    )
+    monkeypatch.setattr(
+        publish.subprocess, "run",
+        lambda *args, **kwargs: SimpleNamespace(returncode=0, stderr=""),
+    )
+    publish.render_clips(project, lambda _: None)
+    checks = project.saved["clip_qa"]["checks"]
+    assert checks
+    assert all(check["ok"] for check in checks)
+    assert {check["check"] for check in checks} >= {
+        "file_size", "duration", "resolution_aspect", "audio_video_sync", "subtitle_burn_in", "decode", "black_frames",
+    }
+
+
+def test_clip_qa_failure_is_persisted_before_stage_failure(monkeypatch, tmp_path):
+    class Project:
+        def __init__(self):
+            self.renders = tmp_path / "renders"
+            self.work = tmp_path / "work"
+            self.renders.mkdir()
+            self.work.mkdir()
+            self.data = {
+                "cues": {"cues": []},
+                "clips": {"clips": [{"id": "k1", "start": 0.0, "end": 20.0, "title": "Clip"}]},
+            }
+            self.saved = {}
+
+        def load(self, name, default=None):
+            return self.data.get(name, default)
+
+        def save(self, name, data):
+            self.saved[name] = data
+
+    project = Project()
+    monkeypatch.setattr(publish, "_colors", lambda _: {"background": "#101418", "accent": "#FFB84D", "text": "#FFFFFF"})
+    monkeypatch.setattr(publish, "encoder", lambda: ["-c:v", "libx264"])
+    monkeypatch.setattr(publish, "_ass", lambda path, *args: path.write_text("ASS", encoding="utf-8"))
+    monkeypatch.setattr(publish, "ffmpeg", lambda *args, **kwargs: Path(args[-1]).write_bytes(b"video"))
+    monkeypatch.setattr(
+        publish, "probe",
+        lambda _: {"duration": 18.0, "video_duration": 18.0, "audio_duration": 17.0,
+                   "width": 720, "height": 1280, "size_bytes": 1000},
+    )
+    monkeypatch.setattr(
+        publish.subprocess, "run",
+        lambda *args, **kwargs: SimpleNamespace(returncode=0, stderr=""),
+    )
+    with pytest.raises(RuntimeError, match="Clip QA failed"):
+        publish.render_clips(project, lambda _: None)
+    assert any(not item["ok"] for item in project.saved["clip_qa"]["checks"])
