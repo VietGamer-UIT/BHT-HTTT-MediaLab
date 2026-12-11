@@ -455,6 +455,11 @@ def check(project: Project, keeps: list, cards: dict[str, int], masks: list, log
                for t in tiles if t["seen"] >= 2]
     source, checks = project.load("source"), verify(project, keeps, cards, log)
 
+    checks.append({
+        "ok": info["size_bytes"] > 0,
+        "text": f"File output có dung lượng {info['size_bytes']} bytes" if info["size_bytes"] > 0 else "File output rỗng",
+    })
+
     expected_width, expected_height = _output_size(source)
     actual_size = (info["width"], info["height"])
     checks.append({
