@@ -51,25 +51,41 @@ def _timeline(project: Any) -> list[dict[str, Any]]:
     source = project.load("source", {}) or {}
     duration = float(source.get("duration") or 0)
     path = str(source.get("path") or source.get("origin") or "")
-    source_id = "joined-source" if source.get("joined") else "source-1"
     if duration <= 0 or not path:
         return []
+    source_map = source.get("timeline_sources") or [{
+        "source_id": "source-1", "source_path": path,
+        "source_start": 0.0, "source_end": duration,
+        "timeline_start": 0.0, "timeline_end": duration,
+    }]
+    source_durations = {
+        str(item["source_id"]): float(item["source_end"]) for item in source_map
+    }
     keeps = project.keeps()
-    cursor = 0
+    output_cursor = 0
     segments: list[dict[str, Any]] = []
     for start, end, speed in keeps:
-        output_frames = frames_of((start, end, speed))
-        segments.append({
-            "source_id": source_id,
-            "source_path": path,
-            "source_start": start / FPS,
-            "source_end": end / FPS,
-            "output_start": cursor / FPS,
-            "output_end": (cursor + output_frames) / FPS,
-            "speed": speed,
-        })
-        cursor += output_frames
-    return validate_timeline(segments, {source_id: duration})
+        for item in source_map:
+            item_start = round(float(item["timeline_start"]) * FPS)
+            item_end = round(float(item["timeline_end"]) * FPS)
+            left, right = max(start, item_start), min(end, item_end)
+            if right <= left:
+                continue
+            source_start = float(item["source_start"]) + (left - item_start) / FPS
+            source_end = float(item["source_start"]) + (right - item_start) / FPS
+            segments.append({
+                "source_id": str(item["source_id"]),
+                "source_path": str(item["source_path"]),
+                "source_start": source_start,
+                "source_end": source_end,
+                "output_start": output_cursor / FPS + (left - start) / (FPS * speed),
+                "output_end": output_cursor / FPS + (right - start) / (FPS * speed),
+                "speed": speed,
+                "kind": item.get("kind", "video"),
+                "orientation": item.get("orientation", "unknown"),
+            })
+        output_cursor += frames_of((start, end, speed))
+    return validate_timeline(segments, source_durations)
 
 
 def record_stage(
