@@ -350,3 +350,20 @@ def test_academic_formula_and_section_transition_are_preserved():
     assert {item["kind"] for item in preserved} == {"explanation", "section"}
     assert all(item["action"] == "keep" for item in preserved)
     assert all(item["review_status"] == "pending" for item in preserved)
+
+
+
+def test_subtitle_cues_distinguish_asr_estimates_from_human_edits():
+    keeps = [(0, 300, 1)]
+    asr = render.subtitle_cues(
+        [{"w": " Xin", "s": 0.1, "e": 0.3, "p": 0.9},
+         {"w": " chào.", "s": 0.3, "e": 0.6, "p": 0.9}],
+        keeps, 0.0,
+    )
+    human = render.subtitle_cues(
+        [{"w": " Xin", "s": 0.1, "e": 0.3, "p": 0.9, "timestamp_status": "human_edited"},
+         {"w": " chào.", "s": 0.3, "e": 0.6, "p": 0.9, "timestamp_status": "human_edited"}],
+        keeps, 0.0,
+    )
+    assert asr[0]["timestamp_status"] == "asr_estimated"
+    assert human[0]["timestamp_status"] == "human_edited"
