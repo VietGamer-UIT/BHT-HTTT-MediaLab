@@ -25,6 +25,7 @@ from lecture.ingest import (
 
 VIDEO = {".mp4", ".mov", ".mkv", ".avi", ".m4v", ".webm", ".mts", ".m2ts", ".ts", ".wmv", ".3gp", ".flv", ".mpg", ".mpeg"}
 IMAGE = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".heic"}
+AUDIO = {".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".wma"}
 IMAGE_SECONDS = 5.0
 RATE = 48000
 STAMP = re.compile(r"(20\d\d)[-_.]?(\d\d)[-_.]?(\d\d)[-_ T.]*(\d\d)[-_.:h]?(\d\d)[-_.:m]?(\d\d)")
@@ -52,6 +53,7 @@ def _taken(path: Path, tags: dict[str, str]) -> tuple[float, str]:
 def scan_folder(folder: Path) -> dict[str, Any]:
     """Inventory media and script documents without mixing generated exports in."""
     items: list[dict[str, Any]] = []
+    audio_assets: list[dict[str, Any]] = []
     documents: list[dict[str, Any]] = []
     skipped, seen, inventory = [], set(), []
     paths = sorted(folder.rglob("*")) if folder.is_dir() else [folder]
@@ -78,6 +80,45 @@ def scan_folder(folder: Path) -> dict[str, Any]:
                 })
             except ValueError as exc:
                 skipped.append(f"{name}: không đọc được kịch bản ({exc})")
+            continue
+
+        if suffix in AUDIO:
+            if is_generated_output_path(name):
+                skipped.append(f"{name}: nằm trong thư mục đầu ra, không tự nhập")
+                continue
+            inventory.append({"name": name, "bytes": size, "mtime_ns": path.stat().st_mtime_ns})
+            with path.open("rb") as stream:
+                fingerprint = hashlib.sha256(stream.read(1 << 20)).hexdigest()
+            mark = (size, fingerprint)
+            if mark in seen:
+                skipped.append(f"{name}: trùng với file khác")
+                continue
+            try:
+                info = json.loads(run([
+                    "ffprobe", "-v", "error", "-print_format", "json",
+                    "-show_streams", "-show_format", str(path),
+                ]))
+                audio_stream = next(s for s in info["streams"] if s["codec_type"] == "audio")
+                seconds = float(info["format"]["duration"])
+                if not math.isfinite(seconds) or seconds < 0.5:
+                    raise ValueError("duration")
+            except (RuntimeError, StopIteration, KeyError, TypeError, ValueError):
+                skipped.append(f"{name}: không đọc được audio")
+                continue
+            seen.add(mark)
+            audio_assets.append({
+                "id": f"a{len(audio_assets) + 1}",
+                "name": name,
+                "kind": "audio",
+                "path": str(path),
+                "seconds": round(seconds, 3),
+                "bytes": size,
+                "mtime_ns": path.stat().st_mtime_ns,
+                "fingerprint": fingerprint,
+                "codec": audio_stream.get("codec_name"),
+                "sample_rate": int(audio_stream.get("sample_rate") or 0),
+                "channels": int(audio_stream.get("channels") or 0),
+            })
             continue
 
         kind = "video" if suffix in VIDEO else "image" if suffix in IMAGE else None
@@ -120,8 +161,8 @@ def scan_folder(folder: Path) -> dict[str, Any]:
             **classification,
         })
 
-    if not any(i["kind"] == "video" for i in items):
-        raise ValueError(f"Không thấy video nguồn nào đọc được trong: {folder}")
+    if not items:
+        raise ValueError(f"Không thấy video hoặc ảnh nguồn nào đọc được trong: {folder}")
 
     apply_batch_classification(items)
     numbers = [NUMBER.match(Path(i["name"]).name) for i in items]
@@ -132,15 +173,15 @@ def scan_folder(folder: Path) -> dict[str, Any]:
     for n, item in enumerate(items, 1):
         item["id"] = f"f{n}"
 
-    height = min(1080, max(720, max(i["lines"] for i in items if i["kind"] == "video"))) // 2 * 2
+    height = min(1080, max(720, max(i["lines"] for i in items))) // 2 * 2
     return {
         "ingest_schema": INGEST_SCHEMA_VERSION,
         "inventory_signature": inventory_signature(inventory),
         "path": str(folder), "origin": str(folder), "items": items,
-        "documents": documents, "skipped": skipped,
+        "documents": documents, "audio_assets": audio_assets, "skipped": skipped,
         "duration": sum(i["seconds"] for i in items),
         "width": round(height * 16 / 9 / 2) * 2, "height": height,
-        "size_bytes": sum(i["bytes"] for i in items),
+        "size_bytes": sum(i["bytes"] for i in items) + sum(a["bytes"] for a in audio_assets),
     }
 
 def chosen(project: Project) -> list[dict[str, Any]]:
@@ -195,7 +236,7 @@ def output_size(items: list[dict[str, Any]], ratio: str = "auto") -> tuple[int, 
     if ratio in profiles:
         return profiles[ratio]
 
-    videos = [item for item in items if item.get("kind") == "video"]
+    videos = [item for item in items if item.get("kind") in {"video", "image"}]
     if not videos:
         return profiles["landscape"]
 
@@ -217,11 +258,12 @@ def output_size(items: list[dict[str, Any]], ratio: str = "auto") -> tuple[int, 
     square_seconds = weights["square"]
     if portrait_seconds <= 0 and landscape_seconds <= 0 and square_seconds <= 0:
         return profiles["landscape"]
-    if portrait_seconds >= landscape_seconds and portrait_seconds >= square_seconds:
+    # Stable tie-break: portrait first, then landscape, then square.
+    if portrait_seconds >= max(landscape_seconds, square_seconds):
         return profiles["vertical"]
-    if square_seconds > landscape_seconds:
-        return profiles["square"]
-    return profiles["landscape"]
+    if landscape_seconds >= square_seconds:
+        return profiles["landscape"]
+    return profiles["square"]
 
 
 def join(project: Project, log: Log) -> None:
