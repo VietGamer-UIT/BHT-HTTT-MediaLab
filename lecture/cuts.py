@@ -261,11 +261,12 @@ def keep_writing(project: Project, cuts: list[dict[str, Any]]) -> None:
         if cut.get("action") == "keep":
             continue
         if cut["kind"] == "silence" and cut["enabled"] and cut["end"] - cut["start"] >= GENTLE_SILENCE - 1.2:
-            if ink(project, cut["start"], cut["end"] - 0.2) >= WRITING_PIXELS:
+            motion_pixels = ink(project, cut["start"], cut["end"] - 0.2)
+            if motion_pixels >= WRITING_PIXELS:
                 cut.update(action="fast", reason="Im lặng nhưng đang viết: tua nhanh",
                            proposal_action="shorten", confidence=0.91,
                            source_evidence={**cut.get("source_evidence", {}),
-                                            "visual_motion_pixels": ink(project, cut["start"], cut["end"] - 0.2),
+                                            "visual_motion_pixels": motion_pixels,
                                             "visual_motion_threshold": WRITING_PIXELS,
                                             "writing_motion_preserved": True})
 
