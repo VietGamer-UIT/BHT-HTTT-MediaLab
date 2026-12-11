@@ -57,14 +57,14 @@ def _transcribe_child(source: Path, output_dir: Path, timeout: float, language: 
         "p=json.load(sys.stdin); "
         "h=glossary_hotwords(script_text=p.get('script_text','')); "
         "r=Transcriber().execute({'input_path':p['source'],'output_dir':p['output_dir'],"
-        "'language':p['language'],'model_size':'base','diarize':False,'hotwords':h}); "
+        "'language':p['language'],'model_size':'base','diarize':p.get('diarize',False),'hotwords':h}); "
         "print(json.dumps({'success':r.success,'data':r.data,'error':r.error},ensure_ascii=False,default=str))"
     )
     proc = subprocess.run(
         [sys.executable, "-c", code],
         input=json.dumps({
             "source": str(source), "output_dir": str(output_dir),
-            "language": language, "script_text": script_text,
+            "language": language, "script_text": script_text, "diarize": diarize,
         }, ensure_ascii=False),
         text=True, encoding="utf-8", errors="replace", capture_output=True,
         timeout=timeout, cwd=Path(__file__).resolve().parents[1],
@@ -89,6 +89,7 @@ def run_media_job(
     transcription_timeout: float = 1800.0,
     ffprobe_timeout: float = 20.0,
     language: str = "vi",
+    diarize: bool = False,
 ) -> dict[str, Any]:
     """Process each input independently and persist atomic progress/status updates."""
     if not inputs:
@@ -147,6 +148,8 @@ def run_media_job(
     manifest["stages"]["inspect"] = {"status": manifest["inspection"]["status"]}
     if transcribe:
         manifest["transcription"]["status"] = "running"
+        manifest["transcription"]["language"] = language
+        manifest["transcription"]["diarization_requested"] = diarize
         script_context = "\n".join(script_context_parts)
         for index, result in enumerate(manifest["inspection"]["results"]):
             if result["status"] != "ok" or result["kind"] not in {"audio", "video"}:
@@ -161,7 +164,7 @@ def run_media_job(
                 with tempfile.TemporaryDirectory(prefix=f"worker-{index:03d}-", dir=transcript_dir) as worker:
                     data = _transcribe_child(
                         Path(result["path"]), Path(worker), transcription_timeout,
-                        language, script_context,
+                        language, script_context, diarize,
                     )
                 stem = f"{index:03d}-" + Path(result["path"]).stem
                 json_path = safe_artifact_path(root, f"transcripts/{stem}.json")
