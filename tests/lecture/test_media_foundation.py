@@ -55,7 +55,7 @@ def test_manifest_validation_and_atomic_save(tmp_path):
     assert json.loads(path.read_text(encoding="utf-8"))["job_id"] == data["job_id"]
 
 
-@pytest.mark.parametrize("candidate", ["../outside.txt", "/tmp/outside.txt", "nested/../../escape"])
+@pytest.mark.parametrize("candidate", ["../outside.txt", "/tmp/outside.txt", "nested/../../escape", "C:/outside.txt"])
 def test_artifact_path_traversal_is_rejected(tmp_path, candidate):
     with pytest.raises(ValueError):
         safe_artifact_path(tmp_path / "job", candidate)
@@ -93,3 +93,5 @@ def test_multi_input_failure_isolated_and_manifest_saved(tmp_path):
     assert manifest["status"] == "partial"
     assert len(manifest["inspection"]["results"]) == 2
     assert (tmp_path / "job" / "manifest.json").is_file()
+    assert (tmp_path / "job" / "documents" / "000-notes.txt").read_text(encoding="utf-8") == "Xin chào"
+    assert any(item["type"] == "document_text" for item in manifest["artifacts"])
