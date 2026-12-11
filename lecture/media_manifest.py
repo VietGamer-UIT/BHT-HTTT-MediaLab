@@ -159,7 +159,8 @@ def record_stage(
         problems = report.get("problems", [])
         manifest["qa"] = {
             "status": (
-                "passed" if checks and all(check.get("ok") is True for check in checks) and not problems
+                "failed" if status == "failed"
+                else "passed" if checks and all(check.get("ok") is True for check in checks) and not problems
                 else "needs_review" if checks or problems else "not_run"
             ),
             "checks": checks,
