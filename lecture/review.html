@@ -163,7 +163,7 @@ const VIEWS={
    head.textContent="Rút ngắn "+span(shortened)+" trong "+span(totalFrames/30)+", còn "+span(outputFrames/30)+".";
   }
   let kind="all",sel;
-  const KIND={silence:"Khoảng lặng",waiting:"Chờ, giải lao",technical:"Lỗi kỹ thuật",retake:"Câu có thể bị lặp",cta:"CTA có thể bị lặp",manual:"Tự thêm"};
+  const KIND={silence:"Khoảng lặng",waiting:"Chờ, giải lao",technical:"Lỗi kỹ thuật",retake:"Câu có thể bị lặp",cta:"CTA có thể bị lặp",explanation:"Giải thích học thuật",section:"Chuyển phần",manual:"Tự thêm"};
   const PROPOSAL_ACTION={keep:"Giữ",cut_candidate:"Đề xuất cắt",shorten:"Rút ngắn",review:"Cần xem lại",preserve_animation:"Giữ chuyển động",preserve_explanation:"Giữ phần giải thích"};
   const REVIEW_STATUS={pending:"Chờ duyệt",approved:"Đã duyệt",rejected:"Đã từ chối"};
   const choices=[["keep","Giữ nguyên x1"],["cut","Cắt bỏ"],["fast:2","Tua nhanh x2"],["fast:4","Tua nhanh x4"],["fast:8","Tua nhanh x8"]];
