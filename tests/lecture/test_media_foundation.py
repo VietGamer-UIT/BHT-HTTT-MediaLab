@@ -95,3 +95,13 @@ def test_multi_input_failure_isolated_and_manifest_saved(tmp_path):
     assert (tmp_path / "job" / "manifest.json").is_file()
     assert (tmp_path / "job" / "documents" / "000-notes.txt").read_text(encoding="utf-8") == "Xin chào"
     assert any(item["type"] == "document_text" for item in manifest["artifacts"])
+
+
+def test_job_refuses_to_overwrite_existing_directory(tmp_path):
+    job = tmp_path / "existing"
+    job.mkdir()
+    marker = job / "keep.txt"
+    marker.write_text("preserve", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        run_media_job([marker], job)
+    assert marker.read_text(encoding="utf-8") == "preserve"
