@@ -101,8 +101,8 @@ def run_media_job(
         raise FileExistsError(f"Job directory is not empty; refusing to overwrite existing data: {root}")
     manifest = new_manifest([str(item) for item in inputs])
     manifest["status"] = "running"
-    manifest["ingestion"]["status"] = "completed"
-    manifest["stages"]["ingest"] = {"status": "completed"}
+    manifest["ingestion"]["status"] = "running"
+    manifest["stages"]["ingest"] = {"status": "running"}
     manifest["tool_versions"]["python"] = sys.version.split()[0]
     ffprobe = shutil.which("ffprobe")
     if ffprobe:
@@ -144,6 +144,12 @@ def run_media_job(
                 "path": doc_path.relative_to(root).as_posix(), "type": "document_text"
             })
         save_manifest(root, manifest)
+    intake_status = (
+        "completed" if all(item["status"] == "ok" for item in manifest["inspection"]["results"])
+        else "partial" if any_ok else "failed"
+    )
+    manifest["ingestion"]["status"] = intake_status
+    manifest["stages"]["ingest"] = {"status": intake_status}
     manifest["inspection"]["status"] = "completed" if any_ok else "failed"
     manifest["stages"]["inspect"] = {"status": manifest["inspection"]["status"]}
     if transcribe:
@@ -215,8 +221,11 @@ def run_media_job(
             "completed" if statuses and all(s == "completed" for s in statuses)
             else "partial" if "completed" in statuses else "failed"
         )
+    if not transcribe:
+        manifest["stages"]["transcribe"] = {"status": "not_requested"}
     manifest["stages"]["normalize_artifacts"] = {"status": "completed"}
     manifest["stages"]["validate"] = {"status": "completed"}
+    manifest["stages"]["save_manifest"] = {"status": "completed"}
     manifest["status"] = (
         "completed" if any_ok and not manifest["errors"]
         else "partial" if any_ok else "failed"
