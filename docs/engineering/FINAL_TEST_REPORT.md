@@ -1,8 +1,8 @@
 # MediaLab — Final Test & Acceptance Report
 
-**Report date:** 2026-12-11  
-**Classification:** Beta / controlled pilot — **not Production-ready**.  
-**Main inspected:** `60c8e480aa332a1da2081b22a94adfcfc95b766b`.  
+**Report date:** 2026-12-11
+**Classification:** Beta / controlled pilot — **not Production-ready**.
+**Main inspected:** `60c8e480aa332a1da2081b22a94adfcfc95b766b`.
 **Main CI:** [run 48791816098](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48791816098) — Success.
 
 This report distinguishes the merged `main` baseline, Phase 5 candidate PR CI, synthetic media checks and real-world pilot evidence. Phase 5 PRs are stacked and have not been merged to `main`.
