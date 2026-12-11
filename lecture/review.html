@@ -164,6 +164,8 @@ const VIEWS={
   }
   let kind="all",sel;
   const KIND={silence:"Khoảng lặng",waiting:"Chờ, giải lao",technical:"Lỗi kỹ thuật",retake:"Câu có thể bị lặp",cta:"CTA có thể bị lặp",manual:"Tự thêm"};
+  const PROPOSAL_ACTION={keep:"Giữ",cut_candidate:"Đề xuất cắt",shorten:"Rút ngắn",review:"Cần xem lại",preserve_animation:"Giữ chuyển động",preserve_explanation:"Giữ phần giải thích"};
+  const REVIEW_STATUS={pending:"Chờ duyệt",approved:"Đã duyệt",rejected:"Đã từ chối"};
   const choices=[["keep","Giữ nguyên x1"],["cut","Cắt bỏ"],["fast:2","Tua nhanh x2"],["fast:4","Tua nhanh x4"],["fast:8","Tua nhanh x8"]];
   function draw(){
    list.replaceChildren(...d.cuts.filter(c=>kind==="all"||(kind==="off"?!c.enabled:c.kind===kind)).map(c=>{
@@ -171,7 +173,9 @@ const VIEWS={
     const row=h("div",{className:"item"+(c.enabled?"":" off")},
      h("input",{type:"checkbox",checked:c.enabled,"aria-label":"Áp dụng xử lý cho đoạn này",onchange(e){c.enabled=e.target.checked;row.classList.toggle("off",!c.enabled);save()}}),
      h("div",{className:"grow"},
-      h("div",{},c.reason,h("span",{className:"soft num"},` (${span(c.end-c.start)})`)),
+      h("div",{},c.reason,h("span",{className:"soft num"},` (${span(c.end-c.start)})`),
+       c.proposal_action&&h("span",{className:"soft num"},` · ${PROPOSAL_ACTION[c.proposal_action]||c.proposal_action}`),
+       c.confidence!==undefined&&h("span",{className:"soft num"},` · ${Math.round(c.confidence*100)}% · ${REVIEW_STATUS[c.review_status]||"Chờ duyệt"}`)),
       c.text&&h("div",{className:"soft"},`“${c.text}”`),
       h("div",{className:"bar",style:{margin:"4px 0 0"}},
        timeInput(c.start,v=>{c.start=v;save()},"Từ"),"đến",timeInput(c.end,v=>{c.end=v;save()},"Đến"),
