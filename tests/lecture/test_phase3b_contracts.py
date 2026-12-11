@@ -501,3 +501,29 @@ def test_options_review_preserves_workflow_and_accepts_hybrid_and_talking_head()
     assert hybrid["workflow"] == "hybrid_event" and hybrid["type"] == "hybrid"
     with pytest.raises(ValueError, match="Workflow"):
         clean(Project(), "options", {"type": "slides", "workflow": "invalid"})
+
+
+
+def test_publish_review_keeps_thumbnail_fallback_reason_and_pending_state():
+    class Project:
+        def load(self, name, default=None):
+            if name == "source":
+                return {"duration": 60.0}
+            if name == "report":
+                return {"duration": 60.0}
+            return default
+
+    result = clean(Project(), "publish", {
+        "title": "Bài học", "description": "Mô tả", "hashtags": [],
+        "chapters": [{"time": 0, "title": "Mở đầu"}],
+        "thumbnail_time": 12.0,
+        "thumbnail_candidates": [{
+            "time": 12.0, "score": 0.0, "fallback": True,
+            "reason": "Không có frame vượt ngưỡng.", "review_status": "pending",
+        }],
+    })
+    candidate = result["thumbnail_candidates"][0]
+    assert candidate["fallback"] is True
+    assert candidate["reason"] == "Không có frame vượt ngưỡng."
+    assert candidate["review_status"] == "pending"
+    assert candidate["approved"] is False
