@@ -16,6 +16,7 @@ from lecture.join import join
 from lecture.project import FAST, FPS, SPEEDS, Project, gated, keeps_from_cuts, stages
 from lecture.render import render
 from lib.observability import write_project_event
+from lecture.manifest import build_delivery_manifest, update_job_manifest
 
 # The artifact a person reviews (and may edit) at each gate.
 REVIEWED = {"ingest": "options", "cuts": "cuts", "privacy": "masks", "clips": "clips", "package": "publish"}
@@ -79,6 +80,14 @@ def advance(project: Project, log: Log) -> str | None:
             module="lecture.stages", event=name, stage=stage,
             input_summary=input_summary, **details,
         )
+        status = details.get("status")
+        update_job_manifest(
+            project,
+            run_id=run_id,
+            active_stage=stage,
+            status=str(status or name),
+            error_type=details.get("error_type"),
+        )
 
     while stage := current(project):
         if project.status(stage) == "awaiting_human":
@@ -137,8 +146,15 @@ def approve(project: Project, stage: str, log: Log = print) -> None:
     if stage == "ingest" and not project.load("options").get("consent"):
         raise ValueError("Cần xác nhận người xuất hiện trong video đã đồng ý cho đăng.")
     if stage == "package":
-        publish.build_package(project, log)  # the text may have changed during review
+        publish.build_package(project, log)  # rebuild after any metadata edits made during review
     project.mark(stage, "completed", approved=True)
+    update_job_manifest(
+        project,
+        active_stage=stage,
+        status="approved" if stage == "package" else "running",
+    )
+    if stage == "package" and (project.renders / "package").is_dir():
+        build_delivery_manifest(project, project.renders / "package")
 
 
 def clean(project: Project, name: str, data: dict[str, Any], *, reviewed: bool = False) -> dict[str, Any]:
