@@ -15,7 +15,7 @@ from lecture.editing_contracts import (
     validate_keep_timeline,
     validate_timeline,
 )
-from lecture.join import output_size
+from lecture.join import can_passthrough, output_size
 from lecture.media_manifest import record_stage
 from lecture.project import keeps_from_cuts, run
 from lecture.stages import clean
@@ -367,3 +367,12 @@ def test_subtitle_cues_distinguish_asr_estimates_from_human_edits():
     )
     assert asr[0]["timestamp_status"] == "asr_estimated"
     assert human[0]["timestamp_status"] == "human_edited"
+
+
+def test_mixed_orientation_slide_profile_forces_normalization_instead_of_false_passthrough():
+    portrait = {"kind": "video", "orientation": "portrait", "seconds": 60, "sound": True, "hdr": False}
+    landscape = {"kind": "video", "orientation": "landscape", "seconds": 60, "sound": True, "hdr": False}
+    slide_size = output_size([portrait], "auto", "slides")
+    assert slide_size == (1920, 1080)
+    assert not can_passthrough(portrait, slide_size)
+    assert can_passthrough(landscape, slide_size)
