@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 
 from lecture.analyze import loudness, quiet_level, sentences, speech_wav
+from lecture.editing_contracts import edit_proposal
 from lecture.join import spare
 from lecture.project import Project
 
@@ -68,10 +69,39 @@ def propose(
     starts = np.array([w["s"] for w in words])
     duration = len(level) * WINDOW
 
-    def add(start: float, end: float, kind: str, reason: str, enabled: bool, text: str = "") -> None:
+    def add(
+        start: float,
+        end: float,
+        kind: str,
+        reason: str,
+        enabled: bool,
+        text: str = "",
+        *,
+        proposal_action: str | None = None,
+        confidence: float = 0.6,
+        evidence: dict[str, Any] | None = None,
+        timeline_action: str = "cut",
+    ) -> None:
         if end - start >= 1 / 3:
-            cuts.append({"start": round(max(0, start), 2), "end": round(end, 2), "kind": kind, "reason": reason,
-                         "enabled": enabled, "text": text, "action": "cut"})
+            proposal_kind = proposal_action or (
+                "review" if kind in {"retake", "cta"} or not enabled else "cut_candidate"
+            )
+            record = edit_proposal(
+                max(0.0, start), end, proposal_kind, reason,
+                confidence=confidence,
+                evidence={
+                    "rule": kind,
+                    "transcript_excerpt": text[:240],
+                    **(evidence or {}),
+                },
+                review_status="pending",
+            )
+            cuts.append({
+                "start": record["start"], "end": record["end"], "kind": kind, "reason": reason,
+                "enabled": enabled, "text": text, "action": timeline_action,
+                "proposal_action": record["action"], "confidence": record["confidence"],
+                "evidence": record["evidence"], "review_status": record["review_status"],
+            })
 
     for a, b in quiet_runs(level, GENTLE_SILENCE if gentle else MIN_SILENCE):
         # A word recognised inside the stretch means quiet speech: leave it alone.
@@ -83,15 +113,31 @@ def propose(
         active = [v for v in changed[int(a / step) + 1: int(b / step)] if v > 0.015]
         active_ratio = len(active) / max(1.0, (b - a) / step)
         if preserve_motion and b - a > 3 and active_ratio >= 0.08:
-            add(start, end, "silence", "Slide/animation vẫn thay đổi trong lúc im lặng: giữ nguyên chuyển động", True)
-            cuts[-1]["action"] = "keep"
+            add(
+                start, end, "silence", "Slide/animation vẫn thay đổi trong lúc im lặng: giữ nguyên chuyển động",
+                True, proposal_action="preserve_animation", confidence=0.95,
+                evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
+                timeline_action="keep",
+            )
         elif b - a > 8 and len(active) >= max(2, 0.15 * (b - a) / step):
-            add(start, end, "silence", "Im lặng nhưng hình đang thay đổi: tua nhanh", True)
-            cuts[-1]["action"] = "fast"
+            add(
+                start, end, "silence", "Im lặng nhưng hình đang thay đổi: tua nhanh", True,
+                proposal_action="shorten", confidence=0.78,
+                evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
+                timeline_action="fast",
+            )
         elif b - a >= 60:
-            add(start, end, "waiting", "Im lặng dài: chờ hoặc giải lao", True)
+            add(
+                start, end, "waiting", "Im lặng dài: chờ hoặc giải lao", True,
+                proposal_action="cut_candidate", confidence=0.72,
+                evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
+            )
         else:
-            add(start, end, "silence", "Khoảng lặng", True)
+            add(
+                start, end, "silence", "Khoảng lặng", True,
+                proposal_action="cut_candidate", confidence=0.62,
+                evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
+            )
 
     lines = sentences(words)
     for line in lines:
@@ -103,7 +149,12 @@ def propose(
         ):
             if found:
                 note = reason if short else reason + ", nhưng câu dài: nghe lại trước khi cắt"
-                add(line["start"] - 0.05, line["end"] + 0.1, kind, note, short and not gentle, line["text"])
+                add(
+                    line["start"] - 0.05, line["end"] + 0.1, kind, note, short and not gentle, line["text"],
+                    proposal_action="cut_candidate" if short and not gentle else "review",
+                    confidence=0.78 if short and not gentle else 0.45,
+                    evidence={"matched_rule": "technical" if kind == "technical" else "waiting_or_break"},
+                )
                 break
 
     # A few words alone between two long silences are usually "nghe rõ không", even
@@ -114,11 +165,20 @@ def propose(
         if 1 < gap <= 8 and min(before["end"] - before["start"], after["end"] - after["start"]) >= 7:
             said = " ".join(l["text"] for l in lines if before["end"] - 0.5 < l["start"] < after["start"])
             if not any(c["text"] and c["start"] < after["start"] and c["end"] > before["end"] for c in cuts):
-                add(before["end"], after["start"], "waiting", "Vài câu lẻ giữa hai khoảng lặng dài", False, said)
+                add(
+                    before["end"], after["start"], "waiting", "Vài câu lẻ giữa hai khoảng lặng dài", False, said,
+                    proposal_action="review", confidence=0.4,
+                    evidence={"left_silence_seconds": round(before["end"] - before["start"], 2),
+                              "right_silence_seconds": round(after["end"] - after["start"], 2)},
+                )
 
     opening = next((l for l in lines if l["start"] < 1200 and BEGIN.search(plain(l["text"]))), None)
     if opening and opening["start"] > 30:
-        add(0, opening["start"] - 0.2, "waiting", "Phần trước câu vào bài: bật nếu chỉ là chờ", False)
+        add(
+            0, opening["start"] - 0.2, "waiting", "Phần trước câu vào bài: bật nếu chỉ là chờ", False,
+            proposal_action="review", confidence=0.4,
+            evidence={"opening_sentence": opening["text"][:240]},
+        )
 
     # Repeated full sentences are only suggestions: educators may intentionally repeat a point.
     # Leave them disabled until a reviewer confirms they are retakes or duplicated sign-offs.
@@ -130,9 +190,12 @@ def propose(
             continue
         previous = seen.get(normal)
         if previous and line["start"] - previous["end"] > 1.0:
-            add(line["start"] - 0.15, line["end"] + 0.15, "retake",
+            add(
+                line["start"] - 0.15, line["end"] + 0.15, "retake",
                 f"Câu này lặp lại gần giống tại {previous['start']:.1f}s: nghe lại trước khi cắt",
-                False, line["text"])
+                False, line["text"], proposal_action="review", confidence=0.42,
+                evidence={"previous_start": previous["start"], "match": "normalized_exact_sentence"},
+            )
         else:
             seen[normal] = line
 
@@ -140,9 +203,12 @@ def propose(
     cta_lines = [line for line in lines if CTA.search(plain(line["text"]))]
     if len(cta_lines) > 1:
         for line in cta_lines[:-1]:
-            add(line["start"] - 0.15, line["end"] + 0.15, "cta",
+            add(
+                line["start"] - 0.15, line["end"] + 0.15, "cta",
                 "CTA/follow xuất hiện trước phần kết; kiểm tra xem có bị lặp giữa các clip không",
-                False, line["text"])
+                False, line["text"], proposal_action="review", confidence=0.4,
+                evidence={"matched_rule": "repeated_cta"},
+            )
 
     cuts.sort(key=lambda c: c["start"])
     for i, cut in enumerate(cuts):
