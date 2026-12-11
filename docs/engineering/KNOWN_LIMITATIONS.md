@@ -1,78 +1,75 @@
-# MediaLab — Known Limitations
+# Những giới hạn hiện tại của MediaLab
 
-**Last reviewed:** 2026-12-11.
-**Current main:** `8a1e37026d9be316122faf83e54052ff1388aa0d`.
-**Final integrated-main CI:** [run 48822190677](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48822190677) — Success, 3,190 passed, 17 skipped, 14 subtests passed.
-**Phase 5 integration:** PRs #13–#17 and #20 are merged into `main`. See [Final Test Report](FINAL_TEST_REPORT.md).
+**Ngày rà soát:** 11/12/2026  
+**Main:** `d27a4836f636474b809e0579ef72dacdfac086f4`  
+**CI:** [run 48826207197](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48826207197) — thành công, 3.190 pass, 17 skip, 14 subtests pass.
 
-## Release status
+## 1. Trạng thái phát hành
 
-- Phase 2, 3A, 3B, 4A and 4B are present on `main`; Phase 4B PR #11 is merged.
-- Phase 5A–5E implementation (PRs #13–#17) and Phase 5F–5H handover (PR #20) are merged into `main`; final integrated-main CI passed on `8a1e37026d9be316122faf83e54052ff1388aa0d` with 3,190 passed, 17 skipped and 14 subtests.
-- Trainer/Operator handover and A–F pilot documentation are present on `main`: `docs/TRAINER_QUICKSTART_BHT.md`, `docs/MEDIALAB_OPERATOR_GUIDE.md` and `docs/engineering/PHASE_5_PILOT_ACCEPTANCE.md`.
-- Green CI is automated evidence only; it does not constitute Windows/real-footage acceptance, field usability or production sign-off.
-- PR #6 was closed unmerged because its branch is heavily diverged. Its unique candidate-only sidecar-audio and resource-profile work remains outside the integrated scope.
+- Phase 2, 3A, 3B, 4A, 4B và Phase 5 đã có trên main.
+- Phase 5A–5E được tích hợp qua PR #13–#17; tài liệu bàn giao qua PR #20.
+- CI xanh chưa thay thế việc chạy pilot trên Windows, dùng footage thật và người vận hành sign-off.
+- PR #6 đóng nhưng không merge; sidecar-audio/resource-profile của branch đó chưa thuộc phạm vi main.
 
-## Runtime and platform
+## 2. Hệ điều hành và tài nguyên
 
-- No Windows 10/11 + RTX 4060 end-to-end render is verified in this handoff.
-- Hosted CI is Ubuntu; it does not prove CUDA, NVENC, Windows font fallback, local Piper, phone readability or real BHT asset behavior.
-- NVENC is used only if the runtime encoder probe actually succeeds. GPU presence alone is not evidence. The x264 CPU fallback exists, but its performance on each BHT workstation is not benchmarked here.
-- The lecture analyzer defaults to Whisper `large-v3-turbo`, which can be resource intensive. The setup script does not silently download that model or CUDA libraries. Missing models fail closed; downloads require an explicit technical/operator decision.
-- Smaller Whisper models may use fewer resources but can lower Vietnamese technical-term accuracy. Do not select a model solely from a guessed RAM/VRAM requirement.
-- No real benchmark of peak RAM/VRAM, disk use, ingest, transcription or render duration has been run for Phase 5.
+- Chưa có kiểm thử end-to-end đầy đủ trên các máy Windows 10/11 của BHT.
+- CI chạy trên Ubuntu nên không chứng minh CUDA, NVENC, font Windows, Piper local hoặc khả năng đọc trên điện thoại.
+- NVENC chỉ dùng khi probe encoder thực tế thành công. Nếu không, renderer có thể dùng x264 CPU; chưa có benchmark cho từng máy.
+- Phân tích lecture có thể dùng Whisper large-v3-turbo mặc định, khá nặng. Model không được tải ngầm.
+- Model nhỏ hơn có thể giảm tài nguyên nhưng làm sai thuật ngữ chuyên ngành tiếng Việt. Cần thử trên máy đích.
 
-## Media foundation and long-form workflow
+## 3. Ingest và đồng bộ nguồn
 
-- PDF support is text-layer extraction/inspection, not OCR. Scan-only PDFs need manual text or a separately approved OCR workflow.
-- Transcription is local faster-whisper. Word timestamps are ASR estimates; they are not forced-aligned, calibrated truth or human-verified captions.
-- The long-form workflow records codec, frame rate, audio codec/sample rate/channel count and missing-audio state. It blocks selected video sources without an audio stream; it does not synchronize detached audio.
-- Multiple video sources are concatenated in the operator-selected order, not synchronized as multicamera footage. Candidate code requires explicit confirmation that selected videos belong to the same lesson/chapter; unrelated sessions must not be joined.
-- Original source files are preserved. Project artifacts/manifests are local; workspace backup/restore and general interrupted-job recovery are not fully automated.
-- Transcription chunks are checkpointed, but this is not a universal resumable transaction for every stage. A failed render may need to be rerun from a valid artifact checkpoint.
-- Mixed-orientation Auto selection, duration weighting and no-crop fit/pad metadata from Phase 5A are integrated on `main`.
+- PDF hỗ trợ trích xuất lớp văn bản. PDF scan cần nhập lại text hoặc một quy trình OCR riêng đã được duyệt.
+- Video có nhiều source được nối theo thứ tự Operator chọn; không đồng bộ đa camera.
+- MediaLab chặn hoặc cảnh báo video không có audio stream theo workflow lecture; chưa tự đồng bộ audio rời với hình.
+- Workspace và manifest lưu local. Cơ chế resume chưa bao phủ mọi bước sau khi chương trình bị ngắt; render lỗi có thể phải chạy lại từ artifact hợp lệ.
+- Source gốc không bị sửa.
 
-## Editing and educational slide preservation
+## 4. Biên tập và giữ nội dung học thuật
 
-- Talking-head, lecture and Clip Factory remain Beta; hybrid event remains Prototype/Beta pending real multi-source acceptance.
-- Silence detection/edit proposals are deterministic heuristics; confidence is not calibrated probability. Human review is mandatory.
-- In slide mode, static slide reading time and visual animation are kept by default. Phase 5C sends long silent spans to review with timeline action `keep`; a suspected Teams disconnect still needs a human decision.
-- Synthetic media fixtures cannot prove a human can read every formula, chart, code block or small label in a real lesson.
-- Speeding up a segment retains picture but **does not retain audio from the accelerated segment** under the current renderer behavior.
-- Privacy masking is assistive, not guaranteed anonymization. Review the full output for names, chats, faces, student IDs and notifications.
+- Talking-head, lecture và Clip Factory vẫn ở Beta; hybrid event ở mức prototype/beta.
+- Đề xuất cắt khoảng lặng dựa trên heuristic. Điểm confidence không phải xác suất đã hiệu chỉnh.
+- Với slide, khoảng lặng đọc slide và animation được giữ mặc định. Đoạn tĩnh dài đưa ra để người dùng review.
+- Fixture giả không chứng minh người học đọc được công thức, chart, code hoặc chữ nhỏ của slide thật.
+- Khi tăng tốc một đoạn, renderer giữ hình nhưng không giữ audio của đoạn đó.
+- Che thông tin cá nhân chỉ là hỗ trợ; cần xem hết video để phát hiện tên, chat, khuôn mặt, mã số sinh viên và notification.
 
-## Audio and subtitles
+## 5. Audio và phụ đề
 
-- Existing cleanup uses filtering/compression/normalization and has an FFmpeg fallback. These operations can reduce moderate noise; they cannot restore severely clipped, distorted, distant or missing speech.
-- Phase 5D QA on `main` checks decoded PCM near-full-scale samples and stream start/duration metadata. These are warning signals, not a perceptual lip-sync measurement or proof the microphone sounds natural.
-- Subtitle glossary uses exact configured aliases. Uncertain words are not safely inferable from glossary rules.
-- Caption timestamps originate from Whisper word timestamps and are labelled estimated/not human-verified in the artifacts. A forced aligner has not been added because its resource/performance benefit has not been established for weak machines.
-- Vietnamese names, numbers, diacritics, punctuation, formula notation and technical English terms still require human review.
+- Lọc ồn, compression và normalization chỉ cải thiện nhiễu vừa phải; không sửa được audio mất tiếng, clipping nặng hoặc thu quá xa.
+- QA kiểm tra peak PCM và metadata stream là dấu hiệu cảnh báo, không phải đo chất lượng nghe hoặc đồng bộ miệng.
+- Glossary chỉ xử lý alias đã khai báo.
+- Timestamp ASR là mốc ước lượng, chưa forced-align và chưa được người xác minh tự động.
+- Tên người, môn học, dấu tiếng Việt, số, công thức và thuật ngữ tiếng Anh phải được sửa thủ công.
 
-## Short-form workflow
+## 6. Clip ngắn
 
-- Clip Factory keeps its existing rule-based keyword and timeline-continuity proposals. It is not semantic understanding and cannot guarantee a clip has independent meaning.
-- Phase 5E skips automated proposals when transcript confidence evidence is insufficient; the Operator must choose clip points manually.
-- Candidate 9:16 rendering uses a contained source frame with reserved title/subtitle safe zones and no crop. Actual smartphone readability remains a human acceptance test.
-- Per-clip automated checks cover duration, resolution, stream-duration delta, subtitle source, decode, black intervals and sentence boundary hints when transcript data is available. They cannot determine whether a formula or conclusion is conceptually complete.
+- Clip Factory dựa trên từ khóa và tính liên tục timeline, không hiểu ngữ nghĩa đầy đủ.
+- Khi transcript thiếu confidence, hệ thống không tự đề xuất clip; Operator chọn mốc bằng tay.
+- 9:16 dùng fit/pad, không crop source. Vẫn cần xem trên điện thoại để kiểm tra chữ và phụ đề.
+- QA clip không thể tự kết luận một lời giải có đủ đề, các bước và kết luận hay chưa.
 
-## BHT Explainer
+## 7. BHT Explainer
 
-- Input is structured UTF-8 lesson JSON; this is not an autonomous research/document-to-script product.
-- Current BHT adapter supports Remotion only.
-- Bar/line charts reject negative values; line x-axis labels are numeric positions; table/flow use text-card fallback.
-- Narration supports supplied audio, local Vietnamese Piper or silent. Missing Piper blocks that mode; no English/paid fallback is required.
-- Captions are estimated from script/audio duration; there is no forced alignment or exact word-level sync.
-- Machine QA `needs_review` is not academic correctness or publish approval.
+- Đầu vào là lesson JSON có cấu trúc; chưa phải công cụ tự đọc tài liệu rồi viết bài giảng.
+- Adapter BHT hiện chỉ hỗ trợ Remotion.
+- Bar/line chart hiện từ chối giá trị âm; trục X line chart dùng vị trí số; table/flow có thể chuyển thành text-card fallback.
+- Voice hỗ trợ audio cung cấp sẵn, Piper tiếng Việt local hoặc silent preview.
+- Caption timing ước lượng từ script/audio; chưa có forced alignment.
+- QA máy không thay thế duyệt học thuật.
 
-## Integration, governance and omitted features
+## 8. Chức năng chưa có
 
-- The repository audit document described in the old Phase 4B note was not present in that inspected tree; Phase 4B recorded a direct source-tree review instead.
-- YAML stability labels are metadata, not acceptance evidence.
-- Main baseline CI skips opt-in HyperFrames/live API tests and four stock-source adapter tests lacking optional `bs4`; see the exact skip detail in [Final Test Report](FINAL_TEST_REPORT.md).
-- Academic Assistant, RAG, automatic OCR, forced alignment, multicamera synchronization, general detached-audio sync, cloud rendering and automatic publication are not included.
-- No automatic upload to YouTube, Facebook or TikTok occurs.
+- Academic Assistant/RAG.
+- Tự OCR tài liệu scan.
+- Forced alignment.
+- Đồng bộ nhiều camera hoặc audio rời.
+- Cloud rendering mặc định.
+- Tự đăng YouTube/Facebook/TikTok hoặc website BHT.
+- Website bài tập TOEIC, QR điểm danh, đăng ký thi thử và quản lý danh mục sách.
 
-## Required before Production
+## 9. Điều kiện trước production
 
-Complete the Phase 5 pilot scenarios A–F on a real Windows workstation; record measured timing/RAM/VRAM/storage/encoder outcomes; test Windows and mobile playback; obtain Trainer, academic reviewer and Media Operator sign-off; resolve every critical QA issue; and merge only after CI and repository-owner approval.
+Chạy pilot A–F trên máy Windows thật, ghi thông số, xem toàn bộ output trên Windows và ít nhất một điện thoại, có Trainer/academic reviewer và Operator ký duyệt. Không tự điền số benchmark ước lượng.

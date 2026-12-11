@@ -1,102 +1,107 @@
-# Phase 5 — Real-world Pilot Acceptance Plan
+# Phase 5 — Kế hoạch nghiệm thu pilot trên máy thật
 
-**Classification:** Beta / controlled pilot. This is a test plan, not a report of completed real-world tests.
-**Rule:** all performance and quality results below must be measured on the actual BHT workstation and real sample media. Do not infer them from GitHub CI or another machine.
+**Phân loại:** Beta / pilot nội bộ có kiểm soát.  
+**Đây là kế hoạch test, không phải báo cáo rằng các tình huống đã hoàn thành.**
 
-## 1. Pilot controls
+## 1. Điều kiện pilot
 
-- Select one Windows 10/11 workstation; record OS build, CPU, installed RAM, GPU/driver, free disk, FFmpeg/Python versions and model versions.
-- Keep original footage read-only. Store pilot data in a private local folder with access restricted to the pilot team.
-- Obtain consent/rights clearance before using any recording. Do not upload source media, audio, transcript or class content to the public repository.
-- Run the same workflow with a clean project folder; note every manual intervention, retry, failure and operator decision.
-- Do not install a large model or CUDA package without a named operator approving disk/RAM/VRAM requirements.
-- Benchmark NVENC only after MediaLab's actual encoder probe succeeds. Otherwise record CPU/x264 fallback.
-- Record cold-start and warm-start separately. Do not mix model download time with transcription time.
+- Chọn một máy Windows 10/11 và ghi phiên bản hệ điều hành, CPU, RAM, GPU/driver, dung lượng trống, FFmpeg, Python và phiên bản model.
+- Giữ source gốc ở chế độ chỉ đọc.
+- Chỉ dùng footage đã có consent và quyền sử dụng.
+- Lưu dữ liệu trong thư mục local riêng, giới hạn người truy cập.
+- Chạy từ project sạch; ghi lại thao tác thủ công, lần thử lại, lỗi và quyết định của Operator.
+- Không cài model lớn hoặc CUDA nếu chưa có người phụ trách phê duyệt tài nguyên.
+- Chỉ đo NVENC khi encoder probe của MediaLab xác nhận dùng được. Nếu không, ghi encoder thực tế là x264/CPU.
+- Tách thời gian tải model với thời gian phiên âm; ghi cold-start và warm-start riêng.
 
-## 2. Required scenarios
+## 2. Các tình huống bắt buộc
 
-| ID | Real-world input | Main acceptance focus |
+| Mã | Đầu vào | Nội dung cần kiểm tra |
 |---|---|---|
-| A | 20–30 minute desktop/screen recording, landscape 16:9, narration in same file | Long-form ingest, full-length transcript, 16:9 output, audio/subtitle sync |
-| B | 20–30 minute screen recording, portrait 9:16, narration in same file | Auto chooses 9:16; content and fonts remain readable |
-| C | One lesson/chapter from 2+ trainers, multiple ordered source files | Manual ordering, same-lesson confirmation, source provenance and continuous handoff |
-| D | Static slides, animation, formulas, OS diagrams, code/terminal and long explanations | No cut of narration, slide-reading time, animations, formula/code; long silence is review-only |
-| E | Average microphone with fan/background noise | Natural voice, intelligibility, clipping, normalization consistency; identify when re-record is needed |
-| F | GPU/NVENC unavailable or deliberately disabled | Actual x264 CPU render, no accidental NVENC claim, acceptable output/QA |
+| A | Screen recording 20–30 phút, ngang 16:9, lời giảng cùng file | Ingest dài, transcript, tỷ lệ và audio/subtitle sync |
+| B | Screen recording 20–30 phút, dọc 9:16, lời giảng cùng file | Auto chọn dọc, chữ vẫn đọc được |
+| C | Một bài/chương có từ hai Trainer, nhiều file có thứ tự | Sắp xếp file, xác nhận cùng bài và bàn giao liên tục |
+| D | Slide tĩnh, animation, công thức, sơ đồ, code và đoạn giải thích dài | Không cắt lời giảng, thời gian đọc slide hoặc animation |
+| E | Micro ở mức trung bình, có quạt/nhiễu nền | Độ rõ, clipping, âm lượng và lúc nào cần thu lại |
+| F | Máy không có GPU/NVENC hoặc đã tắt GPU | Render CPU/x264 và QA output |
 
-For C, also run a negative control with two unrelated sessions: the operator must not confirm/merge them into a single lecture project.
+Với tình huống C, thêm một test âm: đưa hai buổi học không liên quan vào cùng nơi nhận file. Operator phải từ chối ghép chúng vào một project lecture.
 
-## 3. Measurement sheet
+## 3. Phiếu ghi nhận
 
-Complete one row per machine and scenario.
+Điền một bộ thông tin cho mỗi máy và từng tình huống.
 
-| Measurement | Record |
+| Hạng mục | Giá trị cần ghi |
 |---|---|
-| Machine | Machine label, Windows edition/build, CPU, RAM, GPU/driver |
-| Software | MediaLab commit, Python, FFmpeg, Whisper model, device, encoder actually selected |
-| Source | Scenario ID, file count, total duration, resolution/orientation, FPS, codecs, audio streams, total bytes |
-| Ingest | Start/end wall-clock, ingest duration, errors/retries, skipped items |
-| Transcription | Model-load time, transcription wall-clock, source audio minutes, language, chunk count, retries |
-| Resources | Peak system RAM, peak process RAM, peak VRAM, CPU/GPU utilization, free disk before/after |
-| Workspace | Project size before/after ingest, analyze, render and package; temporary files remaining |
-| Render | Start/end, render duration, output codec/profile/resolution, encoder, QA result |
-| Review | Transcript edits, cut decisions, subtitle corrections, privacy edits, manual interventions |
-| Playback | Windows player result, Android/iOS result, audio/subtitle sync, dropped frames or decode issues |
-| Sign-off | Trainer/academic reviewer, media operator, consent/rights check, date and decision |
+| Máy | Tên máy test, Windows edition/build, CPU, RAM, GPU/driver |
+| Phần mềm | Commit MediaLab, Python, FFmpeg, model Whisper, device và encoder |
+| Source | Mã tình huống, số file, thời lượng, độ phân giải, FPS, codec, audio stream, dung lượng |
+| Ingest | Giờ bắt đầu/kết thúc, thời gian, lỗi và file bị bỏ qua |
+| Transcription | Thời gian load model, thời gian phiên âm, số phút audio, ngôn ngữ và số chunk |
+| Tài nguyên | RAM hệ thống cao nhất, RAM tiến trình, VRAM, CPU/GPU và dung lượng trống |
+| Workspace | Dung lượng trước/sau ingest, analyze, render và package |
+| Render | Thời gian, codec/profile, độ phân giải, encoder và kết quả QA |
+| Review | Số lần sửa transcript, quyết định cắt, privacy, subtitle và thao tác thủ công |
+| Playback | Kết quả trên Windows và Android/iOS, sync và lỗi decode |
+| Duyệt | Trainer/academic reviewer, Operator, consent, ngày và quyết định |
 
-**No estimate fields:** enter measured values or `NOT MEASURED`. Never fill RAM/VRAM or time with guessed numbers.
+Chưa đo thì ghi `NOT MEASURED`. Không điền thời gian hoặc RAM/VRAM dựa trên ước lượng.
 
-## 4. Quality measurements
+## 4. Kiểm tra chi tiết
 
-### Silence and edit decisions
+### Khoảng lặng và quyết định biên tập
 
-For every generated edit proposal reviewed in the pilot, label it as:
-- `KEEP_REQUIRED`: narration, slide reading, formula solving, animation, instruction or intentional pause.
-- `SAFE_TO_CUT`: genuinely unnecessary gap/duplicate/technical interruption, approved by the reviewer.
-- `FAST_WITHOUT_AUDIO`: permitted only when no meaningful speech is lost and the reviewer accepts missing audio.
-- `REVIEW_UNCERTAIN`: e.g. suspected Teams disconnect.
+Đánh nhãn từng đề xuất được review:
 
-Report:
-- False-positive cut rate = proposals classified by the system as cut/fast but labelled `KEEP_REQUIRED`, divided by all cut/fast proposals reviewed.
-- False-negative rate = `SAFE_TO_CUT` intervals the system did not surface, divided by all `SAFE_TO_CUT` intervals manually annotated.
-- Count and timestamp each event; do not report a percentage without its denominator.
+- `KEEP_REQUIRED`: lời giảng, đọc slide, công thức, animation, hướng dẫn hoặc khoảng dừng có chủ đích.
+- `SAFE_TO_CUT`: khoảng thừa/đứt quãng đã được người duyệt xác nhận.
+- `FAST_WITHOUT_AUDIO`: chỉ dùng khi không mất lời quan trọng và người duyệt chấp nhận việc bỏ âm thanh.
+- `REVIEW_UNCERTAIN`: chưa rõ, ví dụ nghi ngờ Teams bị disconnect.
 
-### Vietnamese transcript and subtitles
+Báo tỷ lệ false-positive và false-negative kèm số lượng và mẫu số. Không nêu phần trăm nếu không có denominator.
 
-- Manually prepare a reference transcript for a representative 3–5 minute excerpt per scenario, including technical terminology, English names, numbers, formula labels and proper names.
-- Normalize whitespace consistently. Record WER/CER separately if the team uses a Vietnamese-aware tokenizer; also count technical-term errors independently.
-- Check subtitle start/end against audible word boundaries; record mean and maximum timing offset from reviewed reference timestamps.
-- Distinguish ASR timestamp estimates from captions a human has reviewed. No caption is `verified` merely because QA passed.
-- Verify Vietnamese diacritics, punctuation, line breaks, maximum reading speed and safe-zone placement on mobile.
+### Transcript và phụ đề tiếng Việt
 
-### Slide, audio and clip quality
+- Chuẩn bị transcript tham chiếu thủ công cho đoạn 3–5 phút mỗi tình huống.
+- Đưa vào transcript tên môn, thuật ngữ, tên riêng, số, nhãn công thức và từ tiếng Anh.
+- Nếu nhóm dùng WER/CER, ghi riêng cách chuẩn hóa và tokenizer tiếng Việt.
+- So timestamp phụ đề với thời điểm lời nói thật; ghi độ lệch trung bình và lớn nhất.
+- Phân biệt ASR ước lượng với caption đã được người kiểm tra.
+- Soát dấu, dấu câu, xuống dòng, tốc độ đọc và safe zone trên mobile.
 
-- Slide readability: review formulas, diagrams, tables, code and terminal at native output resolution and at normal phone viewing size. Mark any text that becomes unreadable.
-- Audio: compare loudness between Trainer sources; listen for fan noise, pumping, gate artifacts, clipped consonants, missing starts/ends and changes in room tone.
-- A/V: inspect stream start/duration deltas and perform perceptual sync check with speech/mouth/slide cue; metadata checks alone do not prove perceptual sync.
-- Shorts: check independent context, sentence opening/conclusion, complete formula/solution, title and subtitle legibility, 9:16 padding, decode, black frames and audio.
-- Playback: test Windows and at least one current mobile device; note player, OS and any issue.
+### Slide, audio và clip ngắn
 
-## 5. Pass / hold criteria
+- Đọc công thức, sơ đồ, bảng, code và terminal ở độ phân giải gốc và trên điện thoại.
+- Nghe tiếng quạt, tiếng rè, pumping, clipping, đầu/cuối câu và thay đổi âm lượng giữa Trainer.
+- Kiểm tra thời điểm bắt đầu/kết thúc audio/video và nghe/xem để phát hiện lệch sync.
+- Mỗi Shorts phải có câu mở đầu và kết luận đủ ngữ cảnh; xem công thức, lời giải và subtitle riêng.
+- Phát toàn bộ MP4 trên Windows và ít nhất một thiết bị mobile.
 
-A scenario is **PASS** only when:
-1. Ingest includes all intended sources, no unrelated session is silently merged, source files remain intact and stream warnings are understood.
-2. Output ratio matches the approved profile; all content is fitted without unintended crop.
-3. Full MP4 decodes and plays; output duration, video/audio streams and aspect ratio match the accepted profile.
-4. No narration, required slide-reading time, animation, formula, code or conclusion is silently removed.
-5. Subtitles are readable and human-reviewed for Vietnamese terms/timing; no ASR output is labelled verified automatically.
-6. Audio is intelligible and natural enough for the lesson; any severe recording issue is returned for re-record rather than “repaired” by marketing claims.
-7. Any Shorts created pass individual QA and academic review; no clip is auto-published.
-8. The Trainer and Media Operator sign off the result and checklist.
+## 5. Điều kiện PASS / HOLD
 
-Mark **HOLD** when evidence is missing, a quality check fails, or a reviewer cannot confidently verify an academic segment. Do not average away a failed critical scenario.
+Một tình huống chỉ PASS khi:
 
-## 6. Synthetic coverage vs real acceptance
+1. Ingest đủ source, không ghép nhầm buổi học và không làm thay đổi file gốc.
+2. Profile tỷ lệ đúng; không crop mất nội dung.
+3. MP4 decode và phát hết; duration và stream phù hợp.
+4. Không mất lời giảng, thời gian đọc slide, animation, công thức, code hoặc kết luận.
+5. Phụ đề được người kiểm tra tiếng Việt và timing.
+6. Audio đủ rõ; bản thu hỏng nặng phải thu lại.
+7. Shorts (nếu có) được duyệt riêng, không tự publish.
+8. Trainer và Operator ký xác nhận.
 
-Synthetic FFmpeg fixtures are appropriate for orientation, padding/no-crop, stream presence, basic timing and pipeline contracts. They do not validate:
-- Real slide text readability, animation semantics, classroom microphone quality or fan noise.
-- Vietnamese ASR correctness for a specific course/lecturer.
-- Teams reconnect behavior, human understanding of a formula or whether a cut breaks an explanation.
-- Windows font availability, local GPU driver, actual NVENC/VRAM, mobile playback and operator usability.
+Đánh dấu HOLD nếu thiếu bằng chứng, có check thất bại hoặc người duyệt chưa chắc nội dung học thuật. Không lấy điểm trung bình để bỏ qua một lỗi nghiêm trọng.
 
-Until scenarios A–F are executed and signed off on a real Windows machine, **real-world acceptance remains PENDING**.
+## 6. Test synthetic và nghiệm thu thực tế
+
+Fixture FFmpeg có thể kiểm tra tỷ lệ, padding, stream và timing cơ bản. Nó không chứng minh:
+
+- Slide thật đọc được.
+- Animation hoặc công thức được giữ đúng ý.
+- Micro phòng học nghe tự nhiên.
+- Transcript tiếng Việt đúng với môn cụ thể.
+- Teams reconnect không làm mất nội dung.
+- Driver Windows, NVENC, VRAM, font và playback điện thoại hoạt động tốt.
+- Operator mới có thể tự làm việc mà không cần hỗ trợ kỹ thuật.
+
+Chỉ sau khi hoàn thành A–F và có sign-off, nhóm mới cân nhắc mở rộng phạm vi sử dụng.
