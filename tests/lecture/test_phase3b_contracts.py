@@ -16,6 +16,7 @@ from lecture.editing_contracts import (
     validate_timeline,
 )
 from lecture.join import can_passthrough, output_size
+from lecture.__main__ import apply_workflow
 from lecture.media_manifest import record_stage
 from lecture.project import keeps_from_cuts, run
 from lecture.stages import clean
@@ -461,3 +462,38 @@ def test_clip_qa_failure_is_persisted_before_stage_failure(monkeypatch, tmp_path
     with pytest.raises(RuntimeError, match="Clip QA failed"):
         publish.render_clips(project, lambda _: None)
     assert any(not item["ok"] for item in project.saved["clip_qa"]["checks"])
+
+
+
+def test_cli_workflow_presets_apply_content_type_and_clip_factory_mode():
+    class Project:
+        def __init__(self):
+            self.options = {"type": "board"}
+
+        def load(self, name, default=None):
+            return self.options if name == "options" else default
+
+        def save(self, name, value):
+            if name == "options":
+                self.options = value
+
+    project = Project()
+    apply_workflow(project, "lecture")
+    assert project.options["workflow"] == "lecture"
+    assert project.options["type"] == "slides"
+    apply_workflow(project, "clip-factory", "hybrid")
+    assert project.options["workflow"] == "clip_factory"
+    assert project.options["type"] == "hybrid"
+
+
+def test_options_review_preserves_workflow_and_accepts_hybrid_and_talking_head():
+    class Project:
+        def load(self, name, default=None):
+            return {"duration": 60.0, "items": []} if name == "source" else default
+
+    lecture = clean(Project(), "options", {"type": "slides", "workflow": "lecture", "output_ratio": "auto"})
+    hybrid = clean(Project(), "options", {"type": "hybrid", "workflow": "hybrid_event", "output_ratio": "auto"})
+    assert lecture["workflow"] == "lecture" and lecture["type"] == "slides"
+    assert hybrid["workflow"] == "hybrid_event" and hybrid["type"] == "hybrid"
+    with pytest.raises(ValueError, match="Workflow"):
+        clean(Project(), "options", {"type": "slides", "workflow": "invalid"})
