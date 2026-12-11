@@ -15,7 +15,7 @@ from lecture.join import spare
 from lecture.project import Project
 
 MIN_SILENCE = 2.5   # shorter pauses are part of teaching
-KEEP_EDGE = 0.6     # preserve speech boundary and breath on each side of a removed silence
+KEEP_EDGE = 0.4     # preserve speech boundary and breath on each side of a removed silence
 WINDOW = 0.05
 GENTLE_SILENCE = 4  # when the person asked to keep the natural rhythm
 WRITING_PIXELS = 300
@@ -135,7 +135,7 @@ def propose(
                 evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
                 timeline_action="fast",
             )
-        elif b - a >= 60 and active_ratio < 0.015:
+        elif b - a >= 120 and active_ratio < 0.015:
             add(
                 start, end, "waiting", "Footage tĩnh không lời nói kéo dài: kiểm tra xem có nội dung thừa không",
                 False, proposal_action="review", confidence=0.42,
