@@ -132,7 +132,7 @@ demo-list: ensure-venv
 
 lint: ensure-venv
 	"$(RUN_PYTHON)" -m compileall -q lecture lib/observability.py tools/video/bht_lesson.py
-	"$(RUN_PYTHON)" -m ruff check lecture/project.py lecture/stages.py lib/observability.py tools/video/bht_lesson.py tests/eval/test_golden_scenario_portability.py tests/lecture/test_reliability_contracts.py tests/video/test_bht_lesson.py
+	"$(RUN_PYTHON)" -m ruff check lecture/project.py lecture/stages.py lecture/manifest.py lecture/resource_profile.py lecture/cuts.py lecture/join.py lecture/render.py lecture/analyze.py lecture/publish.py lib/observability.py tools/analysis/transcriber.py tools/video/bht_lesson.py tests/eval/test_golden_scenario_portability.py tests/lecture/test_reliability_contracts.py tests/lecture/test_resource_profile.py tests/lecture/test_cuts_intelligence.py tests/lecture/test_lecture.py tests/video/test_bht_lesson.py
 	"$(RUN_PYTHON)" -m mypy
 
 clean:
