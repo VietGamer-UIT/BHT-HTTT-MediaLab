@@ -50,13 +50,16 @@ def score_frame(frame: np.ndarray) -> float | None:
 
 
 def _probe_duration(video: Path) -> float:
-    result = subprocess.run(
-        [
-            "ffprobe", "-v", "error", "-show_entries", "format=duration",
-            "-of", "default=noprint_wrappers=1:nokey=1", str(video),
-        ],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-    )
+    try:
+        result = subprocess.run(
+            [
+                "ffprobe", "-v", "error", "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1", str(video),
+            ],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError("ffprobe thumbnail duration check timed out after 30s.") from exc
     if result.returncode != 0:
         raise RuntimeError("Không đọc được thời lượng video: " + result.stderr[-1000:])
     try:
@@ -119,14 +122,21 @@ def choose_thumbnail_candidates(
 
     scale_filter = "scale=w='min(640,iw)':h=-2:flags=lanczos"
     filters = f"fps=1/{sample_every},{scale_filter}"
-    completed = subprocess.run(
-        [
-            "ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-i", str(video),
-            "-t", f"{sample_duration:.3f}", "-vf", filters, "-an",
-            "-q:v", "4", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1",
-        ],
-        capture_output=True,
-    )
+    try:
+        completed = subprocess.run(
+            [
+                "ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-i", str(video),
+                "-t", f"{sample_duration:.3f}", "-vf", filters, "-an",
+                "-q:v", "4", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1",
+            ],
+            capture_output=True, timeout=30 * 60,
+        )
+    except subprocess.TimeoutExpired:
+        return [{
+            "time": round(fallback_time, 2), "score": 0.0, "fallback": True,
+            "reason": "Trích frame vượt timeout 30 phút; dùng frame dự phòng để con người duyệt.",
+            "review_status": "pending", "approved": False,
+        }]
     if completed.returncode != 0:
         error = completed.stderr.decode("utf-8", errors="replace")[-1000:]
         return [{
@@ -173,13 +183,17 @@ def extract_thumbnail(video: Path, timestamp: float, output: Path) -> Path:
     if timestamp >= duration:
         raise ValueError("Thumbnail timestamp exceeds the source duration.")
     output.parent.mkdir(parents=True, exist_ok=True)
-    completed = subprocess.run(
-        [
-            "ffmpeg", "-y", "-v", "error", "-ss", f"{max(0.0, timestamp):.3f}",
-            "-i", str(video), "-frames:v", "1", "-q:v", "2", str(output),
-        ],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-    )
+    try:
+        completed = subprocess.run(
+            [
+                "ffmpeg", "-y", "-v", "error", "-ss", f"{timestamp:.3f}",
+                "-i", str(video), "-frames:v", "1", "-q:v", "2", str(output),
+            ],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+        )
+    except subprocess.TimeoutExpired as exc:
+        output.unlink(missing_ok=True)
+        raise TimeoutError("Thumbnail extraction timed out after 120s.") from exc
     if completed.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
         output.unlink(missing_ok=True)
         raise RuntimeError("Không trích xuất được frame thumbnail: " + (completed.stderr[-1000:] or "không có thông tin lỗi"))
