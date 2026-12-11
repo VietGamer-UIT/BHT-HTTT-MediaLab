@@ -179,7 +179,13 @@ def run_media_job(
     manifest["inspection"]["status"] = "completed" if any_ok else "failed"
     manifest["stages"]["inspect"] = {"status": manifest["inspection"]["status"]}
 
-    if transcribe and not _has_faster_whisper():
+    has_transcribable_inputs = any(
+        item["status"] == "ok"
+        and item["kind"] in {"audio", "video"}
+        and item["metadata"].get("audio_streams")
+        for item in manifest["inspection"]["results"]
+    )
+    if transcribe and has_transcribable_inputs and not _has_faster_whisper():
         manifest["transcription"]["status"] = "failed"
         manifest["stages"]["transcribe"] = {"status": "failed"}
         manifest["errors"].append({
@@ -188,7 +194,7 @@ def run_media_job(
         })
         LOGGER.warning("Media job %s: local transcription dependency is unavailable", manifest["job_id"])
 
-    if transcribe and _has_faster_whisper():
+    if transcribe and (not has_transcribable_inputs or _has_faster_whisper()):
         manifest["transcription"]["status"] = "running"
         manifest["transcription"]["language"] = language
         manifest["transcription"]["diarization_requested"] = diarize
