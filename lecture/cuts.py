@@ -143,7 +143,17 @@ def propose(
             end = min(silence_end - edge, b - WORD_BOUNDARY_GUARD) if b < silence_end else (b - edge if b < duration - WINDOW else duration)
             active = [v for v in changed[int(a / step) + 1: int(b / step)] if v > 0.015]
             active_ratio = len(active) / max(1.0, (b - a) / step)
-            if preserve_motion and active_ratio >= 0.08:
+            if preserve_motion and b - a >= 60:
+                add(
+                    start, end, "silence",
+                    "Khoảng lặng slide dài: có thể là thời gian đọc, animation chờ hoặc mất kết nối; cần review. Mặc định giữ nguyên.",
+                    True, proposal_action="review", confidence=0.5,
+                    evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3),
+                              "review_hint": "possible_disconnect_or_reading_pause",
+                              "preservation_rule": "no_automatic_cut_in_slide_workflow"},
+                    timeline_action="keep",
+                )
+            elif preserve_motion and active_ratio >= 0.08:
                 add(
                     start, end, "silence", "Slide/animation vẫn thay đổi trong lúc im lặng: giữ nguyên chuyển động",
                     True, proposal_action="preserve_animation", confidence=0.95,

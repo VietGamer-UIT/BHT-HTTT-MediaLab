@@ -38,6 +38,28 @@ def test_static_slide_silence_without_motion_is_preserved_for_reading():
     )
 
 
+def test_long_slide_silence_is_review_only_and_defaults_to_keep():
+    levels = np.full(1600, -80.0, dtype=np.float32)
+    cuts = propose(levels, [], [0.0] * 41, step=2.0, gentle=True, preserve_motion=True)
+
+    long_silence = [cut for cut in cuts if cut["evidence"].get("review_hint") == "possible_disconnect_or_reading_pause"]
+    assert len(long_silence) == 1
+    assert long_silence[0]["action"] == "keep"
+    assert long_silence[0]["proposal_action"] == "review"
+    assert long_silence[0]["review_status"] == "pending"
+    assert long_silence[0]["enabled"] is True
+    assert "Mặc định giữ nguyên" in long_silence[0]["reason"]
+
+
+def test_continuous_presenter_audio_does_not_generate_silence_edits_on_static_slide():
+    levels = np.full(400, -26.0, dtype=np.float32)
+    words = _words("The presenter explains the formula step by step", 1.0)
+
+    cuts = propose(levels, words, [0.0] * 11, step=2.0, gentle=True, preserve_motion=True)
+
+    assert not [cut for cut in cuts if cut["kind"] in {"silence", "waiting"}]
+
+
 def test_repeated_sentences_are_suggested_but_disabled_by_default():
     phrase = "The editor should keep source footage intact"
     words = _words(phrase, 2.0) + _words(phrase, 30.0)
