@@ -133,7 +133,7 @@ def approve(project: Project, stage: str, log: Log = print) -> None:
         raise ValueError(f"Bước '{stage}' chưa tới lượt duyệt.")
     if stage in REVIEWED:
         name = REVIEWED[stage]
-        project.save(name, clean(project, name, project.load(name, {})))
+        project.save(name, clean(project, name, project.load(name, {}), reviewed=True))
     if stage == "ingest" and not project.load("options").get("consent"):
         raise ValueError("Cần xác nhận người xuất hiện trong video đã đồng ý cho đăng.")
     if stage == "package":
@@ -141,7 +141,7 @@ def approve(project: Project, stage: str, log: Log = print) -> None:
     project.mark(stage, "completed", approved=True)
 
 
-def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
+def clean(project: Project, name: str, data: dict[str, Any], *, reviewed: bool = False) -> dict[str, Any]:
     """Validate an edited artifact. Its numbers end up inside ffmpeg commands."""
     length = project.load("source")["duration"]
 
@@ -205,9 +205,38 @@ def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
             action = item.get("action", "cut")
             if action not in ("keep", "cut", "fast"):
                 raise ValueError(f"Cách xử lý đoạn không hợp lệ: {action!r}.")
+            confidence = float(item.get("confidence", 0.5))
+            if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
+                raise ValueError("Độ tin cậy của đề xuất phải nằm trong khoảng 0 đến 1.")
+            proposal_action = str(item.get("proposal_action", "cut_candidate" if item.get("enabled", True) else "review"))
+            if proposal_action not in {"keep", "cut_candidate", "shorten", "review", "preserve_animation", "preserve_explanation"}:
+                raise ValueError(f"proposal_action không hợp lệ: {proposal_action!r}")
+            raw_evidence = item.get("source_evidence", {})
+            evidence: dict[str, Any] = {}
+            if isinstance(raw_evidence, dict):
+                for key in (
+                    "source", "audio_state", "window", "screen_activity_ratio",
+                    "screen_activity_samples", "screen_sample_count", "motion_threshold",
+                    "motion_preserved_by_pipeline", "transcript_words", "matched_rule",
+                    "adjacent_silence_windows", "first_intro_sentence_start",
+                    "previous_sentence_start", "current_sentence", "cta_occurrences",
+                    "visual_motion_pixels", "visual_motion_threshold", "writing_motion_preserved",
+                    "kind",
+                ):
+                    value = raw_evidence.get(key)
+                    if isinstance(value, (str, bool, int, float)) and (not isinstance(value, float) or math.isfinite(value)):
+                        evidence[key] = value
+                    elif isinstance(value, list) and len(value) <= 8:
+                        numeric = [float(part) for part in value if isinstance(part, (int, float)) and math.isfinite(float(part))]
+                        if len(numeric) == len(value):
+                            evidence[key] = numeric
             row = {**span(item, length), "kind": str(item.get("kind", "manual")),
-                   "reason": str(item.get("reason", "")), "text": str(item.get("text", "")),
-                   "action": action}
+                   "reason": str(item.get("reason", ""))[:500], "text": str(item.get("text", ""))[:1000],
+                   "action": action, "proposal_action": proposal_action,
+                   "confidence": round(confidence, 3), "source_evidence": evidence,
+                   "review_status": "pending"}
+            if reviewed:
+                row["review_status"] = "approved" if action == "keep" or row["enabled"] else "rejected"
             if action == "fast":
                 speed = item.get("speed", FAST)  # legacy action="fast" remains x8
                 if type(speed) is not int or speed not in SPEEDS:
