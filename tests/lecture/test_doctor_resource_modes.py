@@ -134,7 +134,7 @@ def test_gpu_info_parses_nvidia_smi_without_installing_anything(monkeypatch):
         "run",
         lambda *args, **kwargs: SimpleNamespace(
             returncode=0,
-            stdout="NVIDIA GeForce RTX 4060, 8192, 4096\\n",
+            stdout="NVIDIA GeForce RTX 4060, 8192, 4096\n",
             stderr="",
         ),
     )
