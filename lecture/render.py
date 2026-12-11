@@ -244,6 +244,40 @@ def _cut_audio(project: Project, keeps: list[tuple[int, int]], cards: dict[str, 
                 out.writeframes(data.astype(np.int16).tobytes())
                 left, first = left - want, False
         chime("outro")
+
+    options = project.load("options", {})
+    music_id = options.get("music_track_id")
+    if music_id:
+        assets = {item["id"]: item for item in project.load("source").get("audio_assets", [])}
+        asset = assets.get(music_id)
+        if asset is None:
+            raise RuntimeError("Nhạc nền đã chọn không còn trong inventory nguồn.")
+        music_path = Path(asset["path"])
+        if not music_path.is_file():
+            raise RuntimeError("Không tìm thấy file nhạc nền đã chọn.")
+        if options.get("music_rights_confirmed") is not True:
+            raise RuntimeError("Nhạc nền chưa có xác nhận quyền sử dụng.")
+        gain_db = float(options.get("music_gain_db", -24.0))
+        if not np.isfinite(gain_db) or not -36 <= gain_db <= -12:
+            raise RuntimeError("Mức nhạc nền ngoài khoảng an toàn -36 đến -12 dB.")
+        with wave.open(str(output), "rb") as mixed_base:
+            duration = mixed_base.getnframes() / mixed_base.getframerate()
+        mixed = project.work / "audio_cut_with_bgm.part.wav"
+        ffmpeg(
+            "-i", output,
+            "-stream_loop", "-1", "-i", music_path,
+            "-filter_complex",
+            (
+                f"[1:a:0]aresample={AUDIO_RATE},"
+                f"aformat=sample_fmts=fltp:channel_layouts=mono,"
+                f"volume={gain_db:.1f}dB,atrim=duration={duration:.3f},"
+                f"asetpts=PTS-STARTPTS[bgm];"
+                "[0:a:0][bgm]amix=inputs=2:duration=first:dropout_transition=2:normalize=0,"
+                "alimiter=limit=0.95[mix]"
+            ),
+            "-map", "[mix]", "-ac", "1", "-ar", AUDIO_RATE, "-c:a", "pcm_s16le", mixed,
+        )
+        mixed.replace(output)
     return output
 
 
