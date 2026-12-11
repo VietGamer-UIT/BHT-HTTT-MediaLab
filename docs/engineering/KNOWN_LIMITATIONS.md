@@ -10,8 +10,8 @@
 - Phase 2, 3A, 3B, 4A and 4B are present on `main`; Phase 4B PR #11 is merged.
 - Phase 5A (#13) and 5B (#14) have successful CI on their candidate heads.
 - Phase 5C (#15) and 5D (#16) have successful CI on their candidate heads.
-- Phase 5E (#17) is still running CI at this report snapshot.
-- Phase 5F–5H documentation is being prepared on a documentation branch; it is not a production sign-off.
+- Phase 5E (#17) has successful CI on its exact candidate head.
+- Trainer/Operator handover and A–F pilot documentation are prepared on `docs/phase-5-bht-handover`; they remain staged for review and do not constitute production sign-off.
 - No Phase 5 PR has been merged into `main`. A passing branch CI does not mean the branch is approved or deployed.
 
 ## Runtime and platform
