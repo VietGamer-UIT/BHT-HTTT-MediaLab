@@ -303,6 +303,39 @@ def test_render_uses_the_real_bht_brand_profile_once(recording, monkeypatch):
     assert report["fps"] == pytest.approx(FPS, abs=0.01)
     assert not any("FPS không hợp lệ" in item for item in report["problems"])
 
+    # Full FFmpeg render -> package -> schema-validated manifest. The runner
+    # uses synthetic media; this does not claim Windows/NVIDIA hardware coverage.
+    from lecture import publish
+
+    recording.save("clips", {"clips": []})
+    recording.save("publish", {
+        "title": "BHT video test",
+        "description": "Synthetic local render used to verify the delivery contract.",
+        "hashtags": [],
+        "chapters": [],
+        "thumbnail_time": 9.0,
+        "thumbnail_candidates": [],
+    })
+    folder = publish.build_package(recording, print)
+    manifest_path = folder / "media-manifest.json"
+    manifest_text = manifest_path.read_text(encoding="utf-8")
+    manifest = json.loads(manifest_text)
+
+    assert manifest["job"]["pipeline"] == "lecture-edit"
+    assert manifest["job"]["job_id"]
+    assert manifest["render"]["video_codec"]
+    assert manifest["render"]["has_audio"] is True
+    assert manifest["transcription"]["timing"]["status"] == "model_estimated"
+    assert manifest["approval"]["human_review_required"] is True
+    assert manifest["approval"]["publication_status"] == "not_published_human_review_required"
+    assert manifest["approval"]["external_publication_performed"] is False
+    assert {asset["path"] for asset in manifest["assets"]} >= {"video.mp4", "video.srt", "thumbnail.jpg"}
+    video_asset = next(asset for asset in manifest["assets"] if asset["path"] == "video.mp4")
+    import hashlib
+    assert video_asset["sha256"] == hashlib.sha256((folder / "video.mp4").read_bytes()).hexdigest()
+    assert str(recording.source) not in manifest_text
+    assert "Bài học thử nghiệm." not in manifest_text
+
 
 def test_a_messy_folder_becomes_one_recording(tmp_path, monkeypatch):
     raw = tmp_path / "Video thô 'bài 1'"
