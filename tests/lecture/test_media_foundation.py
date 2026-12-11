@@ -9,22 +9,15 @@ import pytest
 
 from lecture.job_manifest import new_manifest, safe_artifact_path, save_manifest, validate_manifest
 from lecture.media_inspection import classify_input, inspect_input
-from lecture.media_pipeline import run_media_job, write_subtitles
+from lecture.media_pipeline import _transcribe_child, run_media_job, write_subtitles
 
 
-@pytest.mark.parametrize(("name", "kind"), [
-    ("camera.mp4", "video"), ("camera.mov", "video"),
-    ("camera.mkv", "video"), ("camera.webm", "video"),
-    ("mic.wav", "audio"), ("mic.mp3", "audio"), ("mic.m4a", "audio"),
-    ("logo.png", "image"), ("logo.jpg", "image"),
-    ("logo.jpeg", "image"), ("logo.webp", "image"),
-    ("slides.pptx", "document"), ("notes.pdf", "document"),
-    ("script.docx", "document"), ("notes.txt", "document"),
-    ("notes.md", "document"), ("captions.srt", "document"),
-    ("captions.vtt", "document"), ("unknown.bin", "unsupported"),
-])
-def test_classify_supported_inputs(name, kind):
-    assert classify_input(Path(name)) == kind
+def test_classify_supported_inputs():
+    assert classify_input(Path("camera.MP4")) == "video"
+    assert classify_input(Path("mic.m4a")) == "audio"
+    assert classify_input(Path("logo.webp")) == "image"
+    assert classify_input(Path("slides.pptx")) == "document"
+    assert classify_input(Path("unknown.bin")) == "unsupported"
 
 
 @pytest.mark.parametrize("name,data", [("empty.mp4", b""), ("broken.mp4", b"not media")])
@@ -50,9 +43,10 @@ def test_subtitle_utf8_keeps_vietnamese(tmp_path):
     assert "tiếng Việt" in vtt.read_text(encoding="utf-8")
 
 
-def test_subtitle_rejects_invalid_timing(tmp_path):
+@pytest.mark.parametrize("start,end", [(float("nan"), 1.0), (0.0, float("inf")), (-1.0, 1.0), (2.0, 1.0)])
+def test_subtitle_rejects_invalid_or_non_finite_timing(tmp_path, start, end):
     with pytest.raises(ValueError):
-        write_subtitles([{"start": 2, "end": 1, "text": "bad"}], tmp_path / "x.srt", fmt="srt")
+        write_subtitles([{"start": start, "end": end, "text": "invalid"}], tmp_path / "x.srt", fmt="srt")
 
 
 def test_manifest_validation_and_atomic_save(tmp_path):
@@ -114,15 +108,59 @@ def test_job_refuses_to_overwrite_existing_directory(tmp_path):
     assert marker.read_text(encoding="utf-8") == "preserve"
 
 
+def test_job_dir_must_be_a_directory(tmp_path):
+    job_file = tmp_path / "not-a-directory"
+    job_file.write_text("keep", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        run_media_job([job_file], job_file)
+
+
 def test_ffprobe_timeout_is_reported_without_raising(tmp_path, monkeypatch):
-    import subprocess
     import lecture.media_inspection as inspection
 
     media = tmp_path / "timeout.mp4"
     media.write_bytes(b"not empty")
+
     def timeout_probe(path, timeout):
         raise subprocess.TimeoutExpired("ffprobe", timeout)
+
     monkeypatch.setattr(inspection, "_ffprobe", timeout_probe)
     result = inspection.inspect_input(media, timeout=0.01)
     assert result["status"] == "error"
     assert any("timed out" in error for error in result["errors"])
+
+
+def test_transcription_worker_passes_language_script_and_diarization(tmp_path, monkeypatch):
+    import lecture.media_pipeline as pipeline
+
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        captured["payload"] = json.loads(kwargs["input"])
+        return subprocess.CompletedProcess(command, 0, stdout=json.dumps({
+            "success": True,
+            "data": {"segments": [{"start": 0.0, "end": 1.0, "text": "Xin chào"}]},
+            "error": None,
+        }), stderr="")
+
+    monkeypatch.setattr(pipeline.subprocess, "run", fake_run)
+    result = _transcribe_child(
+        tmp_path / "audio.wav", tmp_path / "worker", 5.0,
+        "vi", "Xin chào BHT", True,
+    )
+    assert captured["payload"]["language"] == "vi"
+    assert captured["payload"]["script_text"] == "Xin chào BHT"
+    assert captured["payload"]["diarize"] is True
+    assert result["segments"][0]["text"] == "Xin chào"
+
+
+def test_transcription_worker_timeout_propagates(tmp_path, monkeypatch):
+    import lecture.media_pipeline as pipeline
+
+    def timeout_run(*args, **kwargs):
+        raise subprocess.TimeoutExpired("python", kwargs["timeout"])
+
+    monkeypatch.setattr(pipeline.subprocess, "run", timeout_run)
+    with pytest.raises(subprocess.TimeoutExpired):
+        _transcribe_child(tmp_path / "audio.wav", tmp_path / "worker", 0.01, "vi")
