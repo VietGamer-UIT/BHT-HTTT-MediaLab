@@ -431,6 +431,17 @@ def build_package(project: Project, log: Log) -> Path:
         },
         "quality": {"checks": checks, "problems": problems},
         "clip_quality": clip_checks,
+        "clip_layout": project.load("clip_qa", {}).get("layout", {
+            "canvas": "1080x1920",
+            "media_window": "1080x1440 at y=240",
+            "policy": "fit_pad_no_crop",
+        }),
+        "clip_proposal": {
+            "status": project.load("clips", {}).get("proposal_status", "manual_selection"),
+            "method": project.load("clips", {}).get("proposal_method", "manual"),
+            "transcript_confidence_median": project.load("clips", {}).get("transcript_confidence_median"),
+            "human_review_required": True,
+        },
         "assets": assets,
     }
     (folder / "media-manifest.json").write_text(
