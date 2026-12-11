@@ -111,8 +111,13 @@ def _tool_versions() -> dict[str, Any]:
         "pillow": _version("Pillow"),
         "faster_whisper": _version("faster-whisper"),
         "ctranslate2": _version("ctranslate2"),
+        "piper_tts": _version("piper-tts"),
+        "opencv_headless": _version("opencv-python-headless"),
+        "node": None,
+        "npm": None,
+        "remotion": None,
     }
-    for command in ("ffmpeg", "ffprobe"):
+    for command in ("ffmpeg", "ffprobe", "node", "npm"):
         executable = shutil.which(command)
         versions[command] = None
         if executable:
@@ -126,6 +131,12 @@ def _tool_versions() -> dict[str, Any]:
                     versions[command] = (completed.stdout.splitlines() or [""])[0][:180]
             except (OSError, subprocess.TimeoutExpired):
                 versions[command] = "unavailable"
+    package_json = Path(__file__).resolve().parents[1] / "remotion-composer" / "package.json"
+    try:
+        package = json.loads(package_json.read_text(encoding="utf-8"))
+        versions["remotion"] = (package.get("dependencies") or {}).get("remotion")
+    except (OSError, json.JSONDecodeError):
+        versions["remotion"] = None
     return versions
 
 
@@ -194,6 +205,17 @@ def _source_inventory(source: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _glossary_summary() -> dict[str, Any]:
+    from lecture.glossary import GLOSSARY_PATH, load_glossary
+    if not GLOSSARY_PATH.is_file():
+        return {"file": None, "sha256": None, "term_count": 0}
+    return {
+        "file": GLOSSARY_PATH.name,
+        "sha256": _sha256(GLOSSARY_PATH),
+        "term_count": len(load_glossary()),
+    }
+
+
 def _transcription_summary(transcript: dict[str, Any], review: dict[str, Any]) -> dict[str, Any]:
     timing = transcript.get("timing", {}) or {}
     asr = transcript.get("asr", {}) or {}
@@ -219,6 +241,7 @@ def _transcription_summary(transcript: dict[str, Any], review: dict[str, Any]) -
             "human_proofread": bool(review.get("human_proofread", False)),
             "omitted_items": review.get("omitted_items", 0),
         },
+        "glossary": _glossary_summary(),
     }
 
 
@@ -232,8 +255,12 @@ def _branding_summary() -> dict[str, Any]:
             "profile": brand.get("name"),
             "department": brand.get("department"),
             "colors": brand.get("colors", {}),
+            "logo_file": Path(brand["logo_path"]).name if brand.get("logo_path") else None,
+            "logo_sha256": _sha256(Path(brand["logo_path"])) if brand.get("logo_path") else None,
             "intro_enabled": bool((brand.get("intro") or {}).get("enabled")),
             "outro_enabled": bool((brand.get("outro") or {}).get("enabled")),
+            "intro_asset": (brand.get("intro") or {}).get("video"),
+            "outro_asset": (brand.get("outro") or {}).get("video"),
             "watermark_enabled": bool((brand.get("watermark") or {}).get("enabled")),
         }
     except Exception as exc:
