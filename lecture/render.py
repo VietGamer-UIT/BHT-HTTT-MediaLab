@@ -297,7 +297,16 @@ def _cue(words: list[dict[str, Any]]) -> dict[str, Any]:
         if spaces:
             middle = min(spaces, key=lambda i: abs(i - len(text) / 2))
             text = text[:middle] + "\n" + text[middle + 1:]
-    return {"start": words[0]["s"], "end": words[-1]["e"], "text": text}
+    statuses = {str(word.get("timestamp_status", "asr_estimated")) for word in words}
+    timestamp_status = (
+        "human_edited" if "human_edited" in statuses
+        else "verified" if "verified" in statuses
+        else "asr_estimated"
+    )
+    return {
+        "start": words[0]["s"], "end": words[-1]["e"], "text": text,
+        "timestamp_status": timestamp_status,
+    }
 
 
 def write_srt(cues: list[dict[str, Any]], path: Path) -> None:
