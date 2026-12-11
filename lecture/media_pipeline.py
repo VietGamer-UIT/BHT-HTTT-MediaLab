@@ -1,6 +1,7 @@
 """Deterministic, local-first media intake and optional transcription pipeline."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import logging
 import math
@@ -16,6 +17,14 @@ from lecture.job_manifest import new_manifest, safe_artifact_path, save_manifest
 from lecture.media_inspection import inspect_input
 
 LOGGER = logging.getLogger(__name__)
+
+
+def _has_faster_whisper() -> bool:
+    """Check the optional local ASR dependency without importing or downloading a model."""
+    try:
+        return importlib.util.find_spec("faster_whisper") is not None
+    except (ImportError, ValueError):
+        return False
 
 
 def _timestamp(seconds: float, separator: str) -> str:
@@ -170,7 +179,16 @@ def run_media_job(
     manifest["inspection"]["status"] = "completed" if any_ok else "failed"
     manifest["stages"]["inspect"] = {"status": manifest["inspection"]["status"]}
 
-    if transcribe:
+    if transcribe and not _has_faster_whisper():
+        manifest["transcription"]["status"] = "failed"
+        manifest["stages"]["transcribe"] = {"status": "failed"}
+        manifest["errors"].append({
+            "stage": "transcribe",
+            "message": "faster-whisper is not installed; install the optional local transcription dependency before retrying.",
+        })
+        LOGGER.warning("Media job %s: local transcription dependency is unavailable", manifest["job_id"])
+
+    if transcribe and _has_faster_whisper():
         manifest["transcription"]["status"] = "running"
         manifest["transcription"]["language"] = language
         manifest["transcription"]["diarization_requested"] = diarize
@@ -182,6 +200,9 @@ def run_media_job(
             if not result["metadata"].get("audio_streams"):
                 manifest["warnings"].append({
                     "input": result["path"], "message": "Transcription skipped: no audio stream."
+                })
+                manifest["transcription"].setdefault("results", []).append({
+                    "input": result["path"], "status": "skipped_no_audio",
                 })
                 save_manifest(root, manifest)
                 continue
@@ -214,14 +235,20 @@ def run_media_job(
                 manifest["transcription"]["artifacts"].extend(
                     artifact.relative_to(root).as_posix() for artifact in (json_path, srt, vtt)
                 )
+                speaker_available = any(
+                    "speaker" in segment or "speaker_id" in segment for segment in segments
+                )
+                if diarize and not speaker_available:
+                    manifest["warnings"].append({
+                        "input": result["path"],
+                        "message": "Diarization was requested but the provider returned no speaker labels; none were inferred.",
+                    })
                 manifest["transcription"].setdefault("results", []).append({
                     "input": result["path"], "status": "completed",
                     "duration_seconds": round(time.monotonic() - started, 2),
                     "timestamp_provenance": "provider_generated",
                     "word_timestamps_available": bool(data.get("word_timestamps")),
-                    "speaker_information_available": any(
-                        "speaker" in segment or "speaker_id" in segment for segment in segments
-                    ),
+                    "speaker_information_available": speaker_available,
                 })
             except subprocess.TimeoutExpired:
                 manifest["errors"].append({"input": result["path"], "message": "Transcription timed out."})
@@ -239,12 +266,17 @@ def run_media_job(
             save_manifest(root, manifest)
 
         statuses = [item["status"] for item in manifest["transcription"].get("results", [])]
+        completed = statuses.count("completed")
+        failed = sum(status in {"failed", "timeout"} for status in statuses)
+        skipped = sum(status.startswith("skipped") for status in statuses)
         manifest["transcription"]["status"] = (
-            "completed" if statuses and all(s == "completed" for s in statuses)
-            else "partial" if "completed" in statuses else "failed"
+            "skipped" if not statuses or (skipped == len(statuses))
+            else "completed" if completed and not failed and not skipped
+            else "partial" if completed else "failed"
         )
         manifest["stages"]["transcribe"] = {"status": manifest["transcription"]["status"]}
 
+    LOGGER.info("Media job %s: inspected %d inputs; %d valid", manifest["job_id"], len(inputs), sum(item["status"] == "ok" for item in manifest["inspection"]["results"]))
     manifest["stages"]["normalize_artifacts"] = {"status": "completed"}
     manifest["stages"]["validate"] = {"status": "completed"}
     manifest["status"] = (
