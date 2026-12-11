@@ -112,11 +112,19 @@ def propose(
         end = b - edge if b < duration - WINDOW else duration
         active = [v for v in changed[int(a / step) + 1: int(b / step)] if v > 0.015]
         active_ratio = len(active) / max(1.0, (b - a) / step)
-        if preserve_motion and b - a > 3 and active_ratio >= 0.08:
+        if preserve_motion and active_ratio >= 0.08:
             add(
                 start, end, "silence", "Slide/animation vẫn thay đổi trong lúc im lặng: giữ nguyên chuyển động",
                 True, proposal_action="preserve_animation", confidence=0.95,
                 evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
+                timeline_action="keep",
+            )
+        elif preserve_motion:
+            add(
+                start, end, "silence", "Slide tĩnh vẫn cần thời gian đọc và giải thích: giữ nguyên, không cắt chỉ vì im lặng",
+                True, proposal_action="preserve_explanation", confidence=0.9,
+                evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3),
+                          "preservation_rule": "static_slide_reading_time"},
                 timeline_action="keep",
             )
         elif b - a > 8 and len(active) >= max(2, 0.15 * (b - a) / step):
@@ -241,8 +249,16 @@ def keep_writing(project: Project, cuts: list[dict[str, Any]]) -> None:
         if cut.get("action") == "keep":
             continue
         if cut["kind"] == "silence" and cut["enabled"] and cut["end"] - cut["start"] >= GENTLE_SILENCE - 1.2:
-            if ink(project, cut["start"], cut["end"] - 0.2) >= WRITING_PIXELS:
-                cut.update(action="fast", reason="Im lặng nhưng đang viết: tua nhanh")
+            pixels = ink(project, cut["start"], cut["end"] - 0.2)
+            if pixels >= WRITING_PIXELS:
+                cut.update(
+                    action="fast",
+                    reason="Im lặng nhưng đang viết: tua nhanh",
+                    proposal_action="shorten",
+                    confidence=0.82,
+                    evidence={**cut.get("evidence", {}), "writing_pixels": pixels},
+                    review_status="pending",
+                )
 
 
 def propose_cuts(project: Project) -> None:
