@@ -69,7 +69,7 @@ Machine QA does not imply academic correctness. Humans check claims, sources, me
 - `--download-models` explicitly opts into those downloads.
 - Windows setup installs CUDA libraries only when `MEDIALAB_INSTALL_CUDA=1`. Whisper/face model helpers now refuse implicit network downloads; downloads require explicit `doctor --download-models`.
 - Added regression coverage for default no-download and explicit opt-in; included it in Makefile lint/regression gates.
-- CI pull-request filters include the Phase 4A base branch for stacked Phase 4B validation.
+- CI pull-request filters include the Phase 4A base branch for stacked Phase 4B validation. CI also validates tracked YAML/JSON contracts and PR diff whitespace.
 
 ## Verification and handoff
 
