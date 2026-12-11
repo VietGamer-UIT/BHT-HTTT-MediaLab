@@ -1,8 +1,31 @@
-# OpenMontage - Agent Guide
+# MediaLab — Agent Operating Reference
 
-Start here. This is the complete operating guide and agent contract for OpenMontage.
+This is the detailed operating reference for MediaLab's OpenMontage-derived
+agent layer. The short platform entrypoints (`AGENTS.md`, `CLAUDE.md`,
+`CODEX.md`, `COPILOT.md`, `CURSOR.md`, `GEMINI.md`) provide the task router.
+Do not load this entire reference for every message: search for and read only
+the relevant heading, manifest, director skill, tool contract or test.
+For architecture and repository boundaries see [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md).
 
-For architecture, key files, and conventions see [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md).
+## Task Router — Load Only Relevant Context
+
+- **General onboarding or capability discovery:** `skills/meta/onboarding.md`.
+- **Edit supplied footage or screen recordings:** `pipeline_defs/lecture-edit.yaml`,
+  `skills/pipelines/lecture-edit/director.md` and the relevant `lecture/` code/tests.
+- **Create an academic explainer:** `pipeline_defs/bht-explainer.yaml`, the
+  selected stage director, lesson/artifact schemas and the chosen render adapter.
+- **Fix a code defect:** inspect the failing test and implementation, reproduce
+  the defect, fix the root cause, add regression coverage, then run targeted and
+  full validation.
+- **Change a provider/tool:** inspect `tools/tool_registry.py`, its BaseTool
+  contract, schema and only the matching `.agents/skills/` technology skill.
+- **Budget/provider choice:** read `skills/meta/local-first-budget.md`.
+- **Publication or external delivery:** read the relevant publish/checkpoint
+  stage skill and require the explicit human approval gate.
+- **Repository-wide architecture or agent-system work:** read
+  `PROJECT_CONTEXT.md` and the relevant sections of this guide; do not assume
+  that every subsystem shares one execution model.
+
 
 ## First Interaction — Onboarding
 

@@ -1,22 +1,34 @@
-# OpenMontage - Shared Project Context
+# MediaLab — Shared Project Context
 
-This is the single source of truth for project architecture and conventions. All platform-specific agent files (CLAUDE.md, CODEX.md, CURSOR.md, COPILOT.md) should point here instead of duplicating this content.
+This is the single source of truth for repository architecture and conventions.
+Platform-specific agent files point to `AGENTS.md` and this task-scoped context
+instead of duplicating long instructions.
 
 ## Identity
 
-OpenMontage is an open-source, AI-orchestrated video production platform.
+MediaLab is the academic media-production toolkit used by Ban Học tập — Khoa
+Hệ thống Thông tin, UIT. **MediaLab** is the user-facing product name.
+The repository inherits architecture, tools and skills from OpenMontage; references
+to OpenMontage describe that upstream engine lineage, not the BHT product name.
 
-## Architecture: Instruction-Driven (Agent-First)
+## Architecture: Two Execution Models
 
-The AI agent IS the intelligence. Python exists only for tools and persistence. Everything else — orchestration, creative decisions, review, stage transitions — lives in instructions (YAML manifests + markdown skills) the agent follows.
+This repository intentionally contains two distinct execution models:
 
-```
-Agent reads pipeline manifest (YAML) → reads stage director skill (MD)
-→ uses tools (Python BaseTool) → self-reviews (meta skill)
-→ checkpoints (Python utility) → presents to human for approval
-```
+1. **Agent-first production pipelines** (for example `bht-explainer` and the
+   inherited provider-driven pipelines). The agent reads YAML manifests and
+   director skills, discovers registered tools, writes schema-validated
+   artifacts and checkpoints, self-reviews, then requests human approval.
+   Python provides tools, schemas and persistence for this execution model;
+   it is not a generic creative orchestrator.
+2. **Deterministic local editing** (`lecture-edit`). This is a Python workflow
+   exposed through `python -m lecture`, with explicit ingest, analysis, cut
+   review, privacy, render, QA and package stages. FFmpeg/Python own deterministic
+   media processing; the local review UI and human checkpoints govern editorial
+   decisions. Do not refactor this into an LLM-driven editing loop.
 
-**No Python orchestrator, no Python reviewer, no Python handlers.** The agent drives the pipeline.
+Both models share BHT branding, Vietnamese-language expectations, local-first
+spend policy, provenance, quality checks and human approval before publication.
 
 ## Source of Truth
 
@@ -34,7 +46,7 @@ Agent reads pipeline manifest (YAML) → reads stage director skill (MD)
 
 ```
 Layer 1: tools/tool_registry.py     → "What tools exist" (runtime capabilities, status, cost)
-Layer 2: skills/                    → "How OpenMontage uses them" (project conventions)
+Layer 2: skills/                    → "How MediaLab uses them" (project conventions)
 Layer 3: .agents/skills/            → "How the technology works" (generic API rules, skills.sh)
 ```
 
@@ -94,6 +106,8 @@ a byte-identical mirror enforced by contract tests.
 
 | Pipeline | Manifest | Type |
 |----------|----------|------|
+| `lecture-edit` | `pipeline_defs/lecture-edit.yaml` | Deterministic local editing of footage/screen recordings |
+| `bht-explainer` | `pipeline_defs/bht-explainer.yaml` | Agent-assisted academic explainer |
 | `talking-head` | `pipeline_defs/talking-head.yaml` | Footage-based |
 | `animated-explainer` | `pipeline_defs/animated-explainer.yaml` | AI-generated |
 | `screen-demo` | `pipeline_defs/screen-demo.yaml` | Screen-recording |

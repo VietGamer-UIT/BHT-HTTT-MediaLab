@@ -1,5 +1,11 @@
 # OpenMontage Architecture
 
+> **MediaLab repository note:** this document describes the inherited OpenMontage
+> agent-first engine architecture, not the complete BHT product architecture.
+> MediaLab also includes a separate deterministic local editor under `lecture/`
+> (`python -m lecture`). BHT production defaults are local-first with a USD 0.00
+> CAP budget; see `skills/meta/local-first-budget.md` and `config.yaml`.
+>
 > Last updated: 2026-10-25 | Derived from code exploration, not prior documentation. Counts are snapshots; the tool registry (`registry.discover()`) is authoritative for what exists.
 
 OpenMontage is an **agent-orchestrated video production platform**. An LLM coding assistant (Claude Code, Cursor, Copilot, etc.) acts as the orchestrator — reading pipeline manifests, following skill instructions, calling Python tools, and checkpointing state. There is no runtime Python orchestrator; the agent _is_ the control plane.
