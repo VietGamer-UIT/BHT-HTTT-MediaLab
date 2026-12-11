@@ -1,122 +1,149 @@
-# Định hướng video giải thích kiến thức cho BHT MediaLab
+# Định hướng tạo video giải thích kiến thức cho BHT MediaLab
 
-**Trạng thái:** đã có implementation beta trên branch MediaLab; pipeline, playbook, lesson schema, Remotion compositions và local render adapter đã được thêm. Chưa xác minh render end-to-end trên Windows/RTX 4060 hoặc bằng một lesson BHT thật, nên chưa được xem là production-ready.
+**Mục tiêu:** tạo video lý thuyết, hướng dẫn giải bài tập và giải thích nguyên lý theo cách trình bày thống nhất của BHT. Đây là hướng phát triển sau khi nhóm đã thử nghiệm quy trình hậu kỳ video có sẵn.
 
-## Những phần đã triển khai
+**Tình trạng:** đã có quy trình và bộ kết nối kết xuất ở mức thử nghiệm. Chưa có video bài học thật của BHT được kết xuất, xem và duyệt đầy đủ trên máy mục tiêu; chưa thể coi là quy trình phát hành chính thức.
 
-- Pipeline `bht-explainer` với checkpoint từ research, script, scene plan, assets, edit, compose đến publish.
-- Playbook `bht-educational-motion` sử dụng màu ivory/navy/cyan/orange và safe zone cho logo BHT.
-- Lesson contract tại `schemas/artifacts/bht-lesson.schema.json`, yêu cầu nguồn cho chart/fact và khai báo quyền sử dụng asset.
-- Ba Remotion composition: `BHTExplainerVertical`, `BHTExplainerLandscape`, `BHTExplainerSquare`.
-- Adapter `tools/video/bht_lesson.py` chuyển lesson JSON thành payload `video_compose`; có chế độ `--render`.
-- Voice dùng audio thành viên cung cấp, Piper local với model `vi_VN-...`, hoặc silent preview. Không tự chọn cloud TTS.
-- Subtitle/SRT được tạo theo câu và chia thời lượng ước lượng; vẫn phải đồng bộ với audio thật.
-- Regression tests cho schema, renderer routing, asset path, voice selection và chart mapping.
+## 1. Các thành phần hiện có
 
-## Giới hạn cần xác nhận trước khi dùng rộng
+- Quy trình `bht-explainer` gồm các bước nghiên cứu, đề xuất, viết lời giảng, chia cảnh, chuẩn bị tài nguyên, biên tập, kết xuất và đóng gói.
+- Bộ quy tắc hình ảnh `bht-educational-motion`.
+- Khuôn dạng đầu vào tại `schemas/artifacts/bht-lesson.schema.json`.
+- Ba khuôn hình Remotion cho video dọc 9:16, ngang 16:9 và vuông 1:1.
+- Chương trình `tools/video/bht_lesson.py` nhận tệp bài học JSON và chuyển thành dữ liệu kết xuất.
+- Chương trình `tools/video/bht_explainer_pipeline.py` kiểm tra nguồn, dữ kiện, biểu đồ và tệp kết quả.
+- Giọng đọc do thành viên cung cấp, Piper tiếng Việt cài trên máy hoặc bản xem trước không lời.
+- Phụ đề và báo cáo kiểm tra chất lượng.
 
-- Cần cài Remotion composer dependencies, FFmpeg và Piper/voice model tiếng Việt nếu chọn local Piper.
-- Cần render thực tế trên Windows/RTX 4060; GitHub CI type-check không thay thế render.
-- Cần kiểm tra brand asset, font tiếng Việt, intro/outro, subtitle safe area và chart data trong một video hoàn chỉnh.
-- Caption timing là estimated timing, không phải forced alignment/word-level ASR.
-- Cần nghe audio Piper tiếng Việt, xác nhận phát âm tên môn/thuật ngữ, và soát phụ đề bằng người.
-- Không được đăng tự động; phải duyệt quyền sử dụng footage, nhạc, ảnh, dữ liệu và nội dung.
+Bộ kết nối BHT hiện chỉ hỗ trợ Remotion. Không tự chuyển sang HyperFrames, FFmpeg hoặc dịch vụ trên mạng khi Remotion chưa sẵn sàng.
 
-## Mục tiêu
+## 2. Các dạng video BHT cần làm
 
-Định hướng một loại video giáo dục ngắn, ưu tiên dọc 9:16, dễ xem trên điện thoại, giải thích từng bước bằng hình động có chủ đích. Tài liệu này chuyển hóa specification người dùng cung cấp thành yêu cầu sản phẩm BHT; các thông số chưa có file thiết kế gốc chỉ là đề xuất ban đầu để thử nghiệm.
+| Dạng video | Nội dung | Cách trình bày nên thử |
+|---|---|---|
+| Tổng quan lý thuyết | Khái niệm và các phần có trong đề thi | Video dài, trình bày theo từng chủ đề |
+| Giải dạng bài | Cách nhận diện dạng, phân tích đề và giải từng bước | Video ngắn 3–5 phút |
+| Giải thích nguyên lý | Mô tả một cơ chế, thuật toán hoặc quy trình | Hình động, sơ đồ và ví dụ |
+| Giải đề | Đọc đề, chọn hướng giải, trình bày phép tính và kết luận | Màn hình hoặc trang chiếu kết hợp làm nổi bật từng bước |
 
-## Nguồn tham chiếu và giới hạn
+Không cần dùng hình động cho mọi cảnh. Khi giảng một công thức hoặc đoạn mã, hãy làm rõ phần người học cần nhìn; đừng để chuyển động làm chậm việc theo dõi.
 
-- Cơ sở hiện tại là bản specification IELTS 1984 do chủ dự án cung cấp trong hội thoại; một số đoạn nguồn bị lỗi mã hóa đã được chuẩn hóa khi viết tài liệu này.
-- Chưa xác minh được video mẫu hoặc file `IELTS1984_VIDEO_STYLE_GUIDE.md` trong repository GitHub tại nhánh được kiểm tra. Vì vậy không tuyên bố đã xem video hoặc đo thông số từ video.
-- IELTS 1984 chỉ là tham chiếu về bố cục/nhịp trình bày, **không phải thương hiệu của BHT**. Không sử dụng logo, intro, outro, tên thương hiệu hoặc yếu tố nhận diện của IELTS 1984 trong video BHT.
-- Tỷ lệ, màu sắc, khoảng cách, cỡ chữ và thời gian dưới đây là baseline tham chiếu; cần được thiết kế và thử nghiệm bằng nội dung môn học thực tế trước khi đóng thành tiêu chuẩn.
+## 3. Đích đến: nhập một đề bài, nhận một video hoàn chỉnh
 
-## Ngôn ngữ hình ảnh đề xuất
+Mục tiêu dài hạn là để người dùng nhập một đề bài bằng ngôn ngữ tự nhiên. MediaLab sẽ tạo lời giảng, hình minh họa, sơ đồ, lời đọc tiếng Việt, phụ đề và video hoàn chỉnh mang nhận diện BHT HTTT.
 
-### Khung hình và bố cục
+Ví dụ đề bài dùng để kiểm tra:
 
-- Khung dọc 9:16, mục tiêu 1080×1920, 30 fps.
-- Nền ivory/kem sáng, có thể dùng lưới nền rất nhẹ; giữ khoảng trắng rộng và độ tương phản tốt.
-- Cột nội dung ưu tiên lệch trái, không đặt chữ quan trọng sát mép.
-- Giữ safe area cho giao diện TikTok/Reels/Shorts: tránh đặt tiêu đề, số liệu, chart label và phụ đề ở vùng dễ bị che bởi nút hoặc caption của nền tảng.
-- Thẻ nội dung trắng, bo góc, đổ bóng nhẹ; tránh tạo quá nhiều card khiến video giống một bộ slide tĩnh.
+> Một gói tin có chiều dài L được truyền trên đường liên kết giữa 2 router có tốc độ truyền R = 20 Mbps, khoảng cách giữa 2 Router d = 300 km và tốc độ lan truyền là s = 3 × 10^8 m/s. Biết tổng thời gian trễ là 5 ms, hỏi gói tin có kích thước là bao nhiêu? Giả sử bỏ qua độ trễ xử lý và độ trễ xếp hàng.
 
-### Typography và thành phần
+Kết quả dùng để đối chiếu lời giải:
 
-- Chọn sans-serif dễ đọc, hỗ trợ đầy đủ tiếng Việt và ký tự toán học; ưu tiên font có fallback rõ ràng.
-- Hệ thống có thể gồm header, progress bar, chart card, note/answer card, vocabulary card và subtitle.
-- Mỗi cảnh chỉ hiển thị lượng thông tin cần thiết tại thời điểm đó; dùng progressive disclosure thay vì show tất cả từ đầu.
-- Highlight đúng con số, cụm từ hoặc thành phần đang được thuyết minh; không nhấp nháy hoặc chuyển động liên tục không cần thiết.
+- Độ trễ lan truyền: 300.000 / (3 × 10^8) = 0,001 giây = 1 ms.
+- Độ trễ truyền: 5 ms − 1 ms = 4 ms.
+- Kích thước gói tin: 20.000.000 × 0,004 = 80.000 bit = 10.000 byte, tức 10 kB theo hệ thập phân.
 
-### Biểu đồ và dữ liệu
+Video cần giải thích ý nghĩa các đại lượng, phân biệt hai loại độ trễ, trình bày công thức, thay số có đơn vị, nêu đáp án và kiểm tra lại kết quả. Không chỉ đọc lại đề rồi hiện đáp số.
 
-- Chart phải được vẽ bằng SVG/DOM/đồ họa có cấu trúc từ dữ liệu thật.
-- Không dùng ảnh AI để tạo số liệu, nhãn, trục, công thức hoặc biểu đồ.
-- Mỗi số liệu phải có đơn vị, ngữ cảnh và nguồn trong lesson data; nếu không có nguồn thì ghi là ví dụ minh họa do người soạn cung cấp.
-- Không tự bịa band score, điểm thi, ngày thi, thống kê, nguyên nhân hay sample answer.
+Để đạt được mục tiêu này, quy trình cần có các bước:
 
-### Chuyển động và âm thanh
+1. Hiểu đề bài và xác định kiến thức cần giải thích.
+2. Lập lời giảng theo từng bước; kiểm tra phép tính và đơn vị.
+3. Chọn sơ đồ, biểu đồ hoặc hình động phù hợp với nội dung.
+4. Chia cảnh và xác định lời đọc, phụ đề, thời lượng.
+5. Áp dụng logo, màu sắc, kiểu chữ và đoạn mở đầu/kết thúc của BHT.
+6. Kết xuất video và kiểm tra hình, tiếng, phụ đề.
+7. Đưa bản xem trước cho người duyệt học thuật và người phụ trách truyền thông.
 
-- Animation tiết chế, có quan hệ trực tiếp với lời giải thích.
-- Chuyển động phải deterministic theo frame/timeline/audio; không phụ thuộc wall-clock hoặc random.
-- Voice-over tiếng Việt và subtitle phải đồng bộ; highlight được gắn với cue cụ thể.
-- Nếu TTS được dùng, phải có lựa chọn/approval rõ ràng về giọng, ngôn ngữ và provider trước khi tạo batch; không tự đổi giọng hoặc chuyển sang tiếng Anh.
+Đây là mục tiêu cần xây dựng và thử nghiệm, chưa phải chức năng hiện có. Bản hiện tại vẫn cần tệp bài học JSON có cấu trúc và người duyệt nội dung.
 
-## BHT branding — yêu cầu bắt buộc
+## 4. Ngôn ngữ hình ảnh và nhận diện
 
-- Dùng đúng `assets/branding/ban-hoc-tap-httt/brand.yaml`, `logo.png` và asset intro/outro do Ban quản lý.
-- Intro và outro BHT là lớp nhận diện ở đầu/cuối thành phẩm; style nội dung chỉ điều khiển phần giữa video, không thay thế hoặc xóa nhận diện BHT.
-- Logo BHT nằm trong vùng an toàn, đúng tỷ lệ theo profile, không che chart, text, progress bar hoặc subtitle.
-- Không dùng logo IELTS 1984, logo OpenMontage hoặc logo tạo mới để thay logo chính thức.
-- Có thể dùng màu chart tương thích với brand BHT, nhưng không ép nền toàn video thành navy nếu điều đó phá bố cục ivory của tham chiếu.
+### Khung hình
 
-## Input contract dự kiến
+- 9:16, mục tiêu 1080×1920, 30 hình/giây cho nội dung xem trên điện thoại.
+- 16:9, mục tiêu 1920×1080 cho bài giảng dài, trang chiếu ngang, mã nguồn và sơ đồ rộng.
+- 1:1, mục tiêu 1080×1080 khi kênh đăng yêu cầu.
 
-Pipeline tương lai nên nhận một lesson package có cấu trúc, thay vì prompt tự do đơn lẻ:
+Giữ nội dung quan trọng cách mép khung và vùng giao diện của nền tảng. Không thu nhỏ một trang chiếu ngang vào khung dọc nếu chữ không còn đọc được.
 
-| Thành phần | Dữ liệu cần có |
-|---|---|
-| Lesson metadata | mã bài, tiêu đề, đối tượng học, mục tiêu học tập, ngôn ngữ |
-| Facts | giá trị, đơn vị, giải thích, nguồn hoặc ghi chú dữ liệu minh họa |
-| Script | lời thuyết minh, người nói, thứ tự và nội dung đã được duyệt |
-| Cues | start/end hoặc frame range, câu thoại, đối tượng cần highlight |
-| Charts | loại chart, labels, series/data, đơn vị, source, annotation |
-| Assets | file ảnh/video/logo phụ, nguồn, giấy phép và quyền sử dụng |
-| Voice | file thu âm hoặc quyết định TTS đã được duyệt |
-| Output | tỷ lệ, kích thước, FPS, codec, subtitle format |
+### Màu và chữ
 
-Đề xuất tên file trung tâm: `lesson.json`; schema cụ thể chỉ được chốt khi bắt đầu triển khai feature.
+Bộ quy tắc hình ảnh hiện khai báo nhóm màu ngà, xanh đậm, xanh sáng và cam. Cấu hình nhận diện chính thức nằm tại `assets/branding/ban-hoc-tap-httt/brand.yaml`; không tự thay bằng màu hoặc logo từ thương hiệu khác.
 
-## Kiến trúc pipeline đề xuất
+Kiểu chữ cần hiển thị đầy đủ dấu tiếng Việt và ký tự toán học. Bố cục nên có khoảng trống để đọc, tiêu đề rõ và số liệu không bị phụ đề che.
 
-1. **Validate lesson input:** schema, nguồn số liệu, quyền dùng assets và sự đầy đủ của script.
-2. **Script/cue review:** người soạn duyệt nội dung, phát âm tên riêng và thời điểm highlight.
-3. **Scene plan:** chia bài thành các cảnh có mục tiêu học tập, visual grammar và cue timeline.
-4. **Asset check:** kiểm tra font, logo BHT, chart data và giấy phép asset.
-5. **Compose:** ưu tiên Remotion/React/TypeScript nếu môi trường hiện có phù hợp; phương án tối giản là SVG/HTML + FFmpeg. Không cài runtime lớn hoặc dependency mới trước khi có brief và đánh giá môi trường.
-6. **QA:** kiểm tra schema, overflow, subtitle, safe area, chart labels, khoảng đọc, black frames, audio peaks/silence và metadata video.
-7. **Human review gates:** duyệt script, scene plan, voice/assets, bản render và bản cuối; không tự approve hoặc publish.
+BHT đã có mẫu trang chiếu. Khi dựng video, dùng mẫu đã được cung cấp; không tự tạo thêm bộ mẫu khác nếu không có yêu cầu.
 
-## Quality gates dự kiến
+### Logo, đoạn mở đầu và đoạn kết
 
-- Không có text/label tràn khung hoặc bị UI nền tảng che.
-- Mọi chart label và con số khớp dữ liệu đầu vào; nguồn được ghi rõ.
-- Subtitle tiếng Việt đúng chính tả, không che chart và khớp lời thoại.
-- Mỗi cảnh có đủ thời gian đọc; không chuyển cảnh quá nhanh.
-- Highlight chỉ xuất hiện khi cue tương ứng được phát.
-- Không có frame đen ngoài chủ đích, frame lỗi, audio clipping hoặc khoảng lặng bất thường.
-- Metadata đầu ra đúng 1080×1920, 30 fps (hoặc profile đã được duyệt).
-- Intro/outro BHT và logo chính thức được dùng đúng policy.
+- Dùng đúng `logo.png` và cấu hình nhận diện của BHT.
+- Giữ logo trong vùng an toàn, không che công thức, biểu đồ hoặc phụ đề.
+- Cấu hình hiện tại dùng `intro.mp4` cho cả đoạn mở đầu và đoạn kết.
+- Nếu muốn đoạn kết khác đoạn mở đầu, BHT cần cung cấp tệp đã được duyệt; sau đó người phụ trách kỹ thuật mới cập nhật cấu hình và kiểm tra kết xuất.
+- Không tự tạo logo mới để thay tài nguyên chính thức.
 
-## Ngoài phạm vi hiện tại
+## 5. Nội dung và dữ kiện
 
-- Chưa xây pipeline text-to-motion graphics.
-- Chưa tạo script, lesson data, chart hoặc video mẫu cho một môn học cụ thể vì chưa có đề bài và số liệu được cung cấp.
-- Chưa cài thêm Remotion runtime, package hoặc model chỉ để tạo demo.
-- Chưa kiểm chứng trên video tham chiếu IELTS 1984 thực tế.
+Tệp bài học cần có tiêu đề, đối tượng học, mục tiêu, lời giảng, các phần của bài, dữ kiện, nguồn, biểu đồ, tài nguyên và lựa chọn giọng đọc.
 
-## Điều kiện bắt đầu triển khai
+- Mỗi dữ kiện cần ghi nguồn hoặc đánh dấu rõ là ví dụ minh họa.
+- Số liệu biểu đồ phải lấy từ dữ liệu đầu vào.
+- Không tự tạo số liệu, công thức, dẫn chứng hoặc đáp án.
+- Khi nguồn không đủ, ghi phần cần người giảng hoặc giảng viên xác minh.
+- Lời giải và kết luận học thuật phải được người có chuyên môn duyệt trước khi kết xuất.
+- Ảnh, video, nhạc, kiểu chữ và trang chiếu đều cần kiểm tra quyền sử dụng.
 
-Chỉ bắt đầu feature này khi có đề bài cụ thể, dữ liệu/chart có nguồn, script/lời giải đã được duyệt, voice-over hoặc quyết định TTS rõ ràng và asset/reference cần thiết. Sau đó tách thành feature branch, schema, renderer và test riêng; không trộn vào pipeline lecture editor.
+Chương trình kiểm tra cấu trúc và liên kết nguồn; nó không phải công cụ tự xác minh đáp án hoặc tự chấm độ đúng của bài giảng.
+
+## 6. Giọng đọc và phụ đề
+
+Các chế độ giọng đọc hiện có:
+
+- Âm thanh đã thu sẵn và được cung cấp trong tệp bài học.
+- Piper chạy trên máy với mô hình tiếng Việt.
+- Bản xem trước không lời để kiểm tra bố cục.
+
+Không tự chuyển sang giọng tiếng Anh hoặc dịch vụ đọc chữ trên mạng. Thời lượng phụ đề được ước lượng từ lời giảng hoặc âm thanh; phải nghe lại để chỉnh mốc thời gian. Người duyệt cần kiểm tra dấu tiếng Việt, tên môn, thuật ngữ, số liệu, công thức và cách đọc từ tiếng Anh.
+
+## 7. Các bước thực hiện
+
+1. Nhận đề bài, tài liệu nguồn, đáp án và mục tiêu học tập.
+2. Soạn tệp bài học JSON hoặc chuyển nội dung đã được duyệt sang cấu trúc này.
+3. Kiểm tra nguồn, dữ kiện, tài nguyên và quyền sử dụng.
+4. Viết lời giảng và gửi người phụ trách học thuật duyệt.
+5. Chia cảnh, chọn cách minh họa và xác định thời điểm xuất hiện của biểu đồ/sơ đồ.
+6. Kiểm tra kế hoạch cảnh, kiểu chữ, logo và vùng an toàn.
+7. Chạy bước chuẩn bị; kiểm tra tệp bài học, kế hoạch cảnh, phụ đề và dữ liệu kết xuất.
+8. Chỉ kết xuất khi lời giảng đã được duyệt.
+9. Xem toàn bộ video, nghe âm thanh, sửa phụ đề và kiểm tra trên điện thoại.
+10. Gửi người phụ trách nội dung và truyền thông xác nhận bản cuối.
+
+Ví dụ lệnh chuẩn bị:
+
+```powershell
+python -m tools.video.bht_explainer_pipeline .\lessons\lesson.json --output .\renders\lesson.mp4 --artifacts-dir .\projects\lesson-001 --render-runtime remotion
+```
+
+Lệnh trên kiểm tra và chuẩn bị các tệp; chưa kết xuất video. Chỉ thêm `--render` sau khi lời giảng đã được duyệt và người vận hành đã kiểm tra các tệp chuẩn bị.
+
+## 8. Tiêu chí xem xét video mẫu
+
+- Người học hiểu đúng một mục tiêu của bài sau khi xem.
+- Công thức, các bước giải, mã nguồn và số liệu khớp với tài liệu.
+- Mỗi cảnh đủ thời gian đọc; không chuyển cảnh quá nhanh.
+- Lời đọc và phụ đề khớp nhau sau khi người xem kiểm tra.
+- Đồ họa giúp thấy được mối quan hệ hoặc bước giải, không chỉ để trang trí.
+- Logo, đoạn mở đầu/kết thúc và kiểu chữ đúng nhận diện BHT.
+- Âm thanh rõ và đọc đúng thuật ngữ.
+- Video xem được trên điện thoại ở kích thước thông thường.
+
+## 9. Phần chưa thực hiện
+
+- Tự tìm kiếm trên mạng hoặc đọc giáo trình để viết bài giảng.
+- Trợ lý học tập dùng RAG.
+- Tự chấm đáp án hoặc kết luận bài giải đúng.
+- Kết xuất trên dịch vụ đám mây, dùng giọng đọc trả phí hoặc tự tải video lên mạng.
+- Bộ kết nối BHT cho HyperFrames và FFmpeg.
+- Đồng bộ phụ đề chính xác đến từng từ.
+
+Nên bắt đầu bằng một bài cụ thể có tài liệu và lời giải được duyệt. Sau khi có video mẫu và phản hồi của người học, nhóm mới nên chốt cách trình bày dùng chung cho các môn.

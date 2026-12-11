@@ -1,102 +1,116 @@
-# MediaLab — Hướng dẫn Operator Ban Truyền thông
+# Hướng dẫn người vận hành thuộc Ban Truyền thông
 
-**Dành cho:** Operator nhận source từ Ban Học tập và thực hiện hậu kỳ bằng giao diện local.
-**Không yêu cầu:** Git, Python, terminal, GitHub account hoặc tự viết lệnh.
+**Đối tượng:** thành viên Ban Truyền thông nhận video từ người giảng và hậu kỳ bằng MediaLab.
+**Không yêu cầu:** biết Git, Python hoặc tự viết lệnh.
 
-> Tài liệu này mô tả Phase 5 candidate. Trước khi các PR Phase 5 được duyệt/merge và có sign-off pilot, chỉ dùng bản candidate trong môi trường kiểm thử được kiểm soát.
+**Tình trạng:** bản thử nghiệm nội bộ có kiểm soát. Các thay đổi Phase 5 đã có trong nhánh `main`; chưa có xác nhận để sử dụng đại trà.
 
-## 1. Chuẩn bị máy lần đầu
+## 1. Chuẩn bị máy
 
-1. Tải gói MediaLab nội bộ đã được Ban kỹ thuật phê duyệt và giải nén vào thư mục cố định.
-2. Đảm bảo ổ đĩa còn tối thiểu 6 GB trống và có Internet khi cài lần đầu.
-3. Mở thư mục MediaLab, chạy `setup.cmd` bằng cách nhấp đúp và chờ thông báo **Xong**. Script cài Python riêng cho dự án, thư viện cần thiết và FFmpeg nếu máy chưa có.
-4. `setup.cmd` **không tự tải Whisper model lớn hoặc cài CUDA**. Khi model chưa có, Operator liên hệ người phụ trách kỹ thuật để chọn model/device và chủ động cài qua quy trình được phê duyệt. Không tự cài model lớn trên máy yếu.
-5. Sau khi cài xong, thành viên thông thường không cần mở terminal hoặc GitHub.
+1. Nhận gói MediaLab từ người phụ trách kỹ thuật và giải nén vào thư mục cố định.
+2. Kiểm tra dung lượng ổ đĩa còn ít nhất 6 GB. Khi kết xuất, dung lượng cần có thể cao hơn nhiều tùy tư liệu.
+3. Chạy `setup.cmd` và chờ đến khi có thông báo hoàn tất.
+4. Chương trình cài Python 3.12 riêng cho dự án, thư viện của quy trình biên tập và FFmpeg nếu máy chưa có.
+5. Chương trình không tự tải mô hình Whisper lớn và không tự cài CUDA. Hãy thống nhất mô hình và cách chạy với người phụ trách kỹ thuật.
 
-## 2. Nhận folder từ Trainer
+Sau khi cài đặt, thành viên vận hành thông thường không cần mở terminal hoặc GitHub.
 
-- Sao chép folder bàn giao vào ổ làm việc của Ban Truyền thông; giữ nguyên source folder và tạo bản sao lưu theo quy định nội bộ.
-- Xác nhận folder chỉ chứa một bài/chương hoặc một nhóm phần đã được Trainer xác nhận thuộc cùng bài học.
-- Kiểm tra file nguồn, PowerPoint/PDF, thứ tự phần, glossary và người chịu trách nhiệm.
-- Xác nhận consent của người xuất hiện/được ghi âm và quyền sử dụng slide, ảnh, âm thanh, nhạc, code hoặc tài liệu bên thứ ba.
-- Không đưa video, audio, transcript hay thông tin cá nhân lên repository công khai.
+## 2. Nhận tư liệu từ người giảng
 
-## 3. Mở project
+- Sao chép thư mục bàn giao vào ổ làm việc nội bộ; giữ bản gốc ở vị trí riêng.
+- Xác nhận các tệp thuộc cùng một bài hoặc một chương và đã có thứ tự.
+- Kiểm tra trang chiếu, ghi chú, thuật ngữ và người phụ trách.
+- Xác nhận sự đồng ý của người xuất hiện/được ghi âm và quyền sử dụng trang chiếu, ảnh, âm thanh, nhạc, mã nguồn, kiểu chữ và tài liệu bên thứ ba.
+- Không đưa video, âm thanh, bản chép lời hoặc thông tin cá nhân lên repository công khai.
 
-1. Kéo folder source và thả vào `edit.cmd`; hoặc nhấp đúp `edit.cmd`, kéo folder vào cửa sổ hiện ra và nhấn Enter.
-2. Trang review mở trên chính máy Operator tại địa chỉ loopback `127.0.0.1`. Giữ cửa sổ MediaLab đang chạy trong suốt quá trình.
-3. Nếu chương trình bị đóng, mở lại bằng cách đưa đúng folder đó vào `edit.cmd` để tiếp tục project local.
-4. Nếu setup chưa hoàn tất, chạy lại `setup.cmd`. Nếu lỗi media/model, ghi lại thông báo và chuyển cho người phụ trách kỹ thuật; không tự sửa project JSON.
+Không ghép các buổi học khác nhau vào một dự án. MediaLab không đồng bộ nhiều camera và không tự ghép âm thanh rời với video.
 
-## 4. Ingest — kiểm tra nguồn trước khi ghép
+## 3. Mở dự án
 
-Ở bước Nhận file:
+1. Kéo thư mục tư liệu vào `edit.cmd`, hoặc mở `edit.cmd` rồi nhập đường dẫn.
+2. MediaLab mở trang duyệt trên chính máy người vận hành.
+3. Giữ cửa sổ lệnh đang chạy trong suốt quá trình.
+4. Nếu đóng trình duyệt, mở lại địa chỉ loopback được in ra trong cửa sổ lệnh.
+5. Nếu đóng cả chương trình, mở lại đúng thư mục để tiếp tục dự án trên máy.
 
-- Kiểm tra tên file, thumbnail/preview, thời lượng, độ phân giải, orientation, frame rate và codec hình/tiếng.
-- Sắp xếp thứ tự file bằng các nút lên/xuống; không dựa hoàn toàn vào timestamp của filesystem.
-- Bỏ chọn bản export, clip cũ hoặc file không thuộc bài học. File bị nhận diện heuristic có thể vẫn là source đúng, vì vậy kiểm tra thumbnail trước khi bỏ.
-- Nếu có nhiều video, chỉ xác nhận nhóm nguồn sau khi Trainer/đầu mối xác nhận chúng thuộc cùng bài/chương và thứ tự đã được kiểm tra. Không ghép các buổi học khác nhau.
-- Với workflow bài giảng, video không có audio stream cần được loại hoặc ghi lại có micro. MediaLab không tự đồng bộ audio rời.
-- Chọn loại nội dung phù hợp (lecture/slides, talking-head, Clip Factory hoặc hybrid event), logo/branding và tỷ lệ đầu ra.
+Không chia sẻ địa chỉ trang duyệt cho máy khác và không mở cổng ra Internet hoặc mạng nội bộ.
+
+## 4. Nhận tệp và chọn quy trình
+
+Ở bước nhận tệp, kiểm tra:
+
+- Tên tệp, hình xem trước, thời lượng, độ phân giải và tỷ lệ khung hình.
+- Tốc độ khung hình, định dạng hình/tiếng và luồng âm thanh.
+- Thứ tự tư liệu, tệp bị bỏ qua và lý do.
+- Nhóm video có thuộc cùng một bài hoặc một chương hay không.
+- Sự đồng ý của người xuất hiện và quyền sử dụng.
+- Loại nội dung: người trình bày, bài giảng/trang chiếu, video dài cần chia đoạn hoặc sự kiện nhiều tư liệu.
+
+Nếu video bài giảng không có âm thanh, dừng để xử lý tư liệu. Âm thanh rời chưa được tự đồng bộ.
 
 ### Chọn tỷ lệ đầu ra
 
-- **Auto:** chọn tỷ lệ theo tổng thời lượng portrait, landscape và square. UI hiển thị tỷ lệ đầu ra dự kiến, lý do chọn, preview và cảnh báo mixed source.
-- **Dọc 9:16:** dành cho nội dung thiết kế dọc/Shorts.
-- **Ngang 16:9:** dành cho bài giảng màn hình/slide ngang.
-- **Vuông 1:1:** chỉ dùng khi kênh xuất bản cần định dạng vuông.
+| Lựa chọn | Khi nên dùng |
+|---|---|
+| Tự chọn | Để MediaLab chọn theo tổng thời lượng tư liệu |
+| 16:9 | Bài giảng, trang chiếu, mã nguồn và sơ đồ rộng |
+| 9:16 | Video thiết kế cho điện thoại hoặc video ngắn |
+| 1:1 | Kênh đăng yêu cầu khung vuông |
 
-Nguồn khác tỷ lệ được fit và padding, không crop để ép vừa canvas. Xem preview để chắc chắn chữ, công thức, sơ đồ và biểu đồ vẫn đọc được.
+Nguồn khác tỷ lệ được căn và thêm viền vào khung đầu ra; hệ thống không tự cắt để ép nội dung. Hãy kiểm tra bản xem trước, đặc biệt với trang chiếu và công thức.
 
-## 5. Phân tích và transcript
+## 5. Phân tích và bản chép lời
 
-- Giai đoạn phân tích dùng local faster-whisper theo model đã cấu hình. Mặc định code hiện tại chọn `large-v3-turbo`; model phải được cài sẵn và không tự tải ngầm.
-- Kết quả ASR có thể sai dấu tiếng Việt, tên riêng, số, công thức và thuật ngữ chuyên ngành. Glossary chỉ chuẩn hóa các alias đã khai báo; không tự suy diễn nội dung không chắc chắn.
-- Timestamp của phụ đề dựa trên word timestamps của ASR, được đánh dấu **ước lượng**, không tự nhận đã xác minh bởi con người.
-- Không dùng bản transcript confidence thấp để tự động tạo Shorts. Khi UI cảnh báo, hãy tự chọn khoảng thời gian từ player và yêu cầu người có chuyên môn nghe lại.
-- Thời gian ingest, transcription, render, RAM/VRAM và dung lượng workspace phải được ghi trong pilot; không lấy số benchmark từ máy khác thay cho máy đang dùng.
+Quy trình biên tập dùng mô hình Whisper tại máy nếu mô hình đã được cài. Mô hình lớn có thể cần nhiều RAM, bộ nhớ đồ họa và dung lượng. Không tự cài mô hình lớn trên máy yếu.
 
-## 6. Duyệt edit decisions
+Bản chép lời có thể sai dấu, tên riêng, con số, công thức và thuật ngữ. Danh sách thuật ngữ chỉ thay các cách viết đã được khai báo rõ; không tự sửa những câu mà hệ thống không chắc.
 
-- Nghe/xem từng đề xuất cùng ngữ cảnh trước và sau nó.
-- Giữ nguyên lời nói, nội dung công thức, ví dụ, code, bảng biểu và phần giải thích học thuật.
-- Với slide tĩnh, giữ khoảng lặng cần thiết để người học đọc. Với animation, không cắt các bước xuất hiện nội dung.
-- Khoảng lặng dài là đề xuất review, không tự kết luận là phần thừa hoặc mất kết nối.
-- Chỉ cắt khi nội dung thực sự không cần; Operator có thể giữ, cắt hoặc tua nhanh theo lựa chọn UI.
-- Tua nhanh giữ hình nhưng **không giữ âm thanh của đoạn được tua nhanh** theo hành vi renderer hiện tại. Nếu tiếng nói quan trọng xuất hiện ở đoạn đó, không tua nhanh.
-- Nếu nghi Teams mất kết nối, giữ source và đánh dấu để đầu mối học thuật xác nhận.
+Mốc thời gian do nhận dạng tiếng nói tạo ra chỉ là tham khảo. Người duyệt phải nghe và xem lại phụ đề trước khi xuất bản.
 
-## 7. Privacy, audio và phụ đề
+## 6. Duyệt đề xuất biên tập
 
-- Bật che riêng tư chỉ khi cần; kiểm tra lại toàn bộ video vì mask có thể bỏ sót khuôn mặt nhỏ, tên, chat hoặc thông tin trên màn hình.
-- Xem báo cáo QA âm thanh: loudness normalization, sample peak/clipping risk, chênh lệch thời lượng/mốc bắt đầu stream hình và tiếng. Các kiểm tra metadata không thay thế việc nghe để đánh giá sync cảm nhận.
-- Lọc nhiễu/chuẩn hóa không thể phục hồi bản thu hỏng nghiêm trọng. Nếu giọng bị méo, quá nhỏ, rè nặng hoặc mất chữ, yêu cầu Trainer thu lại.
-- Mở file SRT, soát dấu tiếng Việt, tên riêng, thuật ngữ, con số và thời điểm hiển thị. Chỉ đánh dấu đã xác minh sau khi người duyệt thực sự xem/nghe và sửa nội dung.
-- So sánh các nguồn âm lượng khác nhau và nghe đoạn chuyển giữa các Trainer. Giọng cần tự nhiên, không bị pumping hoặc cắt mất âm đầu/cuối.
+Xem từng đề xuất trong ngữ cảnh trước và sau nó.
 
-## 8. Render full lecture và QA
+- Giữ lời giảng, công thức, mã nguồn, ví dụ và phần kết luận.
+- Với trang chiếu tĩnh, giữ đủ thời gian để người học đọc.
+- Không xóa hình động hoặc bước giải chỉ vì có khoảng lặng.
+- Khoảng lặng dài trong bài giảng được đưa ra để người vận hành xem lại; không tự động cắt.
+- Chỉ cắt khi chắc chắn đoạn đó không chứa nội dung cần thiết.
+- Khi tua nhanh, hình được giữ nhưng âm thanh của đoạn tua không được giữ.
 
-- Chỉ render sau khi ingest, consent, thứ tự source và các quyết định edit đã được duyệt.
-- Xem toàn bộ MP4 từ đầu đến cuối; kiểm tra intro/outro, logo, tỷ lệ, slide readability, audio, subtitles, black frames, duration và thông báo QA.
-- Kiểm tra MP4 bằng trình phát Windows và ít nhất một thiết bị di động.
-- Nếu một check thất bại, mở lại project, sửa nguồn/đoạn tương ứng và render/QA lại. Không xóa source để làm cho project nhẹ hơn.
+Điểm tin cậy của đề xuất là điểm tính theo quy tắc, không phải xác suất đã được hiệu chỉnh. Người vận hành chịu trách nhiệm với quyết định giữ hoặc cắt.
 
-## 9. Shorts / Clip Factory
+## 7. Thông tin riêng tư và nhận diện BHT
 
-- Đề xuất clip từ khóa và tính liên tục transcript là heuristic, không phải hiểu ngữ nghĩa hoàn chỉnh.
-- Mỗi clip phải có ý nghĩa độc lập; xem cả câu mở đầu, ví dụ, công thức/lời giải và câu kết. Sửa tiêu đề, điểm đầu/cuối hoặc thêm clip thủ công.
-- QA riêng từng clip gồm file size, duration, 1080×1920, A/V stream-duration delta, subtitle source, full decode, black intervals và ranh giới câu khi transcript có dữ liệu phù hợp.
-- Bố cục 9:16 fit/pad source trong media window, không crop. Vẫn cần kiểm tra thực tế rằng chữ slide và công thức đủ lớn trên smartphone.
-- Không đăng clip nếu còn cắt giữa câu, thiếu ngữ cảnh hoặc chưa được giảng viên/Trainer kiểm tra nội dung.
+Nếu bật chức năng che thông tin, kiểm tra toàn bộ video: khuôn mặt, tên, danh sách người tham gia, cửa sổ trò chuyện, thư điện tử và thông báo trên màn hình. Che tự động không đồng nghĩa với đã ẩn danh.
 
-## 10. Đóng gói và bàn giao
+Logo BHT, đoạn mở đầu và đoạn kết phải dùng tài nguyên chính thức trong `assets/branding/ban-hoc-tap-httt/`. Cấu hình hiện tại dùng `intro.mp4` cho cả đầu và cuối video; chưa có đoạn kết riêng. Nếu thiếu tài nguyên bắt buộc, dừng kết xuất và báo người phụ trách kỹ thuật, không thay bằng logo tự tạo.
 
-1. Chọn thumbnail và kiểm tra nội dung đăng: tiêu đề, mô tả, chapter, hashtag.
-2. Mở thư mục package trong project, kiểm tra tối thiểu `video.mp4`, `video.srt`, `thumbnail.jpg`, `noi-dung-dang.txt`, manifest/QA và thư mục clips nếu có.
-3. Lưu output vào nơi lưu trữ được Ban phê duyệt; bàn giao link nội bộ hoặc bản sao output cho đầu mối Ban Học tập.
-4. Ghi lại ai đã duyệt nội dung, phụ đề, quyền sử dụng, privacy và bản render cuối.
-5. MediaLab **không tự đăng** lên nền tảng. Việc đăng do người được phân quyền thực hiện sau khi đủ sign-off.
+## 8. Kết xuất, kiểm tra và đóng gói
 
-## Khi có lỗi
+Sau khi duyệt các bước:
 
-Giữ nguyên folder nguồn và project. Chụp/ghi lại thông báo lỗi, tên stage và tên file liên quan; không gửi transcript/footage riêng tư lên GitHub Issues. Chuyển log đã lọc thông tin cá nhân cho người phụ trách kỹ thuật. Không xóa workspace đang cần tiếp tục xử lý.
+1. Kết xuất bản đầy đủ.
+2. Kiểm tra video mở và phát được từ đầu đến cuối, đúng tỷ lệ và thời lượng.
+3. Nghe âm thanh, kiểm tra tiếng vỡ, tiếng rè và những đoạn mất lời.
+4. Đọc hết tệp SRT, sửa tên riêng, thuật ngữ, số liệu và dấu tiếng Việt.
+5. Kiểm tra đoạn mở đầu/kết thúc, logo, vùng đặt phụ đề và các đoạn chuyển cảnh.
+6. Nếu tạo video ngắn, xem từng đoạn riêng: câu mở đầu, câu kết, lời giải, ngữ cảnh, tỷ lệ và phụ đề.
+7. Kiểm tra ảnh thu nhỏ và các tệp trong gói bàn giao.
+
+Gợi ý video ngắn dựa trên từ khóa và mốc thời gian. Khi bản chép lời thiếu hoặc độ tin cậy thấp, người vận hành phải tự chọn mốc. Không coi gợi ý tự động là kết luận rằng đoạn video đã đủ ý nghĩa.
+
+## 9. Bàn giao và đăng bài
+
+Gửi gói bàn giao cho người duyệt nội dung và người phụ trách truyền thông. Chỉ đăng sau khi đã có xác nhận quyền sử dụng, duyệt học thuật và duyệt bản xuất.
+
+MediaLab không tự đăng lên YouTube, Facebook, TikTok hoặc website BHT. Sau khi đăng, lưu đường dẫn và phiên bản video theo quy định của Ban.
+
+## 10. Khi gặp lỗi
+
+- Chạy `python -m lecture doctor` nếu người phụ trách kỹ thuật hướng dẫn.
+- Ghi lại bước gặp lỗi, thông báo và phiên bản MediaLab.
+- Che tên tài khoản Windows, đường dẫn cá nhân và dữ liệu lớp học trước khi gửi nhật ký.
+- Không gửi video, âm thanh, bản chép lời, tệp `.env`, mã truy cập hoặc toàn bộ thư mục `projects/` lên GitHub.
+
+Dùng [Kế hoạch thử nghiệm nội bộ](PILOT_NOI_BO.md) để ghi nhận kết quả trên máy thật và [Danh sách kiểm tra trước khi đăng](CHECKLIST_TRUOC_KHI_DANG.md) cho mỗi video.

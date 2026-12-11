@@ -1,102 +1,83 @@
-# MediaLab — Final Test & Acceptance Report
+# Báo cáo kiểm thử và nghiệm thu MediaLab
 
-**Report date:** 2026-12-11
-**Classification:** Beta / controlled pilot — **not Production-ready**.
-**Pre-Phase 5 baseline:** `60c8e480aa332a1da2081b22a94adfcfc95b766b`.
-**Current main:** `8a1e37026d9be316122faf83e54052ff1388aa0d`.
-**Final integrated-main CI:** [run 48822190677](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48822190677) — Success, **3,190 passed, 17 skipped, 14 subtests passed** in 198.61 seconds.
+**Ngày báo cáo:** 11/12/2026
+**Phân loại:** Beta / pilot nội bộ có kiểm soát — chưa sẵn sàng production.
+**Commit main được kiểm tra:** `d27a4836f636474b809e0579ef72dacdfac086f4`.
+**CI mới nhất:** [run 48826207197](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48826207197) — thành công.
 
-This report distinguishes the pre-Phase 5 baseline, pre-merge PR checks, the final integrated `main` validation, synthetic media checks and real-world pilot evidence. Phase 5 PRs #13–#17 and #20 have since been merged into `main`.
+## 1. Kết quả CI trên main
 
-## Pre-Phase 5 main baseline — exact verified head
+Run 48826207197 chạy trên đúng commit main được ghi ở trên.
 
-GitHub Actions on the exact main commit completed successfully.
-
-| Check | Result |
+| Hạng mục | Kết quả |
 |---|---:|
-| Compile Python | PASS |
-| YAML / JSON contract validation | PASS |
-| Review page JavaScript syntax | PASS |
-| Remotion dependencies + TypeScript | PASS |
-| Ruff + Mypy | PASS |
-| Focused regressions | 205 passed |
-| Full repository test suite | **3,169 passed, 17 skipped, 14 subtests passed** |
-| Full-suite duration | 151.73 seconds |
+| Test pass | **3.190** |
+| Test skip | 17 |
+| Subtests pass | 14 |
+| Test fail | 0 |
+| Thời gian full suite | 147,82 giây |
 
-The 17 skips are not passes:
-- 1 Playwright UI test: optional `playwright.sync_api` is not installed.
-- 1 live Kling documentation comparison: requires explicit `RUN_KLING_DOC_LIVE_CHECK=1`.
-- 1 Phase 1 golden scenario: reference file is absent.
-- 5 Phase 2 comparison cases: test footage is not available.
-- 2 diagram rendering cases: diagram renderer is not available.
-- 2 HyperFrames QA/render tests: explicitly opt-in.
-- 1 live network/API test: disabled by default because it can incur cost.
-- 4 stock-source adapter cases: optional `bs4` is not installed.
+Các bước compile Python, kiểm tra YAML/JSON, JavaScript review page, cài Remotion, TypeScript, Ruff/Mypy, regression test và full test suite đều hoàn tất thành công.
 
-## Phase 5 pre-merge candidate CI — historical snapshot
+### 17 test bị skip
 
-Each row records the pre-merge CI snapshot on the listed branch head. These rows are historical evidence; all six Phase 5 PRs have since been merged. PR #14 also received a final stale-confirmation fix at head `8b869baa2996` before merge.
+Các test skip không được tính là pass:
 
-| Phase / PR | Candidate head | CI run | Full suite | Status |
-|---|---|---|---:|---|
-| 5A / [#13](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/13) | `c98f01a766b4` | [48802788977](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48802788977) | 3,176 passed, 17 skipped, 14 subtests | PASS |
-| 5B / [#14](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/14) | `2a876e69ab21` | [48804423330](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48804423330) | 3,178 passed, 17 skipped, 14 subtests | PASS |
-| 5C / [#15](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/15) | `49fa2c331e8b` | [48804479697](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48804479697) | 3,181 passed, 17 skipped, 14 subtests | PASS |
-| 5D / [#16](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/16) | `d3b3067365fc` | [48804814287](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48804814287) | 3,182 passed, 17 skipped, 14 subtests | PASS |
-| 5E / [#17](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/17) | `09c660bbbc85` | [48805791606](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48805791606) | 3,185 passed, 17 skipped, 14 subtests | PASS |
-| 5F–5H docs / [#20](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/20) | `610c5640874e` | [48810828402](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48810828402) | **3,190 passed, 17 skipped, 14 subtests** | PASS |
+| Số lượng | Lý do |
+|---:|---|
+| 1 | Playwright chưa được cài |
+| 1 | So sánh tài liệu Kling live cần bật biến môi trường riêng |
+| 1 | Thiếu file golden scenario |
+| 5 | Không có footage kiểm thử cho Phase 2 |
+| 2 | Không có diagram renderer |
+| 2 | Kiểm thử HyperFrames là opt-in |
+| 1 | Live API test có thể phát sinh chi phí và đang tắt mặc định |
+| 4 | Thiếu package tùy chọn bs4 |
 
-For PRs #13–#16, all workflow stages completed successfully: Python compile, configuration checks, JavaScript syntax, Remotion TypeScript, Ruff/Mypy, focused regressions and the full test suite. The same 17 optional/missing-fixture tests remain skipped in these CI runs. The passing counts increase because Phase 5 adds regression coverage; they are not separate counts to be added together.
+## 2. Trạng thái merge
 
-PR #17 adds no-crop Shorts framing, transcript-confidence fallback and sentence-boundary QA. Run #48805791606 completed successfully on the exact head: 3,185 passed, 17 skipped and 14 subtests passed. This confirms the CI contracts, not semantic clip quality or mobile readability.
+Phase 5A–5E (PR #13–#17) và gói bàn giao Trainer/Operator (PR #20) đã được merge. PR #21 cập nhật báo cáo trạng thái sau tích hợp.
 
-PR #20 contains the Trainer/Operator handover, pilot acceptance documentation and the stacked-PR CI base filter. Its final PR head `3938618fdaf97ef569eae59372e91c10e070b761` passed [run #48817101496](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48817101496) with **3,190 passed, 17 skipped and 14 subtests passed**. After all Phase 5 merges, integrated `main` at `8a1e37026d9be316122faf83e54052ff1388aa0d` passed [run #48822190677](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48822190677) with the same full-suite result: **3,190 passed, 17 skipped, 14 subtests passed** in 198.61 seconds. The 17 skips remain the optional/missing-fixture cases listed above; no tests failed.
+PR #6 đã đóng nhưng không merge vì branch bị lệch nhiều so với main. Phần sidecar-audio và resource-profile chỉ có ở candidate đó không được xem là tính năng trên main.
 
-## Change coverage in the candidate
+## 3. Phạm vi test hiện có
 
-| Area | Candidate evidence | Remaining evidence |
+| Khu vực | Test tự động đã có | Phần còn cần pilot |
 |---|---|---|
-| Auto orientation | Portrait, landscape, square, duration-weighted mixed sources, explicit overrides, padding metadata/preview tests | Human readability on real mixed-source lesson |
-| Long-form ingest | Source codec/FPS/audio metadata, same-lesson confirmation, no-audio guard and order tests | Real 20–30 minute and multi-trainer handoff |
-| Slide preservation | Long silent slides review-only/keep by default; synthetic FFmpeg portrait/landscape/square fixture checks padded edges | Real animations, formula reading time and Teams reconnect cases |
-| Audio/subtitles | Synthetic PCM clipping detector; stream start/duration metadata checks; subtitle estimate provenance | Subjective microphone quality, Vietnamese WER/CER, timing review and perceptual A/V sync |
-| Shorts | No-crop/safe-zone filter contracts; low-confidence transcript fallback; clip start/end sentence-boundary tests | Semantic context, formula completeness and mobile readability |
-| Trainer/Operator docs | Two nontechnical guides and pilot plan authored on docs branch | Field usability and onboarding sign-off |
+| Tỷ lệ Auto | Chọn theo thời lượng, fit/pad, override | Dễ đọc trên video thật |
+| Ingest dài | Metadata stream, thứ tự nguồn, guard audio | Video 20–30 phút và nhiều Trainer |
+| Slide | Giữ thời gian đọc, synthetic fixture | Công thức, animation và Teams reconnect |
+| Audio/phụ đề | Peak PCM, stream timing, provenance timestamp | Chất lượng mic và độ chính xác tiếng Việt |
+| Shorts | 9:16 no-crop, safe zone, clip QA | Ngữ nghĩa, công thức trọn vẹn, xem trên điện thoại |
+| BHT Explainer | Schema, source refs, chart, renderer, voice | Một bài học thật và sign-off học thuật |
 
-## Real-world E2E / benchmark status
+## 4. Nghiệm thu thực tế
 
-**Not run in this handoff. No machine benchmark is claimed.**
+Các hạng mục sau chưa được chạy trong lượt bàn giao này:
 
-| Required evidence | Status |
+| Hạng mục | Tình trạng |
 |---|---|
-| Real Windows 10/11 clean install | NOT RUN |
-| Real landscape 20–30 minute lecture | NOT RUN |
-| Real portrait 20–30 minute lecture | NOT RUN |
-| Multiple trainers / several ordered files | NOT RUN |
-| Real formula, animation and Teams pause review | NOT RUN |
-| Fan-noise / average microphone sample | NOT RUN |
-| CPU/x264 render with GPU/NVENC unavailable | NOT RUN |
-| Peak RAM / VRAM and CPU/GPU utilization | NOT MEASURED |
-| Workspace / temporary storage growth | NOT MEASURED |
-| Ingest / transcription / render wall-clock | NOT MEASURED |
-| Real Vietnamese transcript accuracy | NOT MEASURED |
-| Perceptual A/V sync and subtitle sync | NOT VERIFIED |
-| Windows player and mobile playback | NOT RUN |
+| Cài mới Windows 10/11 | CHƯA CHẠY |
+| Video bài giảng ngang 20–30 phút | CHƯA CHẠY |
+| Video bài giảng dọc 20–30 phút | CHƯA CHẠY |
+| Source nhiều Trainer | CHƯA CHẠY |
+| Công thức, animation và Teams pause | CHƯA CHẠY |
+| Micro có tiếng quạt/nhiễu nền | CHƯA CHẠY |
+| Render CPU/x264 khi không có GPU | CHƯA CHẠY |
+| RAM/VRAM cao nhất | CHƯA ĐO |
+| Dung lượng workspace | CHƯA ĐO |
+| Thời gian ingest, transcription, render | CHƯA ĐO |
+| Độ chính xác transcript tiếng Việt | CHƯA ĐO |
+| Đồng bộ audio và phụ đề theo cảm nhận | CHƯA XÁC MINH |
+| Playback trên Windows và điện thoại | CHƯA CHẠY |
 
-Use [Phase 5 Pilot Acceptance Plan](PHASE_5_PILOT_ACCEPTANCE.md) for scenarios A–F and the measurement sheet. Replace every unmeasured value only with a real capture from the target machine.
+Dùng [Kế hoạch nghiệm thu pilot Phase 5](PHASE_5_PILOT_ACCEPTANCE.md) cho kịch bản A–F. Chỉ điền số liệu khi đã đo trên máy thật; nếu chưa chạy, ghi `NOT MEASURED`.
 
-## Acceptance decision
+## 5. Quyết định nghiệm thu
 
-- Code/contract CI is evidence of automated checks only.
-- Synthetic FFmpeg fixtures validate deterministic properties such as orientation and padding; they do not establish real slide legibility or academic correctness.
-- All edit decisions, subtitles, formula boundaries, clip context, consent, rights, privacy and final playback still require human approval.
-- No automatic publication or cloud upload is introduced.
-- Keep the status **Beta / controlled pilot** until scenarios A–F and all sign-offs are complete.
+- CI xanh chứng minh các test tự động đã chạy thành công, không chứng minh chất lượng học thuật.
+- Fixture FFmpeg chỉ kiểm tra các thuộc tính xác định như tỷ lệ, padding và stream; không chứng minh slide thật dễ đọc.
+- Người duyệt vẫn phải kiểm tra câu nói, phụ đề, công thức, clip, quyền sử dụng, consent, privacy và playback.
+- MediaLab không tự upload hoặc đăng bài.
 
-## Ownership / merge state
-
-- Main has not been modified directly.
-- Phase 5 implementation is integrated on `main` through PRs #13–#17; handover and pilot documentation were merged through PR #20.
-- Handover documents in [PR #20](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/20)—`docs/TRAINER_QUICKSTART_BHT.md`, `docs/MEDIALAB_OPERATOR_GUIDE.md` and `docs/engineering/PHASE_5_PILOT_ACCEPTANCE.md`—are now on `main`.
-- PRs #13–#17 and #20 are merged into `main`; the final integrated-main CI run #48822190677 passed on exact commit `8a1e37026d9be316122faf83e54052ff1388aa0d`.
-- Older PR #6 was closed unmerged because its branch is heavily diverged; its branch is preserved for selective follow-up. Do not treat its remaining sidecar-audio/resource-profile work as part of the merged Phase 5 scope.
+Giữ trạng thái **Beta / pilot nội bộ có kiểm soát** cho đến khi chạy xong A–F và có người phụ trách ký duyệt.

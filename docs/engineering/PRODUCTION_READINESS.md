@@ -1,62 +1,62 @@
-# MediaLab — Production Readiness Assessment
+# Đánh giá mức độ sẵn sàng phát hành MediaLab
 
-**Decision: NOT PRODUCTION-READY.** The evidence supports a controlled internal Beta pilot only. A green Ubuntu CI run is not Windows acceptance, academic validation or operator sign-off.
+**Trạng thái: Beta / pilot nội bộ có kiểm soát.**
 
-**Current main:** `8a1e37026d9be316122faf83e54052ff1388aa0d`.
-**Final integrated-main CI:** [run 48822190677](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48822190677) — Success, 3,190 passed, 17 skipped, 14 subtests passed in 198.61 seconds.
-**Phase 5 integration:** PRs #13–#17 and #20 are merged into `main`. PR #6 was closed unmerged because its branch is heavily diverged; its unmerged candidate-only ideas remain outside this scope.
+**Quyết định:** CHƯA SẴN SÀNG PRODUCTION. CI xanh là bằng chứng test tự động, không phải xác nhận Windows, chất lượng học thuật hoặc người vận hành đã ký duyệt.
 
-## Readiness scorecard
+**Main:** `d27a4836f636474b809e0579ef72dacdfac086f4`.
+**CI:** [run 48826207197](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48826207197) — 3.190 passed, 17 skipped, 14 subtests passed.
 
-| Area | Evidence | Gap / action | Status |
+## 1. Bảng đánh giá
+
+| Khu vực | Bằng chứng | Việc còn thiếu | Trạng thái |
 |---|---|---|---|
-| Architecture | Existing `lecture/`, `lecture-edit`, stages, manifest, FFmpeg, Remotion and approval gates retained | No replacement pipeline introduced | Beta |
-| Installation | `setup.cmd` creates managed Python 3.12 environment, installs Python requirements and FFmpeg if absent | Clean install/recovery still needs multiple Windows machines | Beta |
-| Models/resources | Whisper model and CUDA downloads are opt-in; encoder selection probes actual hardware and falls back to x264 | Peak RAM/VRAM, model loading and CPU/GPU throughput not benchmarked on BHT workstation | Not verified |
-| Auto orientation | Phase 5A duration-weighted portrait/landscape/square profile, explicit override, per-source fit/pad metadata and UI preview | Integrated on main; real readability still untested | Beta |
-| Long-form ingest | Phase 5B stream metadata, same-lesson confirmation, missing-audio guard and source order review | Integrated on main; no real 20–30 minute or multi-trainer pilot | Beta |
-| Slide preservation | Phase 5C long silent slide periods are review-only/keep by default; synthetic FFmpeg fixture added | Integrated on main; human review of formulas/animation/Teams disconnect still needed | Beta |
-| Audio/subtitle QA | Phase 5D stream timing metadata, decoded sample-peak check and estimated/unverified subtitle provenance | Integrated on main; perceptual A/V sync, microphone naturalness and Vietnamese accuracy need pilot | Beta |
-| Shorts | Phase 5E contained 9:16 no-crop layout, per-clip QA and low-confidence manual fallback | Integrated on main; phone readability and semantic context need pilot | Beta |
-| Privacy/security | Local review server loopback/host checks; path-safe artifacts; consent gate and no auto-publish | Formal threat model, signed builds, dependency audit and backup/restore incomplete | Beta |
-| Error handling | Per-input errors, timeouts, partial-file cleanup and manifest; transcription chunk checkpoints | General interrupted-job resume across all stages not implemented | Beta |
-| Documentation | Trainer/Operator guides and pilot acceptance plan merged via PR #20; final main CI is green | Pilot usability not field-tested | Beta |
-| Windows/mobile | Setup scripts and local UI exist | No real Windows/multiple-device/mobile playback acceptance | Not verified |
-| Human approval | Stage gates, consent check, per-clip QA and package manifest | Trainer/academic/media sign-off still required for every release | Required |
+| Kiến trúc | lecture, pipeline, manifest, FFmpeg, Remotion và approval gate đã có | Không cần tạo editor thứ hai | Beta |
+| Cài đặt | setup.cmd tạo Python 3.12 riêng, cài dependency và FFmpeg nếu thiếu | Cần thử cài mới trên nhiều máy Windows | Beta |
+| Model/tài nguyên | Model và CUDA không tải ngầm; encoder được probe | Chưa đo RAM/VRAM và tốc độ | Chưa xác minh |
+| Auto orientation | Auto theo thời lượng, override và fit/pad | Chưa kiểm tra độ đọc với slide thật | Beta |
+| Long-form ingest | Metadata stream, xác nhận cùng bài và guard audio | Chưa pilot source 20–30 phút/nhiều Trainer | Beta |
+| Giữ slide | Khoảng lặng dài đưa ra review, giữ animation và thời gian đọc | Cần kiểm tra công thức và Teams pause | Beta |
+| Audio/subtitle QA | PCM peak, metadata stream và timestamp provenance | Chưa kiểm tra sync và tiếng Việt bằng người nghe | Beta |
+| Shorts | 9:16 fit/pad không crop, clip QA và manual fallback | Chưa kiểm tra ngữ cảnh và mobile | Beta |
+| Privacy | Loopback, consent và người duyệt | Cần threat model và kiểm tra toàn video | Beta |
+| Error handling | Per-input error, timeout, manifest và checkpoint một số bước | Resume chưa bao phủ mọi stage | Beta |
+| Tài liệu | Có hướng dẫn Trainer/Operator và pilot plan | Chưa field-test | Beta |
+| Windows/mobile | Có script cài và UI local | Chưa nghiệm thu trên nhiều máy và điện thoại | Chưa xác minh |
+| Human approval | Có stage gate và checklist | Cần ký duyệt mỗi bản phát hành | Bắt buộc |
 
-## Release gates
+## 2. Điều kiện để rời Beta
 
-1. Phase 5 changes are integrated on main and the final main CI is green. Do not treat this as production approval; continue through the real-machine pilot and sign-off gates below.
-2. Run clean Windows 10/11 install and re-run `setup.cmd`; verify setup interruption handling and local review UI.
-3. Confirm configured model/device using the approved technical preflight; do not silently download large models.
-4. Execute pilot scenarios A–F in [PHASE_5_PILOT_ACCEPTANCE.md](PHASE_5_PILOT_ACCEPTANCE.md), including both orientations, multi-trainer source groups, formula/animation, fan-noise audio and CPU/x264.
-5. Record actual ingest, transcription, render, peak RAM/VRAM, workspace size and encoder; use `NOT MEASURED` when not captured.
-6. Verify stream metadata, decode, duration, ratio, no-crop slide readability, subtitles, audio quality, privacy, brand, transitions, thumbnail and manifest.
-7. Trainer/academic reviewer checks all learning content and terms; Media Operator checks technical quality, consent and rights.
-8. Play the full MP4 on Windows and at least one mobile device. Review each Shorts clip independently.
-9. Archive sanitized logs, version/hash, QA manifest and sign-off. Never add private footage/audio/transcripts to the public repo.
-10. Keep publication manual; no account, cloud renderer or auto-upload is part of this scope.
+1. Cài mới Windows 10/11 và chạy lại setup; kiểm tra khi setup bị gián đoạn.
+2. Chọn model/device đúng cấu hình; không tải model lớn hoặc CUDA ngoài quyết định của maintainer.
+3. Chạy các tình huống A–F trong [kế hoạch pilot](PHASE_5_PILOT_ACCEPTANCE.md).
+4. Ghi thời gian ingest, phiên âm, render, RAM/VRAM, workspace và encoder thực tế.
+5. Kiểm tra decode, duration, tỷ lệ, audio, subtitle, privacy, brand, thumbnail và manifest.
+6. Trainer/academic reviewer duyệt nội dung, tên môn, công thức và đáp án.
+7. Operator xem toàn bộ video trên Windows và ít nhất một điện thoại; xem từng Shorts riêng.
+8. Lưu log đã che dữ liệu cá nhân, commit/hash, QA manifest và chữ ký duyệt.
+9. Tiếp tục publish thủ công; không bật auto-upload trong phạm vi này.
 
-## Resource profiles
+## 3. Hướng dẫn theo cấu hình máy
 
-| Machine profile | Recommended handling | Constraint |
-|---|---|---|
-| Low RAM / CPU | Ingest/inspect, manual transcript or supplied SRT, short x264 preview; ask technical maintainer before model selection | Do not default to Whisper large-v3-turbo without measuring |
-| CPU with adequate memory | Test a smaller local Whisper model explicitly; x264 is the supported fallback | Benchmark time and verify Vietnamese terminology before use |
-| NVIDIA GPU | Install CUDA dependencies only by opt-in; use NVENC only after runtime probe passes | GPU presence does not prove CUDA/NVENC works |
-| No model installed | Do not run automatic transcription; use approved manually supplied transcript/SRT/audio workflows where supported | Do not let the application download large models silently |
-| Offline | Use only already installed dependencies/models | First-time setup and missing model install need network |
+| Loại máy | Cách xử lý |
+|---|---|
+| RAM thấp / chỉ CPU | Ingest và review trước; hỏi maintainer trước khi chọn model; thử x264 với video ngắn |
+| CPU đủ RAM | Thử model Whisper nhỏ hơn trên đoạn tiếng Việt có thuật ngữ; ghi độ chính xác |
+| NVIDIA GPU | Chỉ cài CUDA khi chọn opt-in; dùng NVENC sau khi probe thành công |
+| Chưa cài model | Không tự tải; dùng transcript do người duyệt cung cấp nếu workflow hỗ trợ |
+| Không có Internet | Dùng dependency/model đã cài; setup lần đầu hoặc cài model cần mạng |
 
-The lecture analyzer currently defaults to `large-v3-turbo`. Smaller `small` or `base` models may reduce resource requirements but can reduce Vietnamese technical-term accuracy. Select and validate on the target workstation; no RAM/VRAM estimate or runtime is claimed as measured in this report.
+Model nhỏ có thể giảm tài nguyên nhưng độ chính xác tên riêng/thuật ngữ có thể giảm. Không ghi thông số RAM/VRAM tối thiểu nếu chưa đo.
 
-## Security and data handling
+## 4. Bảo mật và dữ liệu
 
-- Treat source media, transcripts and project workspaces as private.
-- Keep credentials in ignored local `.env`; never place secrets in lesson JSON, manifests, logs or commits.
-- Keep source immutable and back it up separately from render output.
-- Confirm consent and copyright for presenters, voices, slides, images, fonts, code and audio.
-- The review server is intended for loopback only. Do not expose it through a public tunnel or LAN without security review.
-- Privacy masking is assistive; a human must inspect names, faces, chat and desktop notifications.
-- No automatic upload or publication is permitted.
+- Source, audio, transcript và project workspace là dữ liệu nội bộ.
+- Credential chỉ lưu trong file .env local đã được ignore.
+- Giữ source gốc; backup riêng với bản render.
+- Xác nhận quyền sử dụng giọng nói, người xuất hiện, slide, ảnh, font, code và audio.
+- Review server chỉ dành cho loopback. Không mở tunnel công khai hoặc LAN.
+- Che privacy không bảo đảm ẩn danh.
+- Không tự động upload hoặc đăng bài.
 
-Until pilot scenarios are completed and signed off, keep the release classification **Beta / controlled pilot**.
+Giữ phân loại **Beta / pilot nội bộ có kiểm soát** cho đến khi các tình huống A–F hoàn thành và nhóm ký duyệt.

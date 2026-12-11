@@ -1,94 +1,71 @@
-# Phase 3A — Media Foundation & Ingestion Pipeline
+# Phase 3A — Nền tảng nhận diện media và tạo manifest
 
-**Status:** implementation branch; runtime and CI verification pending.  
-**Scope:** local input ingestion, read-only inspection, optional transcription, normalized transcript/subtitle artifacts and job manifest. Intelligent editing/render composition remains out of scope.
+**Trạng thái hiện tại:** phần nền tảng được dùng trong main. Tài liệu này mô tả phạm vi kỹ thuật của Phase 3A, không phải báo cáo nghiệm thu Windows hoặc chất lượng transcript.
 
-## Supported inputs
+## 1. Mục tiêu
 
-| Class | Extensions | Handling |
-|---|---|---|
-| Video | MP4, MOV, MKV, WEBM | FFprobe stream/container inspection |
-| Audio | WAV, MP3, M4A | FFprobe stream/container inspection |
-| Image | PNG, JPG, JPEG, WEBP | Pillow metadata when installed |
-| Documents | PPTX, PDF, DOCX, TXT, MD, SRT, VTT | Existing lecture document extraction remains authoritative; PDF text-layer check only |
+Tạo lớp nhận diện media và quản lý job riêng, không thay thế các module lecture cũ. Source được đọc ở chế độ chỉ đọc; hệ thống không chuyển mã, di chuyển, đổi tên hoặc ghi đè file gốc khi kiểm tra.
 
-A file is not considered valid solely because its extension is supported. Existence, regular-file status, nonzero size and read access are checked. Unsupported formats receive an explicit per-file error. PDF pages without extractable text are reported as scan/image-only; OCR is not invoked.
+## 2. Các module chính
 
-## Workflow
+- `lecture/media_inspection.py`: phân loại file và đọc metadata bằng FFprobe/Pillow; mỗi file có trạng thái, cảnh báo và lỗi riêng.
+- `lecture/job_manifest.py`: tạo job manifest có version, ghi file atomically và kiểm tra đường dẫn artifact.
+- `lecture/media_pipeline.py`: xử lý nhiều đầu vào, ghi kết quả trích xuất tài liệu, gọi phiên âm local khi được yêu cầu và tạo SRT/VTT.
+- `lecture/ingest.py`: trích xuất văn bản một số định dạng tài liệu mà không chạy macro hoặc script nhúng.
+- `schemas/lecture/media_job_manifest.schema.json`: schema của manifest.
+- `tests/lecture/test_media_foundation.py`: unit test và fixture media tổng hợp.
 
-1. **Ingest:** accept an explicit list of file paths. Source files are opened read-only.
-2. **Inspect:** FFprobe extracts container and stream metadata for audio/video; Pillow is optional for image dimensions. Per-file failures do not stop the batch.
-3. **Transcribe (opt-in):** the pipeline checks whether `faster-whisper` is installed before starting any worker. The existing `tools.analysis.transcriber.Transcriber` is called in a killable subprocess, CPU-first behavior is inherited from the provider, and the default requested language is Vietnamese (`vi`). A missing provider is recorded as a clear job error; no dependency or model is installed automatically. Relative input paths are resolved before the subprocess starts so its repository working directory cannot change which file is read.
-4. **Normalize artifacts:** transcript JSON plus SRT/VTT are written UTF-8; SRT uses a UTF-8 BOM for common editor compatibility. Timestamp provenance is labelled `provider_generated`; speaker and word timestamps are reported only when actually returned.
-5. **Validate:** manifest paths and transcript timing are validated before the job is marked completed/partial/failed.
-6. **Save manifest:** `manifest.json` is atomically replaced inside the job workspace after each inspection result and transcription item, as well as at stage boundaries. A process interruption therefore preserves the last completed item and leaves the active job marked `running`.
+## 3. Định dạng nhận đầu vào
 
-## Manifest and artifacts
+Media inspector nhận các nhóm file:
 
-The manifest records job ID, inputs, per-input inspection results, ingestion/inspection/transcription states, artifact-relative paths, warnings, errors and stage statuses. Artifact paths must be relative and may not traverse outside the job directory. No credentials are persisted.
+| Nhóm | Định dạng |
+|---|---|
+| Video | MP4, MOV, MKV, WebM |
+| Audio | WAV, MP3, M4A |
+| Ảnh | PNG, JPG, JPEG, WebP |
+| Tài liệu | PPTX, PDF, DOCX, TXT, Markdown, SRT, VTT |
 
-Example workspace:
+Ingest văn bản còn hỗ trợ một số định dạng như CSV, TSV, JSON, YAML, RTF, HTML và ODT. PDF chỉ trích xuất text layer; PDF scan hoặc tài liệu chỉ có ảnh được báo để người dùng xử lý riêng. Không tự chạy OCR.
 
-```text
-<job-dir>/
-  manifest.json
-  transcripts/
-    <input-stem>.json
-    <input-stem>.srt
-    <input-stem>.vtt
-```
+## 4. Phiên âm và phụ đề
 
-Transcript JSON retains provider data and records `timestamp_provenance`, requested language and whether glossary normalization was applied. No uncertain ASR phrase is silently corrected. Human review remains required. The existing BHT glossary supplies restrained exact canonical-term hotwords when the batch includes extracted script/document text. It does not rewrite ASR output; uncertain phrases remain unchanged and require human review.
+Phiên âm không bắt buộc khi tạo media job. Khi bật, pipeline gọi provider faster-whisper local trong tiến trình con có timeout để có thể dừng khi bị treo.
 
-## Dependencies and execution
+- Ngôn ngữ mặc định của job BHT là tiếng Việt.
+- Có thể dùng glossary làm hotword khi script/tài liệu được cung cấp.
+- Alias không rõ nghĩa không được tự suy đoán hoặc thay thế.
+- SRT/VTT kiểm tra timestamp hợp lệ và ghi UTF-8.
+- Dữ liệu speaker chỉ được giữ khi provider thực sự trả về; không tự tạo speaker label.
 
-Development/test setup and focused verification:
-
-```bash
-make install-dev
-python -m pytest -q tests/lecture/test_media_foundation.py
-```
-
-The synthetic FFmpeg tests run when both `ffmpeg` and `ffprobe` are available; otherwise those integration tests are skipped. Basic document/image intake does not require a transcription model. For the existing local faster-whisper provider, install the repository's lecture dependency set (`pip install -r requirements-lecture.txt`) and ensure the model is available before opting into transcription. The provider may fetch its model on first use; no model download is initiated by ingestion or inspection.
-
-- Python standard library for orchestration, filesystem safety and subprocess management.
-- ffprobe for audio/video metadata; FFmpeg plus ffprobe are used by the synthetic media integration tests.
-- Pillow for image metadata (optional).
-- Existing faster-whisper provider and its installed local model for transcription (opt-in).
-- Existing pypdf for PDF text-layer inspection (optional).
-
-No GPU is required for ingestion/inspection or the provider CPU fallback. No new heavy dependency or OCR engine is added by Phase 3A.
-
-Python API:
+Ví dụ Python:
 
 ```python
 from lecture.media_pipeline import run_media_job
 
 manifest = run_media_job(
-    ["footage.mp4", "slides.pptx", "voice.wav", "script.docx"],
+    ["footage.mp4", "slides.pptx", "script.docx"],
     "projects/media-job-001",
     transcribe=False,
 )
 ```
 
-Set `transcribe=True` to invoke local transcription. `transcription_timeout` and `ffprobe_timeout` bound external processes. Set `diarize=True` only when the optional WhisperX/pyannote environment and required `HF_TOKEN` are configured; speaker labels are never fabricated. Configure application logging at the caller (for example, `logging.basicConfig(level=logging.INFO)`); this module uses the standard `lecture` logger namespace and emits job lifecycle events without logging transcript text or source paths. Python and ffprobe versions are recorded when available.
+Đổi `transcribe=True` khi môi trường đã có provider và model được phê duyệt.
 
-## Error handling and recovery
+## 5. Lỗi và khả năng phục hồi
 
-Each input is inspected independently. Missing files, empty files, corrupt media, missing streams, absent ffprobe and timeout are represented as per-input errors/warnings. The manifest is saved before and during batch inspection so a failed later item does not erase earlier results. A process interruption leaves the last atomically saved manifest with the job marked `running`; automatic resume is not implemented yet. Re-running creates a new job ID; inspect the prior manifest before starting a replacement job. Source assets are never changed.
+Mỗi file được kiểm tra độc lập. File thiếu, rỗng, hỏng, không có stream, thiếu FFprobe hoặc timeout được ghi thành lỗi/cảnh báo của file đó. Manifest được lưu trong quá trình chạy để không mất kết quả đã có nếu một đầu vào sau đó gặp lỗi.
 
-## Current limitations
+Nếu tiến trình bị dừng, manifest cuối cùng vẫn có thể ở trạng thái running. Tự động tiếp tục job từ mọi trạng thái chưa được triển khai; kiểm tra manifest trước khi tạo job thay thế. Source không bị thay đổi.
 
-- This foundation does not perform intelligent cutting, silence detection, slide-motion detection, timeline optimization, final composition, thumbnails or automated publishing.
-- Image metadata is partial if Pillow is not installed.
-- PDF extraction is not a full document-ingestion replacement; scanned PDFs require external OCR/manual text.
-- Subtitle timing is segment-level when supplied by faster-whisper; word timestamps and word confidence remain provider-dependent. Speaker IDs are recorded only when actually returned by the provider. No estimated or human-corrected timestamps are generated or tracked by this first cut.
-- This first cut does not auto-apply the glossary. It preserves the Vietnamese transcript and exposes review as a required step.
-- No real transcription model test or Windows/NVIDIA runtime test is claimed until the relevant environment executes it.
+## 6. Kiểm thử
 
+Test bao phủ phân loại file, file rỗng/hỏng, subtitle tiếng Việt, timestamp sai, kiểm tra manifest, path traversal, cách ly lỗi từng input, timeout, thiếu FFprobe, PDF scan và optional dependency.
 
-## Verification status
+Test FFmpeg synthetic chỉ chạy khi FFmpeg/FFprobe có trong môi trường. Nó không chứng minh độ chính xác của model phiên âm hoặc khả năng vận hành trên Windows/NVIDIA.
 
-The focused tests in `tests/lecture/test_media_foundation.py` cover format classification, empty/corrupt/missing inputs, UTF-8 Vietnamese subtitles, invalid timestamps, manifest validation and path traversal, multi-input isolation, ffprobe timeout/missing executable, scan-only PDF behavior, optional pypdf behavior, and transcription-worker argument/preflight behavior. The synthetic FFmpeg integration tests are skipped when FFmpeg/ffprobe are unavailable.
+## 7. Giới hạn
 
-**Important:** tests are committed but have not been executed in this connector session. No passing test count, real faster-whisper run, model-quality result, Windows/NVIDIA run or real-footage acceptance is claimed. Run the focused file and the repository CI locally/through GitHub Actions before treating Phase 3A as accepted.
+Phase 3A không làm biên tập thông minh, phát hiện im lặng, tối ưu timeline, render thành phẩm, tạo thumbnail hoặc tự đăng bài. Đó là trách nhiệm của các bước sau.
+
+Chưa có bằng chứng cho chất lượng transcript trên từng môn học BHT. Người duyệt vẫn phải sửa tên, số liệu, dấu tiếng Việt và thuật ngữ.
