@@ -119,7 +119,7 @@ Multi-source join records `timeline_sources` with original source ID/path, sourc
 | Square 1:1 | 1080×1080 |
 | Auto | Duration-weighted source orientation, with slide/screen content defaulting to landscape |
 
-For mixed-orientation folders, auto selection uses video duration, not file count. Slide/screen projects prefer landscape because portrait cropping can make text, charts and formulas unreadable. Explicit user-selected profiles override auto behavior. Sources with different orientations are normalized and padded to the common canvas.
+For mixed-orientation folders, auto selection uses each oriented source's timeline duration (video duration or still-image hold duration), not file count. Slide/screen projects prefer landscape because portrait cropping can make text, charts and formulas unreadable. Explicit user-selected profiles override auto behavior. Sources with different orientations are normalized and padded to the common canvas.
 
 ## 6. BHT branding and Vietnamese subtitles
 
@@ -137,7 +137,7 @@ The final video has an external Vietnamese SRT; short clips burn captions into t
 - FFmpeg/ffprobe availability is checked by the existing local doctor and render probes.
 - H.264 encoder selection probes the requested GPU encoder first, then tries other supported encoders and always retains `libx264` CPU fallback. NVIDIA/NVENC is optional.
 - Render and probe subprocesses have bounded timeouts; timeout handling terminates the child process and raises an explicit error.
-- Rendered parts, joined clips, audio intermediates and final partial files are written atomically or cleaned on failure.
+- Rendered parts, joined clips, short clips, audio intermediates and final partial files are written atomically or cleaned on failure.
 - Progress is logged per stage and render part. This is stage/part progress, not a frame-by-frame percentage meter.
 - Output is re-probed after render; the QA path does not trust FFmpeg's exit code alone.
 
