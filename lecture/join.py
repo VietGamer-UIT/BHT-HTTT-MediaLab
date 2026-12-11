@@ -259,11 +259,12 @@ def output_size(items: list[dict[str, Any]], ratio: str = "auto") -> tuple[int, 
     square_seconds = weights["square"]
     if portrait_seconds <= 0 and landscape_seconds <= 0 and square_seconds <= 0:
         return profiles["landscape"]
-    # Stable tie-break: portrait first, then landscape, then square.
-    if portrait_seconds >= max(landscape_seconds, square_seconds):
-        return profiles["vertical"]
-    if landscape_seconds >= square_seconds:
+    # Stable content-preserving tie-break: landscape first, then portrait, then square.
+    # A tie must not crop academic slides or screen recordings by default.
+    if landscape_seconds >= max(portrait_seconds, square_seconds):
         return profiles["landscape"]
+    if portrait_seconds >= square_seconds:
+        return profiles["vertical"]
     return profiles["square"]
 
 
