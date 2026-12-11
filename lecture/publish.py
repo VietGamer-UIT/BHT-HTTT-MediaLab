@@ -9,6 +9,8 @@ import textwrap
 from pathlib import Path
 from typing import Any
 
+from PIL import Image
+
 from lecture.analyze import Log, sentences
 from lecture.cuts import plain
 from lecture.project import Project, ffmpeg, to_output
@@ -183,7 +185,24 @@ def build_package(project: Project, log: Log) -> Path:
     if (project.renders / "clips").is_dir() and any((project.renders / "clips").iterdir()):
         shutil.copytree(project.renders / "clips", folder / "clips")
     # The thumbnail is a clean still from the finished picture, not a title card.
-    extract_thumbnail(project.renders / "final.mp4", text["thumbnail_time"], folder / "thumbnail.jpg")
+    thumbnail_path = extract_thumbnail(project.renders / "final.mp4", text["thumbnail_time"], folder / "thumbnail.jpg")
+    with Image.open(thumbnail_path) as image:
+        thumbnail_size = image.size
+    report = project.load("report")
+    expected_ratio = report["resolution"].split("x")
+    ratio_ok = abs(thumbnail_size[0] / thumbnail_size[1] - int(expected_ratio[0]) / int(expected_ratio[1])) < 0.02
+    checks = list(report.get("checks", []))
+    checks.append({
+        "ok": thumbnail_path.stat().st_size > 0 and ratio_ok,
+        "text": (
+            f"Thumbnail hợp lệ {thumbnail_size[0]}x{thumbnail_size[1]}, đúng tỷ lệ video"
+            if thumbnail_path.stat().st_size > 0 and ratio_ok
+            else "Thumbnail rỗng hoặc sai tỷ lệ khung hình video"
+        ),
+    })
+    report["checks"] = checks
+    report["problems"] = list(report.get("problems", [])) + [item["text"] for item in checks if not item["ok"] and item["text"] not in report.get("problems", [])]
+    project.save("report", report)
     blocks = [text["description"].strip()]
     # YouTube only shows chapters when there are at least three, starting at 0:00.
     if len(text["chapters"]) >= 3:
@@ -224,8 +243,14 @@ def build_package(project: Project, log: Log) -> Path:
         },
         "thumbnail": {
             "selected_time_seconds": text["thumbnail_time"],
+            "selected_status": "pending_human_approval",
+            "selected_is_fallback": bool(next((item.get("fallback") for item in text.get("thumbnail_candidates", [])
+                                               if abs(float(item.get("time", -1)) - float(text["thumbnail_time"])) < 0.01), False)),
             "candidates": text.get("thumbnail_candidates", []),
             "strategy": "clean_still_scored_by_sharpness_contrast_and_exposure",
+            "file": "thumbnail.jpg",
+            "size_bytes": thumbnail_path.stat().st_size,
+            "resolution": f"{thumbnail_size[0]}x{thumbnail_size[1]}",
         },
         "quality": {"checks": checks, "problems": problems},
         "assets": assets,
