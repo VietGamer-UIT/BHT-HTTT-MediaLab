@@ -1,8 +1,8 @@
 # MediaLab — Final Test & Acceptance Report
 
 **Date:** 2026-12-11  
-**Phase 4B branch:** \`feat/phase-4b-system-integration\`  
-**Base:** Phase 4A head \`55583a3b2e6308f4408807cac1a2432d673c6609\`  
+**Phase 4B branch:** `feat/phase-4b-system-integration`  
+**Base:** Phase 4A head `55583a3b2e6308f4408807cac1a2432d673c6609`  
 **Status:** Phase 4A baseline verified; Phase 4B delta awaits CI. Real Windows E2E not run.
 
 ## Verified CI baseline
@@ -21,14 +21,14 @@ GitHub Actions run [48749534886](https://github.com/VietGamer-UIT/BHT-HTTT-Media
 Skipped:
 - Opt-in HyperFrames QA and actual HyperFrames render.
 - Live network/API test (disabled by default due possible cost).
-- Four stock-source adapter cases because optional \`bs4\` was unavailable.
+- Four stock-source adapter cases because optional `bs4` was unavailable.
 
 These are not passes and do not establish those integrations.
 
 ## Phase 4B delta (not yet verified by CI)
 
-- \`lecture doctor\` preflight without model downloads by default; \`--download-models\` opt-in.
-- Windows setup installs CUDA libraries only with \`MEDIALAB_INSTALL_CUDA=1\`.
+- `lecture doctor` preflight without model downloads by default; `--download-models` opt-in.
+- Windows setup installs CUDA libraries only with `MEDIALAB_INSTALL_CUDA=1`.
 - Added tests for no-download default and explicit opt-in.
 - Added new doctor code/test to Makefile Ruff and regression lists.
 - Added Phase 4A branch to CI PR target filters.
@@ -70,7 +70,7 @@ No component is classified Production-ready because Level 4 evidence is absent.
 
 ## RTX 4060 acceptance checklist
 
-Run the commands in \`docs/USER_GUIDE_BHT.md\`. For each of the three real jobs, record:
+Run the commands in `docs/USER_GUIDE_BHT.md`. For each of the three real jobs, record:
 - Windows build, CPU, RAM, GPU/driver, free disk, Python/Node/FFmpeg versions.
 - Workflow, source category, consent, output profile and duration.
 - Encoder reported by doctor; never assume NVENC.
