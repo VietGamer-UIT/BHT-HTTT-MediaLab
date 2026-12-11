@@ -6,7 +6,9 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
+from fractions import Fraction
 import wave
 from pathlib import Path
 from typing import Any, Optional
@@ -362,6 +364,48 @@ def render(project: Project, log: Log, *, _brand_loader=None) -> None:
     project.save("report", check(project, keeps, cards, masks, log))
 
 
+def _srt_seconds(value: str) -> float | None:
+    match = re.fullmatch(r"(\d{2,}):(\d{2}):(\d{2}),(\d{3})", value.strip())
+    if not match:
+        return None
+    hours, minutes, seconds, millis = map(int, match.groups())
+    if minutes >= 60 or seconds >= 60:
+        return None
+    return hours * 3600 + minutes * 60 + seconds + millis / 1000
+
+
+def _validate_srt(path: Path, duration: float, expected_speech: bool) -> tuple[bool, str]:
+    """Validate subtitle cues against the actual output timeline."""
+    if not path.is_file():
+        return False, "Không tìm thấy file phụ đề SRT."
+    try:
+        content = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return False, "Không đọc được file phụ đề SRT."
+    if not content.strip():
+        if expected_speech:
+            return False, "SRT không có cue dù timeline có lời nói được giữ."
+        return True, "SRT tồn tại; không có cue lời nói được giữ."
+
+    blocks = [block for block in re.split(r"\r?\n\s*\r?\n", content.strip()) if block.strip()]
+    previous_end = -1.0
+    for index, block in enumerate(blocks, 1):
+        lines = [line.strip() for line in block.splitlines() if line.strip()]
+        if len(lines) < 3 or not lines[0].isdigit() or " --> " not in lines[1]:
+            return False, f"Cue SRT số {index} sai cấu trúc."
+        start_text, end_text = lines[1].split(" --> ", 1)
+        start, end = _srt_seconds(start_text), _srt_seconds(end_text)
+        if start is None or end is None or start >= end:
+            return False, f"Cue SRT số {index} có timestamp không hợp lệ."
+        if start < previous_end - 0.001:
+            return False, f"Cue SRT số {index} chồng lên cue trước."
+        if end > duration + 0.15:
+            return False, f"Cue SRT số {index} vượt thời lượng video."
+        previous_end = end
+
+    return True, f"SRT hợp lệ: {len(blocks)} cue trong {duration:.2f}s video."
+
+
 def check(project: Project, keeps: list, cards: dict[str, int], masks: list, log: Log) -> dict[str, Any]:
     """Measure the finished file instead of trusting the render."""
     final = project.renders / "final.mp4"
@@ -379,11 +423,43 @@ def check(project: Project, keeps: list, cards: dict[str, int], masks: list, log
     visible = [{"start": t["start"], "end": t["end"], "previews": t["previews"], "x": t["x"], "y": t["y"], "w": t["w"], "h": t["h"]}
                for t in tiles if t["seen"] >= 2]
     source, checks = project.load("source"), verify(project, keeps, cards, log)
+
+    expected_width, expected_height = _output_size(source)
+    actual_size = (info["width"], info["height"])
+    checks.append({
+        "ok": actual_size == (expected_width, expected_height),
+        "text": (
+            f"Resolution {info['width']}x{info['height']} đúng profile"
+            if actual_size == (expected_width, expected_height)
+            else f"Resolution sai profile: {info['width']}x{info['height']}, cần {expected_width}x{expected_height}"
+        ),
+    })
+
+    try:
+        actual_fps = float(Fraction(info["frame_rate"]))
+        fps_valid = abs(actual_fps - FPS) <= 0.01
+    except (ValueError, ZeroDivisionError, TypeError):
+        actual_fps, fps_valid = 0.0, False
+    checks.append({
+        "ok": fps_valid,
+        "text": f"FPS {actual_fps:g} đúng chuẩn {FPS}" if fps_valid else f"FPS không hợp lệ: {info['frame_rate']!r}; cần {FPS}",
+    })
+
+    transcript_words = project.load("transcript", {}).get("words", [])
+    expected_speech = False
+    for word in transcript_words:
+        midpoint = (float(word["s"]) + float(word["e"])) * FPS / 2
+        if any(keep[0] <= midpoint < keep[1] and speed_of(keep) == 1 for keep in keeps):
+            expected_speech = True
+            break
+    srt_ok, srt_message = _validate_srt(project.renders / "final.srt", info["duration"], expected_speech)
+    checks.append({"ok": srt_ok, "text": srt_message})
+
     problems += [c["text"] for c in checks if not c["ok"]]
     return {
         "checks": checks,
         "duration": round(info["duration"], 2), "source_duration": round(source["duration"], 2),
         "removed": round(source["duration"] - sum(map(frames_of, keeps)) / FPS, 2),
-        "resolution": f"{info['width']}x{info['height']}", "size_bytes": info["size_bytes"],
+        "resolution": f"{info['width']}x{info['height']}", "fps": actual_fps, "size_bytes": info["size_bytes"],
         "hide": bool(project.load("options", {}).get("hide")), "masks": len(masks), "faces_visible": visible, "problems": problems,
     }

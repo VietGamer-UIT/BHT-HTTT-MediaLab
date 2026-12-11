@@ -232,6 +232,11 @@ def test_render_matches_the_cut_list_and_hides_the_mask(recording, monkeypatch, 
     render.render(recording, print, _brand_loader=lambda: None)
     report = recording.load("report")
     assert report["problems"] == [] and report["duration"] == pytest.approx(6.2, abs=0.1)
+    assert report["resolution"] == "1920x1080"
+    assert report["fps"] == pytest.approx(FPS, abs=0.01)
+    assert any("Resolution" in item["text"] for item in report["checks"])
+    assert any("FPS" in item["text"] for item in report["checks"])
+    assert any("SRT hợp lệ" in item["text"] for item in report["checks"])
     # The checks must also catch a bad video: cut a word out and drop the sound.
     recording.save("transcript", {"words": words("một hai ba.", 6, 9) + words("mất rồi.", 3, 4)})
     final = recording.renders / "final.mp4"
@@ -247,6 +252,23 @@ def test_render_matches_the_cut_list_and_hides_the_mask(recording, monkeypatch, 
     frame = np.frombuffer(raw, np.uint8).reshape(36, 64)
     assert frame[2:15, 35:62].max() < 24 < frame[2:15, 2:30].max()
 
+
+
+def test_srt_validator_rejects_invalid_and_out_of_range_cues(tmp_path):
+    subtitle = tmp_path / "bad.srt"
+    subtitle.write_text(
+        "1\\n00:00:02,000 --> 00:00:01,000\\nSubtitle with reversed times\\n",
+        encoding="utf-8",
+    )
+    valid, message = render._validate_srt(subtitle, 10.0, expected_speech=True)
+    assert not valid and "timestamp không hợp lệ" in message
+
+    subtitle.write_text(
+        "1\\n00:00:09,000 --> 00:00:11,000\\nSubtitle beyond video\\n",
+        encoding="utf-8",
+    )
+    valid, message = render._validate_srt(subtitle, 10.0, expected_speech=True)
+    assert not valid and "vượt thời lượng video" in message
 
 
 def test_render_uses_the_real_bht_brand_profile_once(recording, monkeypatch):
@@ -271,6 +293,9 @@ def test_render_uses_the_real_bht_brand_profile_once(recording, monkeypatch):
     assert recording.load("cues")["cues"][0]["start"] == pytest.approx(10.0, abs=0.05)
     assert (recording.renders / "final.mp4").is_file()
     assert (recording.renders / "final.srt").is_file()
+    assert report["resolution"] == "1920x1080"
+    assert report["fps"] == pytest.approx(FPS, abs=0.01)
+    assert not any("FPS không hợp lệ" in item for item in report["problems"])
 
 
 def test_a_messy_folder_becomes_one_recording(tmp_path, monkeypatch):

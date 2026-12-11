@@ -120,3 +120,36 @@ class CostTrackerGovernanceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+    def test_cost_inputs_reject_negative_and_non_finite_values(self) -> None:
+        import math
+
+        tracker = CostTracker()
+        for value in (-0.01, math.nan, math.inf, -math.inf):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "finite non-negative"):
+                    tracker.estimate("paid_video", "generate", value)
+
+        entry_id = tracker.estimate("paid_video", "generate", 0.0)
+        tracker.reserve(entry_id)
+        for value in (-0.01, math.nan, math.inf, -math.inf):
+            with self.subTest(actual=value):
+                with self.assertRaisesRegex(ValueError, "finite non-negative"):
+                    tracker.reconcile(entry_id, actual_usd=value)
+        self.assertEqual(tracker.entries[0]["status"], "reserved")
+
+    def test_budget_configuration_rejects_invalid_values(self) -> None:
+        import math
+
+        for kwargs in (
+            {"budget_total_usd": -1.0},
+            {"budget_total_usd": math.inf},
+            {"reserve_pct": -0.1},
+            {"reserve_pct": 1.0},
+            {"single_action_approval_usd": math.nan},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    CostTracker(**kwargs)
