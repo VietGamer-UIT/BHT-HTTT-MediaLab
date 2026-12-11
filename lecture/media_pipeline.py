@@ -90,12 +90,14 @@ def run_media_job(
     ffprobe_timeout: float = 20.0,
     language: str = "vi",
 ) -> dict[str, Any]:
-    """Process each input independently and persist a resumable status manifest."""
+    """Process each input independently and persist atomic progress/status updates."""
     if not inputs:
         raise ValueError("At least one input file is required.")
     if transcription_timeout <= 0 or ffprobe_timeout <= 0:
         raise ValueError("Timeout values must be positive.")
     root = Path(job_dir).resolve()
+    if root.exists() and any(root.iterdir()):
+        raise FileExistsError(f"Job directory is not empty; refusing to overwrite existing data: {root}")
     manifest = new_manifest([str(item) for item in inputs])
     manifest["status"] = "running"
     manifest["ingestion"]["status"] = "completed"
