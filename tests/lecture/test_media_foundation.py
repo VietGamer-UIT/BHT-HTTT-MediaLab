@@ -12,12 +12,19 @@ from lecture.media_inspection import classify_input, inspect_input
 from lecture.media_pipeline import run_media_job, write_subtitles
 
 
-def test_classify_supported_inputs():
-    assert classify_input(Path("camera.MP4")) == "video"
-    assert classify_input(Path("mic.m4a")) == "audio"
-    assert classify_input(Path("logo.webp")) == "image"
-    assert classify_input(Path("slides.pptx")) == "document"
-    assert classify_input(Path("unknown.bin")) == "unsupported"
+@pytest.mark.parametrize(("name", "kind"), [
+    ("camera.mp4", "video"), ("camera.mov", "video"),
+    ("camera.mkv", "video"), ("camera.webm", "video"),
+    ("mic.wav", "audio"), ("mic.mp3", "audio"), ("mic.m4a", "audio"),
+    ("logo.png", "image"), ("logo.jpg", "image"),
+    ("logo.jpeg", "image"), ("logo.webp", "image"),
+    ("slides.pptx", "document"), ("notes.pdf", "document"),
+    ("script.docx", "document"), ("notes.txt", "document"),
+    ("notes.md", "document"), ("captions.srt", "document"),
+    ("captions.vtt", "document"), ("unknown.bin", "unsupported"),
+])
+def test_classify_supported_inputs(name, kind):
+    assert classify_input(Path(name)) == kind
 
 
 @pytest.mark.parametrize("name,data", [("empty.mp4", b""), ("broken.mp4", b"not media")])
