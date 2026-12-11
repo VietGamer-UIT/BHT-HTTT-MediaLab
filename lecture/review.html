@@ -185,8 +185,9 @@ const VIEWS={
         "aria-label":"Cách xử lý",
         onchange(e){
          const value=e.target.value;
-         if(value.startsWith("fast:")){c.action="fast";c.speed=Number(value.slice(5))}
-         else{c.action=value;delete c.speed}
+         if(value.startsWith("fast:")){c.action="fast";c.speed=Number(value.slice(5));c.proposal_action="shorten"}
+         else{c.action=value;delete c.speed;c.proposal_action=value==="keep"?(["preserve_animation","preserve_explanation"].includes(c.proposal_action)?c.proposal_action:"keep"):"cut_candidate"}
+         c.review_status="pending";
          save()
         }},
         ...choices.map(([value,label])=>h("option",{value,selected:value===selected},label))
