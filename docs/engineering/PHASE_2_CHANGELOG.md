@@ -131,3 +131,33 @@ No real BHT footage render, Windows workstation render, RTX 4060/NVENC render, G
 ### Phase 4 reuse handoff (interfaces only)
 
 Potentially reusable interfaces are the edit-proposal/evidence contract, source-linked timeline validator, duration-weighted profile resolver, BHT branding profile loader, review-gate pattern, QA manifest fields and thumbnail scoring/fallback. No Phase 4 feature work is included.
+
+
+## Phase 3B — Intelligent Editing, Rendering & Media QA
+
+### Added
+- Extended edit proposals with explicit action, heuristic confidence, structured evidence and pending/approved/rejected human-review status.
+- Preserved all silent intervals in slide projects as either animation or static-slide explanation; added deterministic formula/concept and section-transition preservation proposals.
+- Protected any silence interval overlapping a transcript word and increased the edge safety margin; long static silent footage is review-only.
+- Added strict timeline/proposal contracts for finite time ranges, source bounds, source order, output overlap and playback synchronization.
+- Recorded original source IDs, paths, orientation and timeline ranges for multi-source joins; auto profile is duration-weighted and slide/screen content defaults to landscape.
+- Added exact-dimension checks before single-source passthrough, preventing false orientation/resolution metadata.
+- Kept CPU H.264 fallback when NVENC/AMF are requested; bounded FFmpeg/ffprobe/Remotion/thumbnail/QA subprocesses and cleaned partial artifacts on failure.
+- Added Vietnamese subtitle font fallback, ASS caption wrapping, contrast outline/shadow and timestamp provenance.
+- Added reviewable thumbnail fallback, image validation, per-clip QA and thumbnail QA.
+- Integrated editing, rendering, subtitle timing, clip QA and artifact paths into the Phase 3A project manifest.
+- Added CLI/UI workflow presets for Talking-head, Lecture, Clip Factory and Hybrid event.
+
+### Changed
+- Clip Factory keeps the full source timeline and routes human review to clip timestamps instead of automatically applying full-video cuts.
+- Auto landscape profile now wins for slide/screen content; explicit user-selected profiles remain authoritative.
+- Invalid timeline/cut points are rejected instead of silently clamped.
+- Render and package QA failures are persisted in the manifest.
+
+### Verification and limitations
+- Added 28 Phase 3B test functions in `tests/lecture/test_phase3b_contracts.py`, including parametrized invalid-timeline cases.
+- GitHub Actions exposed and fixed a Phase 3A escaped-newline bug in `lecture/media_pipeline.py` on the Phase 3B working branch; the Phase 3A PR branch was not modified by this fix.
+- Final Phase 3B CI and full test suite are pending on the latest branch SHA.
+- No real footage render or Windows/NVIDIA RTX 4060 validation is claimed.
+- Talking-head, Lecture and Clip Factory remain Beta; Hybrid event remains Prototype/Beta pending real mixed-source render and human watch-through.
+- No merge, deploy, publish or Phase 4 implementation performed.
