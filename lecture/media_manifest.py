@@ -134,9 +134,12 @@ def record_stage(
         ):
             _add_artifact(manifest, root, relative, kind)
 
-    manifest["status"] = (
-        "failed" if status == "failed"
-        else "running" if status in {"in_progress", "awaiting_human"}
-        else manifest.get("status", "running")
-    )
+    if status == "failed":
+        manifest["status"] = "failed"
+    elif status in {"in_progress", "awaiting_human"}:
+        manifest["status"] = "running"
+    elif stage == "package" and status == "completed":
+        manifest["status"] = "completed"
+    else:
+        manifest["status"] = manifest.get("status", "running")
     return save_manifest(root, manifest)
