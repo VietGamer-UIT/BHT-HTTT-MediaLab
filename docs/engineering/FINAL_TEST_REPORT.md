@@ -43,10 +43,13 @@ Each row is a real GitHub Actions run on the listed branch head. All PRs were op
 | 5C / [#15](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/15) | `49fa2c331e8b` | [48804479697](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48804479697) | 3,181 passed, 17 skipped, 14 subtests | PASS |
 | 5D / [#16](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/16) | `d3b3067365fc` | [48804814287](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48804814287) | 3,182 passed, 17 skipped, 14 subtests | PASS |
 | 5E / [#17](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/17) | `09c660bbbc85` | [48805791606](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48805791606) | 3,185 passed, 17 skipped, 14 subtests | PASS |
+| 5F–5H docs / [#20](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/20) | `610c5640874e` | [48810828402](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48810828402) | **3,190 passed, 17 skipped, 14 subtests** | PASS |
 
 For PRs #13–#16, all workflow stages completed successfully: Python compile, configuration checks, JavaScript syntax, Remotion TypeScript, Ruff/Mypy, focused regressions and the full test suite. The same 17 optional/missing-fixture tests remain skipped in these CI runs. The passing counts increase because Phase 5 adds regression coverage; they are not separate counts to be added together.
 
 PR #17 adds no-crop Shorts framing, transcript-confidence fallback and sentence-boundary QA. Run #48805791606 completed successfully on the exact head: 3,185 passed, 17 skipped and 14 subtests passed. This confirms the CI contracts, not semantic clip quality or mobile readability.
+
+PR #20 contains the Trainer/Operator handover, pilot acceptance documentation and the stacked-PR CI base filter. Its exact head `610c5640874e931a6789c9b40a3a137318956e45` passed [run #48810828402](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48810828402): **3,190 passed, 17 skipped and 14 subtests passed** in 169.91 seconds. The 17 skips remain the optional/missing-fixture cases listed above; no tests failed.
 
 ## Change coverage in the candidate
 
@@ -93,5 +96,5 @@ Use [Phase 5 Pilot Acceptance Plan](PHASE_5_PILOT_ACCEPTANCE.md) for scenarios A
 
 - Main has not been modified directly.
 - Phase 5 is split into PRs #13–#17 on stacked branches; do not merge a dependent PR ahead of its base.
-- Handover documents included in PR #20: `docs/TRAINER_QUICKSTART_BHT.md`, `docs/MEDIALAB_OPERATOR_GUIDE.md` and `docs/engineering/PHASE_5_PILOT_ACCEPTANCE.md`; this documentation PR requires its own CI/review.
+- Handover documents included in [PR #20](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/20): `docs/TRAINER_QUICKSTART_BHT.md`, `docs/MEDIALAB_OPERATOR_GUIDE.md` and `docs/engineering/PHASE_5_PILOT_ACCEPTANCE.md`; its exact-head CI passed on [run #48810828402](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48810828402). Repository-owner review/approval and merge are still pending.
 - No Phase 5 PR should merge without successful CI on the final exact head and repository-owner approval.
