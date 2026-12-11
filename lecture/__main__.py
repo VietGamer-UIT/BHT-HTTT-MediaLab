@@ -42,7 +42,7 @@ def doctor(*, download_models: bool = False) -> int:
                 if download_models
                 else (str(whisper_path) if whisper_path.is_file() else None)
             ),
-            False,
+            download_models,
         ),
         (
             "Model nhận diện mặt",
