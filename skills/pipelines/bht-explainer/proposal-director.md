@@ -8,7 +8,8 @@ compositions exist for portrait, landscape and square, but no HyperFrames
 workspace adapter or FFmpeg educational-composition adapter exists yet.
 
 If HyperFrames is installed globally, disclose that it is not compatible with
-this BHT pipeline release. Record the choice in the `render_runtime_selection`
+this BHT pipeline release. The canonical runtime identifier `hyperframes` is
+not supported by the BHT adapter at this release. Record the choice in the `render_runtime_selection`
 decision log, including available engines, unsupported alternatives and why.
 The approved value must be `remotion`. If Remotion is unavailable, stop and
 report the preflight blocker; do not silently select another runtime.
