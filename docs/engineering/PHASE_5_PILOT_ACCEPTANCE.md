@@ -1,6 +1,6 @@
 # Phase 5 — Real-world Pilot Acceptance Plan
 
-**Classification:** Beta / controlled pilot. This is a test plan, not a report of completed real-world tests.  
+**Classification:** Beta / controlled pilot. This is a test plan, not a report of completed real-world tests.
 **Rule:** all performance and quality results below must be measured on the actual BHT workstation and real sample media. Do not infer them from GitHub CI or another machine.
 
 ## 1. Pilot controls
