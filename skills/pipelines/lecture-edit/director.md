@@ -1,69 +1,73 @@
-# Hướng dẫn cho agent: pipeline lecture-edit
+# Hướng dẫn cho agent: pipeline lecture-edit (Phase 3)
 
-## Khi nào dùng
+## Mục tiêu và ranh giới
 
-Người dùng có một bản ghi dài (buổi học do sinh viên trình bày, buổi training, họp Teams/Zoom) hoặc thư mục footage và ảnh, có thể kèm tài liệu kịch bản TXT, Markdown, PDF có text layer, DOCX, PPTX, ODT hoặc định dạng được hỗ trợ, và muốn một video hoàn chỉnh để đăng. Nếu chỉ cần clip theo chủ đề thì dùng `clip-factory`; video một người nói ngắn thì dùng `talking-head`.
+Dùng pipeline này để biên tập footage bài giảng, screen recording, slideshow ảnh, voiceover local và BGM có quyền sử dụng thành một package để con người duyệt. Mặc định local-first: faster-whisper, FFmpeg, Pillow/NumPy và brand profile BHT. Không gọi dịch vụ trả phí, không tự tải stock/music, không đăng video thay người dùng.
 
-`python -m lecture` làm toàn bộ việc dựng. Không tự viết script cắt, che hay render cho pipeline này. Việc của bạn là sửa đề xuất của máy cho tốt hơn, trong lúc một bước đang chờ và trước khi người dùng duyệt.
+Không viết script biên tập song song. Entrypoint chính thức là python -m lecture; checkpoint/resume nằm trong lecture.project và lecture.stages.
 
-## Lệnh
+## Lệnh và resource profile
 
-Dùng Python trong `.venv`, đặt `PYTHONUTF8=1` trên Windows.
+~~~powershell
+python -m lecture doctor --profile low
+python -m lecture run "D:\BHT\input\session" --profile low
+python -m lecture edit "D:\BHT\input\session" --profile low
+python -m lecture approve <project-id> <checkpoint>
+python -m lecture reopen <project-id> <checkpoint>
+~~~
 
-| Lệnh | Tác dụng |
-|---|---|
-| `python -m lecture doctor` | Kiểm tra máy. Chạy trước video đầu tiên |
-| `python -m lecture run FILE_HOẶC_THƯ_MỤC [--name SLUG]` | Chạy tới bước chờ duyệt kế tiếp rồi dừng. Chạy lại được, tự làm tiếp |
-| `python -m lecture edit FILE_HOẶC_THƯ_MỤC` | Như trên, kèm trang duyệt trong trình duyệt |
-| `python -m lecture approve SLUG BƯỚC` | Ghi nhận người dùng đã duyệt |
-| `python -m lecture reopen SLUG BƯỚC` | Quay lại bước đó; các bước sau phải duyệt lại |
+Profile low dùng Whisper small, CPU-only, 2 threads và chunk 180s; balanced dùng medium/auto/4 threads; quality dùng large-v3-turbo/auto/8 threads. Concurrency ASR mặc định bằng 1. Không ép CUDA. Model local có thể cần tải trong lần chạy đầu; không chuyển sang cloud khi thiếu model. Đọc docs/engineering/PHASE_3_VIDEO_EDITING.md để cài dependencies và kiểm tra Windows.
 
-Phiên âm và render video dài mất nhiều thời gian, nên chạy nền. Không chạy `run` khi trang duyệt của cùng project đang mở.
+## Logical workflow và checkpoint thật
 
-Chỉ `approve` sau khi người dùng đã duyệt bước đó trong chat. Chỉ đặt `consent` thành true khi người dùng xác nhận người trình bày và những người có thể nhận diện đã đồng ý cho đăng.
+12 hoạt động sản phẩm được ánh xạ lên 7 checkpoint đã tồn tại:
+- ingest: nguồn, tài liệu, profile, thứ tự, voiceover/BGM, quyền sử dụng và consent.
+- analyze: inspect/ffprobe, transcription, glossary, screen activity, face sampling, plan proposals.
+- cuts: duyệt proposal, giữ/tắt/tua nhanh và mốc thời gian.
+- privacy: duyệt mask nếu người dùng bật.
+- render: compose FFmpeg/branding/subtitle/audio, QA và watch-through.
+- clips: duyệt clips gợi ý.
+- package: title/caption/chapter/thumbnail và export manifest.
+Không đổi tên checkpoint hoặc tái tạo state machine khác nếu không có migration plan.
 
-## Các bước
+## Ingest policy
 
-File nằm trong `projects/<slug>/artifacts/`. Chỉ sửa khi bước tương ứng đang chờ, rồi báo cho người dùng đã sửa gì. Thời gian trong bản ghi tính bằng giây của bản gốc; thời gian trong `clips.json` và `publish.json` tính theo `renders/final.mp4`.
+- Video footage/screen recording: lấy từ formats được FFprobe hỗ trợ trong inventory.
+- Ảnh JPG/PNG/WebP/BMP/HEIC: ảnh trong folder chỉ có ảnh cũng dựng thành slideshow, mặc định 5 giây/ảnh.
+- Audio WAV/MP3/M4A/AAC/FLAC/OGG/OPUS/WMA: inventory riêng. Chọn voiceover và BGM độc lập; không dùng cùng một file cho cả hai.
+- TXT/MD/PDF có text layer/DOCX/PPTX/ODT/RTF: đọc text làm context/glossary, không giả định đó là lời thoại thực tế.
+- PPTX chưa được render native transitions. Khi cần giữ transition/animation, yêu cầu screen recording hoặc ảnh/PDF đã export.
 
-| Bước | File | Việc của bạn |
-|---|---|---|
-| ingest | `options.json`, `source.json`, `script.json` | Kiểm tra nguồn media, tài liệu kịch bản local, file nghi là bản export, tỷ lệ đầu ra và sự đồng ý đăng |
-| cuts | `cuts.json` | Xem bên dưới |
-| privacy | `masks.json` | Chỉ khi bật `hide`. Giữ người trình bày, che những người khác |
-| render | `report.json` | Đọc `checks`. Mục nào không đạt thì xem đúng thời điểm đó và báo lại |
-| clips | `clips.json` | 3 đến 5 đoạn trọn ý, dài 30 đến 90 giây, tiêu đề đúng nội dung |
-| package | `publish.json` | Tiêu đề, mô tả, chapter, hashtag |
+Luôn yêu cầu người dùng xác nhận consent trước publish. Khi chọn audio sidecar, phải ghi nhận user attestation về quyền sử dụng; đây không phải copyright detection. Không ghi source absolute path hay audio payload vào manifest.
 
-### ingest
+## Intelligent cuts
 
-Hỏi người dùng rồi ghi vào `options.json`:
+Đọc cuts.json cùng transcript.json và source_evidence:
+- Im lặng + screen activity/animation: preserve animation hoặc shorten; không cắt mù.
+- Im lặng không hoạt động: chỉ là cut candidate.
+- Viết bảng/giải công thức là visual activity; nếu uncertain giữ lại.
+- Technical/waiting phrases có thể đề xuất, nhưng câu dài/không chắc phải review.
+- Lặp câu và CTA luôn để disabled/review.
+- Confidence là heuristic, không phải xác suất calibrated.
 
-- `type`: `board` (quay bảng), `paper` (viết tay trên giấy), `slides` (ghi màn hình), `other`.
-- `pace`: `full` không cắt đoạn có lời nói, `tight` cắt cả câu chờ và câu thử mic.
-- `logo`: vị trí logo, ví dụ `top-right`; để chuỗi rỗng nếu không chèn. Loại `slides` mặc định không chèn.
-- `cards`: intro và outro, mặc định bật cho mọi loại video.
-- `hide`: che người tham gia, chỉ bật khi được yêu cầu.
-- `terms`: thuật ngữ và tên riêng, để phụ đề viết đúng.
+Không tự động bật tất cả cut candidate. Chọn action keep, cut, fast và kiểm tra mốc giây khớp bản gốc. Sau khi sửa phải nghe/xem lại đoạn trước và sau.
 
-Với thư mục, đọc `script.json` nếu có để nắm bối cảnh; đây là tài liệu tham chiếu, glossary chỉ sửa các alias đã khai báo chính xác, không dùng để tự bịa lời thoại. PDF scan chỉ có ảnh không được OCR; tài liệu Office cũ cần chuyển đổi trước. Đối chiếu `order` với `items` trong `source.json`. Xem thumbnail, file có `include_by_default: false` và lý do phân loại. File nghi là bản export/clip hoặc bản ghép dài chỉ được bật lại sau khi xác nhận đó thật sự là footage nguồn. Tỷ lệ mặc định dựa trên orientation/duration của footage; người dùng có thể chọn 9:16, 16:9 hoặc 1:1. Khi `basis` là ngày file thì thứ tự dễ sai, hãy xem khung hình. Lần quay hỏng thì đặt `enabled: false`.
+## Transcription/subtitles
 
-### cuts
+Ngôn ngữ mặc định vi. Giữ tiếng Việt có dấu. Glossary chỉ thay thế alias chính xác đã cấu hình, không fuzzy-complete chuyên ngành. Những từ có probability thấp có trong transcript_review.json.
 
-Người dùng muốn giữ gần như toàn bộ buổi học. Chỉ cắt khoảng lặng, lúc chờ và sự cố kỹ thuật. Đoạn im lặng nhưng đang viết có `action: "fast"`, tức là tua nhanh 8 lần. Giữ từ đệm, chuyện bên lề, câu hỏi và phần giảng lại.
+Manifest phải gọi timing là model_estimated trừ khi người dùng đã tự hiệu chỉnh. Không gọi đây là word-level forced alignment. Không tự tạo voiceover nếu chưa được yêu cầu; nếu có voiceover audio, cần rights confirmation. Piper local chỉ dùng khi pipeline narration workflow được yêu cầu và model tiếng Việt có sẵn.
 
-Đọc `transcript.json` quanh từng đề xuất. Tắt đoạn cắt nào chạm vào nội dung giảng, ví dụ người trình bày hỏi "các em thấy slide chưa" rồi giải thích luôn slide đó. Thêm đoạn chờ hoặc sự cố mà máy bỏ sót, ghi đủ `kind`, `reason` và `text` trích lời. Cắt ở ranh giới từ. Không chắc thì giữ lại.
+## Render và QA
 
-Phụ đề lấy từ cùng danh sách từ này. Glossary chỉ chuẩn hóa cụm alias chính xác, giữ timestamp; các từ không chắc chắn phải được người duyệt sửa trong trường `w` của `transcript.json`.
+- Dùng BHT brand YAML làm nguồn một sự thật; không hardcode logo/colors ở skill.
+- Không đổi output profile khi chưa có review.
+- BGM có gain giới hạn, limiter và rights attestation; không tải nhạc.
+- Kiểm tra FFprobe streams/duration/resolution/FPS/audio, SRT timestamps, speech coverage, black/corrupt frames, thumbnail fallback và package checksums.
+- QA pass không thay thế watch-through của con người.
 
-### privacy
+## Recovery và approval
 
-Bỏ qua nếu `hide` tắt. Trích khung hình trải đều cả bản ghi, vì bố cục đổi khi có người chia sẻ màn hình. Tìm nhãn tên, danh sách người tham gia, khung chat và chữ viết tắt thay ảnh, những thứ máy không nhận ra. Thêm khung với `x y w h` tính theo tỉ lệ khung hình. Che nhầm người trình bày thì sửa được; để lộ sinh viên mới là lỗi nặng.
+Artifact job là artifacts/job_manifest.json; delivery manifest là artifacts/media_manifest.json và renders/package/media-manifest.json. Khi stage lỗi, đọc exception tại local UI/CLI và structured event error type; không đoán hoặc swallow exception. Transcription chunk đã xong được giữ lại để resume. FFmpeg output dùng partial file trước replace. Sau khi đổi lựa chọn ở checkpoint cũ, dùng reopen để các stage sau phải duyệt lại.
 
-### clips và package
-
-Đọc toàn bộ lời giảng, đừng chỉ dựa vào từ khóa máy chọn. Clip mở bằng câu hỏi hoặc luận điểm và dừng khi hết ý. Chapter theo chủ đề thật, chapter đầu ở giây 0. Viết bằng ngôn ngữ của bản ghi, chỉ dùng điều đã được nói, không bịa tên, chức danh hay con số.
-
-## Khi xong
-
-`renders/package/` có `video.mp4`, `video.srt`, `thumbnail.jpg` được chọn từ frame tốt, `noi-dung-dang.txt`, `media-manifest.json` và `clips/` nếu có chọn clip. Người dùng tự đăng, không đăng thay. Nói rõ điều chưa kiểm tra, nhất là phụ đề do máy nghe nên có thể sai.
+Không gọi approve trừ khi người dùng đã duyệt rõ checkpoint tương ứng. package chỉ tạo handoff folder. Trạng thái manifest luôn not_published_human_review_required; chỉ người dùng mới tự đăng sau review.
