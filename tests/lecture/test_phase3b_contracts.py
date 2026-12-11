@@ -433,6 +433,44 @@ def test_auto_portrait_slide_profile_allows_matching_passthrough_and_normalizes_
 
 
 
+def test_shorts_proposal_requires_manual_selection_when_transcript_confidence_is_low():
+    class Project:
+        def __init__(self):
+            self.data = {"transcript": {"words": [{"w": "từ", "p": 0.2} for _ in range(12)]}}
+            self.saved = {}
+
+        def load(self, name, default=None):
+            return self.data.get(name, default)
+
+        def save(self, name, value):
+            self.saved[name] = value
+
+    project = Project()
+    publish.propose_clips(project)
+    result = project.saved["clips"]
+    assert result["clips"] == []
+    assert result["proposal_status"] == "manual_selection_required"
+    assert result["transcript_confidence_median"] == pytest.approx(0.2)
+    assert "Không tự đề xuất Shorts" in result["proposal_warning"]
+
+
+def test_clip_stage_preserves_heuristic_proposal_and_confidence_metadata():
+    class Project:
+        def load(self, name, default=None):
+            return {"duration": 120.0} if name == "source" else {"duration": 115.0} if name == "report" else default
+
+    result = clean(Project(), "clips", {
+        "clips": [{"start": 10, "end": 50, "title": "Mở bài", "enabled": True}],
+        "proposal_status": "heuristic_suggestions",
+        "proposal_method": "keyword + transcript continuity heuristic",
+        "transcript_confidence_median": 0.82,
+        "proposal_warning": "Cần người duyệt.",
+    })
+    assert result["proposal_status"] == "heuristic_suggestions"
+    assert result["transcript_confidence_median"] == pytest.approx(0.82)
+    assert result["proposal_warning"] == "Cần người duyệt."
+
+
 def test_render_clips_runs_post_render_qa_and_records_results(monkeypatch, tmp_path):
     class Project:
         def __init__(self):
@@ -456,11 +494,16 @@ def test_render_clips_runs_post_render_qa_and_records_results(monkeypatch, tmp_p
     project = Project()
     monkeypatch.setattr(publish, "_colors", lambda _: {"background": "#101418", "accent": "#FFB84D", "text": "#FFFFFF"})
     monkeypatch.setattr(publish, "encoder", lambda: ["-c:v", "libx264"])
-    monkeypatch.setattr(publish, "_ass", lambda path, *args: path.write_text("ASS", encoding="utf-8"))
-    monkeypatch.setattr(
-        publish, "ffmpeg",
-        lambda *args, **kwargs: Path(args[-1]).write_bytes(b"video"),
-    )
+    ass_calls = []
+    def fake_ass(path, size, styles, events):
+        ass_calls.append((size, styles))
+        path.write_text("ASS", encoding="utf-8")
+    monkeypatch.setattr(publish, "_ass", fake_ass)
+    ffmpeg_calls = []
+    def fake_ffmpeg(*args, **kwargs):
+        ffmpeg_calls.append(args)
+        Path(args[-1]).write_bytes(b"video")
+    monkeypatch.setattr(publish, "ffmpeg", fake_ffmpeg)
     monkeypatch.setattr(
         publish, "probe",
         lambda _: {"duration": 40.0, "video_duration": 40.0, "audio_duration": 40.0,
@@ -475,8 +518,59 @@ def test_render_clips_runs_post_render_qa_and_records_results(monkeypatch, tmp_p
     assert checks
     assert all(check["ok"] for check in checks)
     assert {check["check"] for check in checks} >= {
-        "file_size", "duration", "resolution_aspect", "audio_video_sync", "subtitle_burn_in", "decode", "black_frames",
+        "file_size", "duration", "resolution_aspect", "audio_video_sync", "subtitle_burn_in",
+        "sentence_opening", "sentence_conclusion", "decode", "black_frames",
     }
+    assert project.saved["clip_qa"]["layout"]["policy"] == "fit_pad_no_crop"
+    assert ass_calls[0][1]["Title"][2:] == (8, 70)
+    assert ass_calls[0][1]["Sub"][2:] == (2, 110)
+    video_filter = ffmpeg_calls[0][ffmpeg_calls[0].index("-vf") + 1]
+    assert "scale=1080:1440:force_original_aspect_ratio=decrease" in video_filter
+    assert "pad=1080:1440" in video_filter and "pad=1080:1920:0:240" in video_filter
+    assert "crop=" not in video_filter
+
+
+def test_clip_qa_flags_start_and_end_that_cut_through_a_sentence(monkeypatch, tmp_path):
+    class Project:
+        def __init__(self):
+            self.renders = tmp_path / "renders"
+            self.work = tmp_path / "work"
+            self.renders.mkdir()
+            self.work.mkdir()
+            self.data = {
+                "cues": {"cues": [], "offset": 0},
+                "clips": {"clips": [{"id": "k1", "start": 5.0, "end": 30.0, "title": "Clip"}]},
+                "transcript": {"words": [{"w": "Một câu hoàn chỉnh.", "s": 1.0, "e": 31.0, "p": 0.9}]},
+            }
+            self.saved = {}
+
+        def load(self, name, default=None):
+            return self.data.get(name, default)
+
+        def save(self, name, data):
+            self.saved[name] = data
+
+    project = Project()
+    monkeypatch.setattr(publish, "_colors", lambda _: {"background": "#101418", "accent": "#FFB84D", "text": "#FFFFFF"})
+    monkeypatch.setattr(publish, "encoder", lambda: ["-c:v", "libx264"])
+    monkeypatch.setattr(publish, "_ass", lambda path, *args: path.write_text("ASS", encoding="utf-8"))
+    monkeypatch.setattr(publish, "ffmpeg", lambda *args, **kwargs: Path(args[-1]).write_bytes(b"video"))
+    monkeypatch.setattr(publish, "probe", lambda _: {
+        "duration": 25.0, "video_duration": 25.0, "audio_duration": 25.0,
+        "width": 1080, "height": 1920, "size_bytes": 1000,
+    })
+    monkeypatch.setattr(publish, "final_lines", lambda _: [
+        {"start": 1.0, "end": 31.0, "text": "Một câu hoàn chỉnh."},
+    ])
+    monkeypatch.setattr(
+        publish.subprocess, "run",
+        lambda *args, **kwargs: SimpleNamespace(returncode=0, stderr=""),
+    )
+    with pytest.raises(RuntimeError, match="Clip QA failed"):
+        publish.render_clips(project, lambda _: None)
+    boundary = {item["check"]: item for item in project.saved["clip_qa"]["checks"]}
+    assert boundary["sentence_opening"]["ok"] is False
+    assert boundary["sentence_conclusion"]["ok"] is False
 
 
 def test_clip_qa_failure_is_persisted_before_stage_failure(monkeypatch, tmp_path):
