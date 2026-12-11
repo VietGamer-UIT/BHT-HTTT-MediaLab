@@ -373,8 +373,10 @@ def test_subtitle_cues_distinguish_asr_estimates_from_human_edits():
 
 
 def test_mixed_orientation_slide_profile_forces_normalization_instead_of_false_passthrough():
-    portrait = {"kind": "video", "orientation": "portrait", "seconds": 60, "sound": True, "hdr": False}
-    landscape = {"kind": "video", "orientation": "landscape", "seconds": 60, "sound": True, "hdr": False}
+    portrait = {"kind": "video", "orientation": "portrait", "width": 1080, "height": 1920,
+                "seconds": 60, "sound": True, "hdr": False}
+    landscape = {"kind": "video", "orientation": "landscape", "width": 1920, "height": 1080,
+                 "seconds": 60, "sound": True, "hdr": False}
     slide_size = output_size([portrait], "auto", "slides")
     assert slide_size == (1920, 1080)
     assert not can_passthrough(portrait, slide_size)
