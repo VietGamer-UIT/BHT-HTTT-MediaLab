@@ -6,7 +6,8 @@ import hashlib
 import json
 import math
 import os
-import subprocess
+import re
+from fractions import Fraction
 import wave
 from pathlib import Path
 from typing import Any, Optional
@@ -33,7 +34,11 @@ def encoder() -> list[str]:
         "amf": ["-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", "21", "-qp_p", "23"],
         "x264": ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21"],
     }
-    for name in [choice] if choice in options else ["nvenc", "amf", "x264"]:
+    preference = choice if choice in options else None
+    order = ([preference] if preference else []) + [
+        name for name in ("nvenc", "amf", "x264") if name != preference
+    ]
+    for name in order:
         try:
             ffmpeg("-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=0.5", "-pix_fmt", "yuv420p",
                    *options[name], "-f", "null", "-")
@@ -103,9 +108,13 @@ def validate_bht_brand(brand: dict[str, Any]) -> dict[str, Any]:
 
 
 def _output_size(info: dict[str, Any]) -> tuple[int, int]:
-    """Landscape 16:9 at the source height, between 720 and 1080 lines."""
-    height = min(1080, max(720, info["height"]))
-    return round(height * 16 / 9 / 2) * 2, height // 2 * 2
+    """Use the selected ingest canvas, normalized to standard Full-HD profiles."""
+    ratio = info["width"] / max(1, info["height"])
+    if ratio < 0.8:
+        return 1080, 1920
+    if ratio > 1.25:
+        return 1920, 1080
+    return 1080, 1080
 
 
 def _finish(width: int, height: int) -> str:
@@ -154,9 +163,12 @@ def _render_part(
     if not output.is_file():
         output.parent.mkdir(parents=True, exist_ok=True)
         partial = output.with_suffix(".part.mp4")
-        ffmpeg(*inputs, "-filter_complex", graph, "-map", "[v]", "-frames:v", frames, *_encode(codec), partial)
-        _check_frames(partial, frames)
-        partial.replace(output)
+        try:
+            ffmpeg(*inputs, "-filter_complex", graph, "-map", "[v]", "-frames:v", frames, *_encode(codec), partial)
+            _check_frames(partial, frames)
+            partial.replace(output)
+        finally:
+            partial.unlink(missing_ok=True)
     return output
 
 
@@ -181,9 +193,13 @@ def _card_part(project: Project, kind: str, brand: dict[str, Any], size: tuple[i
     if not output.is_file():
         output.parent.mkdir(parents=True, exist_ok=True)
         partial = output.with_suffix(".part.mp4")
-        ffmpeg("-i", card, "-vf", f"fps={FPS},{_finish(*size)},tpad=stop_mode=clone:stop_duration=2",
-               "-frames:v", frames, *_encode(codec), partial)
-        partial.replace(output)
+        try:
+            ffmpeg("-i", card, "-vf", f"fps={FPS},{_finish(*size)},tpad=stop_mode=clone:stop_duration=2",
+                   "-frames:v", frames, *_encode(codec), partial)
+            _check_frames(partial, frames)
+            partial.replace(output)
+        finally:
+            partial.unlink(missing_ok=True)
     return output, frames
 
 
@@ -195,11 +211,14 @@ def _clean_audio(project: Project) -> Path:
         if not project.load("source").get("joined"):  # joined recordings were cleaned clip by clip
             voice = project.work / "voice.wav"
             clean_voice(project.source, voice)
-        ffmpeg("-i", voice, "-map", "0:a:0", "-ac", "1", "-af",
-               f"aresample={AUDIO_RATE}:async=1:first_pts=0,loudnorm=I=-16:TP=-1.5:LRA=11,aresample={AUDIO_RATE}",
-               "-c:a", "pcm_s16le", partial)
-        (project.work / "voice.wav").unlink(missing_ok=True)
-        partial.replace(path)
+        try:
+            ffmpeg("-i", voice, "-map", "0:a:0", "-ac", "1", "-af",
+                   f"aresample={AUDIO_RATE}:async=1:first_pts=0,loudnorm=I=-16:TP=-1.5:LRA=11,aresample={AUDIO_RATE}",
+                   "-c:a", "pcm_s16le", partial)
+            partial.replace(path)
+        finally:
+            partial.unlink(missing_ok=True)
+            (project.work / "voice.wav").unlink(missing_ok=True)
     return path
 
 
@@ -207,38 +226,43 @@ def _cut_audio(project: Project, keeps: list[tuple[int, int]], cards: dict[str, 
     per_frame = AUDIO_RATE // FPS
     fade = AUDIO_RATE // 100
     output = project.work / "audio_cut.wav"
-    with wave.open(str(_clean_audio(project))) as source, wave.open(str(output), "wb") as out:
-        out.setparams((1, 2, AUDIO_RATE, 0, "NONE", ""))
+    partial = output.with_suffix(".part.wav")
+    try:
+        with wave.open(str(_clean_audio(project))) as source, wave.open(str(partial), "wb") as out:
+            out.setparams((1, 2, AUDIO_RATE, 0, "NONE", ""))
 
-        def chime(kind: str) -> None:
-            if kind in cards:
-                clip = project.work / "chime.wav"
-                seconds = cards[kind] / FPS
-                ffmpeg("-f", "lavfi", "-i", f"aevalsrc={CHIME}:d={seconds}:s={AUDIO_RATE}",
-                       "-c:a", "pcm_s16le", clip)
-                with wave.open(str(clip)) as c:
-                    data = c.readframes(c.getnframes())[: cards[kind] * per_frame * 2]
-                out.writeframes(data.ljust(cards[kind] * per_frame * 2, b"\0"))
+            def chime(kind: str) -> None:
+                if kind in cards:
+                    clip = project.work / "chime.wav"
+                    seconds = cards[kind] / FPS
+                    ffmpeg("-f", "lavfi", "-i", f"aevalsrc={CHIME}:d={seconds}:s={AUDIO_RATE}",
+                           "-c:a", "pcm_s16le", clip)
+                    with wave.open(str(clip)) as c:
+                        data = c.readframes(c.getnframes())[: cards[kind] * per_frame * 2]
+                    out.writeframes(data.ljust(cards[kind] * per_frame * 2, b"\0"))
 
-        chime("intro")
-        for keep in keeps:
-            a, b = keep[:2]
-            if speed_of(keep) > 1:
-                out.writeframes(b"\0" * (frames_of(keep) * per_frame * 2))
-                continue
-            source.setpos(min(a * per_frame, source.getnframes()))
-            left, first = (b - a) * per_frame, True
-            while left:
-                want = min(left, AUDIO_RATE * 60)
-                data = np.frombuffer(source.readframes(want).ljust(want * 2, b"\0"), np.int16).astype(np.float32)
-                if first:
-                    data[:fade] *= np.linspace(0, 1, fade)[: len(data)]
-                if want == left:
-                    data[-fade:] *= np.linspace(1, 0, fade)[-len(data):]
-                out.writeframes(data.astype(np.int16).tobytes())
-                left, first = left - want, False
-        chime("outro")
-    return output
+            chime("intro")
+            for keep in keeps:
+                a, b = keep[:2]
+                if speed_of(keep) > 1:
+                    out.writeframes(b"\0" * (frames_of(keep) * per_frame * 2))
+                    continue
+                source.setpos(min(a * per_frame, source.getnframes()))
+                left, first = (b - a) * per_frame, True
+                while left:
+                    want = min(left, AUDIO_RATE * 60)
+                    data = np.frombuffer(source.readframes(want).ljust(want * 2, b"\0"), np.int16).astype(np.float32)
+                    if first:
+                        data[:fade] *= np.linspace(0, 1, fade)[: len(data)]
+                    if want == left:
+                        data[-fade:] *= np.linspace(1, 0, fade)[-len(data):]
+                    out.writeframes(data.astype(np.int16).tobytes())
+                    left, first = left - want, False
+            chime("outro")
+        partial.replace(output)
+        return output
+    finally:
+        partial.unlink(missing_ok=True)
 
 
 def subtitle_cues(words: list[dict[str, Any]], keeps: list[tuple[int, int]], offset: float) -> list[dict[str, Any]]:
@@ -280,7 +304,16 @@ def _cue(words: list[dict[str, Any]]) -> dict[str, Any]:
         if spaces:
             middle = min(spaces, key=lambda i: abs(i - len(text) / 2))
             text = text[:middle] + "\n" + text[middle + 1:]
-    return {"start": words[0]["s"], "end": words[-1]["e"], "text": text}
+    statuses = {str(word.get("timestamp_status", "asr_estimated")) for word in words}
+    timestamp_status = (
+        "human_edited" if "human_edited" in statuses
+        else "verified" if "verified" in statuses
+        else "asr_estimated"
+    )
+    return {
+        "start": words[0]["s"], "end": words[-1]["e"], "text": text,
+        "timestamp_status": timestamp_status,
+    }
 
 
 def write_srt(cues: list[dict[str, Any]], path: Path) -> None:
@@ -306,7 +339,7 @@ def render(project: Project, log: Log, *, _brand_loader=None) -> None:
     size = _output_size(info)
     masks = [m for m in project.load("masks")["masks"] if m["enabled"]]
     codec = encoder()
-    options = {"logo": "top-right", **project.load("options", {})}
+    options = {"logo": "top-center", **project.load("options", {})}
     # Older project artifacts may contain cards=False or a branding override.
     # Neither may disable or replace the official BHT intro/outro in production.
     options["cards"] = True
@@ -346,9 +379,12 @@ def render(project: Project, log: Log, *, _brand_loader=None) -> None:
     final = project.renders / "final.mp4"
     partial = final.with_suffix(".part.mp4")
     log("Ghép file")
-    ffmpeg("-f", "concat", "-safe", "0", "-i", listing, "-i", sound, "-map", "0:v", "-map", "1:a",
-           "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", partial)
-    partial.replace(final)
+    try:
+        ffmpeg("-f", "concat", "-safe", "0", "-i", listing, "-i", sound, "-map", "0:v", "-map", "1:a",
+               "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", partial)
+        partial.replace(final)
+    finally:
+        partial.unlink(missing_ok=True)
     for stale in set((project.work / "parts").glob("*.mp4")) - set(files):
         stale.unlink()
     offset = cards.get("intro", 0) / FPS
@@ -356,6 +392,48 @@ def render(project: Project, log: Log, *, _brand_loader=None) -> None:
     write_srt(cues, project.renders / "final.srt")
     project.save("cues", {"cues": cues, "offset": offset, "keeps": keeps})
     project.save("report", check(project, keeps, cards, masks, log))
+
+
+def _srt_seconds(value: str) -> float | None:
+    match = re.fullmatch(r"(\d{2,}):(\d{2}):(\d{2}),(\d{3})", value.strip())
+    if not match:
+        return None
+    hours, minutes, seconds, millis = map(int, match.groups())
+    if minutes >= 60 or seconds >= 60:
+        return None
+    return hours * 3600 + minutes * 60 + seconds + millis / 1000
+
+
+def _validate_srt(path: Path, duration: float, expected_speech: bool) -> tuple[bool, str]:
+    """Validate subtitle cues against the actual output timeline."""
+    if not path.is_file():
+        return False, "Không tìm thấy file phụ đề SRT."
+    try:
+        content = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return False, "Không đọc được file phụ đề SRT."
+    if not content.strip():
+        if expected_speech:
+            return False, "SRT không có cue dù timeline có lời nói được giữ."
+        return True, "SRT tồn tại; không có cue lời nói được giữ."
+
+    blocks = [block for block in re.split(r"\r?\n\s*\r?\n", content.strip()) if block.strip()]
+    previous_end = -1.0
+    for index, block in enumerate(blocks, 1):
+        lines = [line.strip() for line in block.splitlines() if line.strip()]
+        if len(lines) < 3 or not lines[0].isdigit() or " --> " not in lines[1]:
+            return False, f"Cue SRT số {index} sai cấu trúc."
+        start_text, end_text = lines[1].split(" --> ", 1)
+        start, end = _srt_seconds(start_text), _srt_seconds(end_text)
+        if start is None or end is None or start >= end:
+            return False, f"Cue SRT số {index} có timestamp không hợp lệ."
+        if start < previous_end - 0.001:
+            return False, f"Cue SRT số {index} chồng lên cue trước."
+        if end > duration + 0.15:
+            return False, f"Cue SRT số {index} vượt thời lượng video."
+        previous_end = end
+
+    return True, f"SRT hợp lệ: {len(blocks)} cue trong {duration:.2f}s video."
 
 
 def check(project: Project, keeps: list, cards: dict[str, int], masks: list, log: Log) -> dict[str, Any]:
@@ -375,11 +453,48 @@ def check(project: Project, keeps: list, cards: dict[str, int], masks: list, log
     visible = [{"start": t["start"], "end": t["end"], "previews": t["previews"], "x": t["x"], "y": t["y"], "w": t["w"], "h": t["h"]}
                for t in tiles if t["seen"] >= 2]
     source, checks = project.load("source"), verify(project, keeps, cards, log)
+
+    checks.append({
+        "ok": info["size_bytes"] > 0,
+        "text": f"File output có dung lượng {info['size_bytes']} bytes" if info["size_bytes"] > 0 else "File output rỗng",
+    })
+
+    expected_width, expected_height = _output_size(source)
+    actual_size = (info["width"], info["height"])
+    checks.append({
+        "ok": actual_size == (expected_width, expected_height),
+        "text": (
+            f"Resolution {info['width']}x{info['height']} đúng profile"
+            if actual_size == (expected_width, expected_height)
+            else f"Resolution sai profile: {info['width']}x{info['height']}, cần {expected_width}x{expected_height}"
+        ),
+    })
+
+    try:
+        actual_fps = float(Fraction(info["frame_rate"]))
+        fps_valid = abs(actual_fps - FPS) <= 0.01
+    except (ValueError, ZeroDivisionError, TypeError):
+        actual_fps, fps_valid = 0.0, False
+    checks.append({
+        "ok": fps_valid,
+        "text": f"FPS {actual_fps:g} đúng chuẩn {FPS}" if fps_valid else f"FPS không hợp lệ: {info['frame_rate']!r}; cần {FPS}",
+    })
+
+    transcript_words = project.load("transcript", {}).get("words", [])
+    expected_speech = False
+    for word in transcript_words:
+        midpoint = (float(word["s"]) + float(word["e"])) * FPS / 2
+        if any(keep[0] <= midpoint < keep[1] and speed_of(keep) == 1 for keep in keeps):
+            expected_speech = True
+            break
+    srt_ok, srt_message = _validate_srt(project.renders / "final.srt", info["duration"], expected_speech)
+    checks.append({"ok": srt_ok, "text": srt_message})
+
     problems += [c["text"] for c in checks if not c["ok"]]
     return {
         "checks": checks,
         "duration": round(info["duration"], 2), "source_duration": round(source["duration"], 2),
         "removed": round(source["duration"] - sum(map(frames_of, keeps)) / FPS, 2),
-        "resolution": f"{info['width']}x{info['height']}", "size_bytes": info["size_bytes"],
+        "resolution": f"{info['width']}x{info['height']}", "fps": actual_fps, "size_bytes": info["size_bytes"],
         "hide": bool(project.load("options", {}).get("hide")), "masks": len(masks), "faces_visible": visible, "problems": problems,
     }

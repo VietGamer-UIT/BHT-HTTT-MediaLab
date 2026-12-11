@@ -42,14 +42,16 @@ export const PieChart: React.FC<PieChartProps> = ({
   animationStyle = "expand",
 }) => {
   const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
+  const { fps, durationInFrames, width, height } = useVideoConfig();
 
   const total = data.reduce((sum, d) => sum + d.value, 0) || 1;
 
-  // Layout
-  const cx = showLegend ? 760 : 960;
-  const cy = title ? 540 : 500;
-  const outerRadius = 300;
+  // Portrait charts place the legend beneath the circle; landscape charts use a side legend.
+  const fontScale = Math.min(width / 1080, height / 1080);
+  const portrait = height > width * 1.15;
+  const cx = portrait ? width / 2 : showLegend ? width * 0.38 : width / 2;
+  const cy = portrait ? (title ? height * 0.34 : height * 0.30) : (title ? height * 0.50 : height * 0.46);
+  const outerRadius = Math.min(width * (portrait ? 0.23 : 0.18), height * (portrait ? 0.16 : 0.28));
   const innerRadius = donut ? outerRadius * 0.55 : 0;
 
   // Build slice angles
@@ -98,19 +100,19 @@ export const PieChart: React.FC<PieChartProps> = ({
       }}
     >
       <svg
-        viewBox="0 0 1920 1080"
+        viewBox={`0 0 ${width} ${height}`}
         style={{ width: "100%", height: "100%" }}
       >
         {/* Title */}
         {title && (
           <text
-            x={960}
-            y={80}
+            x={width / 2}
+            y={height * 0.08}
             textAnchor="middle"
             fill={textColor}
             fontFamily={fontFamily}
             fontWeight={700}
-            fontSize={48}
+            fontSize={36 * fontScale}
             opacity={spring({ frame, fps, config: { damping: 20 } })}
           >
             {title}
@@ -223,7 +225,7 @@ export const PieChart: React.FC<PieChartProps> = ({
                   fill={textColor}
                   fontFamily={fontFamily}
                   fontWeight={800}
-                  fontSize={56}
+                  fontSize={56 * fontScale}
                 >
                   {centerValue}
                 </text>
@@ -237,7 +239,7 @@ export const PieChart: React.FC<PieChartProps> = ({
                   fill={textColor}
                   fontFamily={fontFamily}
                   fontWeight={400}
-                  fontSize={24}
+                  fontSize={24 * fontScale}
                   opacity={0.7}
                 >
                   {centerLabel}
@@ -251,8 +253,12 @@ export const PieChart: React.FC<PieChartProps> = ({
         {showLegend && (
           <g opacity={fadeOut}>
             {slices.map((slice, i) => {
-              const legendY = cy - (slices.length * 44) / 2 + i * 44;
-              const legendX = showLegend ? 1200 : cx + outerRadius + 80;
+              const legendStep = 38 * fontScale;
+              const legendY = portrait
+                ? cy + outerRadius + height * 0.045 + i * legendStep
+                : cy - (slices.length * legendStep) / 2 + i * legendStep;
+              const legendX = portrait ? width * 0.10 : width * 0.63;
+              const percentageX = portrait ? width * 0.90 : width * 0.94;
               const legendOpacity = spring({
                 frame: frame - 15 - i * 3,
                 fps,
@@ -263,31 +269,30 @@ export const PieChart: React.FC<PieChartProps> = ({
                   <rect
                     x={legendX}
                     y={legendY - 8}
-                    width={20}
-                    height={20}
+                    width={20 * fontScale}
+                    height={20 * fontScale}
                     rx={4}
                     fill={slice.color}
                   />
                   <text
-                    x={legendX + 32}
-                    y={legendY + 6}
+                    x={legendX + 32 * fontScale}
+                    y={legendY + 6 * fontScale}
                     fill={textColor}
                     fontFamily={fontFamily}
-                    fontSize={22}
+                    fontSize={18 * fontScale}
                     fontWeight={500}
                   >
                     {slice.datum.label}
                   </text>
                   <text
-                    x={legendX + 32}
-                    y={legendY + 6}
+                    x={percentageX}
+                    y={legendY + 6 * fontScale}
                     fill={textColor}
                     fontFamily={fontFamily}
-                    fontSize={22}
+                    fontSize={18 * fontScale}
                     fontWeight={400}
                     opacity={0.6}
                     textAnchor="end"
-                    dx={280}
                   >
                     {slice.percentage.toFixed(1)}%
                   </text>

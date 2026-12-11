@@ -1,22 +1,34 @@
-# OpenMontage - Shared Project Context
+# MediaLab — Shared Project Context
 
-This is the single source of truth for project architecture and conventions. All platform-specific agent files (CLAUDE.md, CODEX.md, CURSOR.md, COPILOT.md) should point here instead of duplicating this content.
+This is the single source of truth for repository architecture and conventions.
+Platform-specific agent files point to `AGENTS.md` and this task-scoped context
+instead of duplicating long instructions.
 
 ## Identity
 
-OpenMontage is an open-source, AI-orchestrated video production platform.
+MediaLab is the academic media-production toolkit used by Ban Học tập — Khoa
+Hệ thống Thông tin, UIT. **MediaLab** is the user-facing product name.
+The repository inherits architecture, tools and skills from OpenMontage; references
+to OpenMontage describe that upstream engine lineage, not the BHT product name.
 
-## Architecture: Instruction-Driven (Agent-First)
+## Architecture: Two Execution Models
 
-The AI agent IS the intelligence. Python exists only for tools and persistence. Everything else — orchestration, creative decisions, review, stage transitions — lives in instructions (YAML manifests + markdown skills) the agent follows.
+This repository intentionally contains two distinct execution models:
 
-```
-Agent reads pipeline manifest (YAML) → reads stage director skill (MD)
-→ uses tools (Python BaseTool) → self-reviews (meta skill)
-→ checkpoints (Python utility) → presents to human for approval
-```
+1. **Agent-first production pipelines** (for example `bht-explainer` and the
+   inherited provider-driven pipelines). The agent reads YAML manifests and
+   director skills, discovers registered tools, writes schema-validated
+   artifacts and checkpoints, self-reviews, then requests human approval.
+   Python provides tools, schemas and persistence for this execution model;
+   it is not a generic creative orchestrator.
+2. **Deterministic local editing** (`lecture-edit`). This is a Python workflow
+   exposed through `python -m lecture`, with explicit ingest, analysis, cut
+   review, privacy, render, QA and package stages. FFmpeg/Python own deterministic
+   media processing; the local review UI and human checkpoints govern editorial
+   decisions. Do not refactor this into an LLM-driven editing loop.
 
-**No Python orchestrator, no Python reviewer, no Python handlers.** The agent drives the pipeline.
+Both models share BHT branding, Vietnamese-language expectations, local-first
+spend policy, provenance, quality checks and human approval before publication.
 
 ## Source of Truth
 
@@ -34,18 +46,21 @@ Agent reads pipeline manifest (YAML) → reads stage director skill (MD)
 
 ```
 Layer 1: tools/tool_registry.py     → "What tools exist" (runtime capabilities, status, cost)
-Layer 2: skills/                    → "How OpenMontage uses them" (project conventions)
+Layer 2: skills/                    → "How MediaLab uses them" (project conventions)
 Layer 3: .agents/skills/            → "How the technology works" (generic API rules, skills.sh)
 ```
 
 Each tool's `agent_skills[]` field bridges Layer 1 → Layer 3. See `skills/INDEX.md` for the full mapping.
+For shared technology skills, `.agents/skills/<name>/SKILL.md` is canonical;
+when a same-named Claude skill exists, `.claude/skills/<name>/SKILL.md` is
+a byte-identical mirror enforced by contract tests.
 
 ## Key Patterns
 
 - **Pipeline state machine:** `idea -> script -> scene_plan -> assets -> edit -> compose -> publish`
 - **Instruction-driven stages:** Each stage has a director skill (MD) that teaches the agent HOW
 - **Pipeline manifests:** Declarative YAML defining stages, skills, tools, review focus, approval gates
-- **Capability-first tool design:** Each major family should expose a selector tool plus explicit provider tools
+- **Local-first, capability-aware tool design:** Each major family should expose a deterministic local path first; provider tools remain opt-in and may not silently replace a missing local runtime.
   - Example: `tts_selector` + `elevenlabs_tts` / `google_tts` / `openai_tts` / `piper_tts`
   - Example: `video_selector` + `heygen_video` / `wan_video` / `hunyuan_video` / `ltx_video_local` / `ltx_video_modal` / `cogvideo_video`
 - **Style playbooks:** YAML defining visual language, typography, motion, audio, asset generation constraints
@@ -53,7 +68,8 @@ Each tool's `agent_skills[]` field bridges Layer 1 → Layer 3. See `skills/INDE
 - **Every tool inherits from `tools/base_tool.py`** (ToolContract)
 - **Checkpoint policy** lives in pipeline manifest (`human_approval_default` per stage) + `skills/meta/checkpoint-protocol.md`
 - **Reviewer** is a meta skill (`skills/meta/reviewer.md`), advisory, max 2 rounds
-- **Cost tracker** (`tools/cost_tracker.py`) manages budget: estimate -> reserve -> reconcile
+- **Cost tracker** (`tools/cost_tracker.py`) manages budget: estimate -> reserve -> reconcile; the default cap is USD 0.00 and paid services require an explicit scoped opt-in.
+- **Local-first spend policy:** `skills/meta/local-first-budget.md` is binding; cloud/provider tools are not default fallbacks.
 - **Canonical artifacts** validated against JSON schemas in `schemas/artifacts/`
 
 ## Key Files
@@ -90,6 +106,8 @@ Each tool's `agent_skills[]` field bridges Layer 1 → Layer 3. See `skills/INDE
 
 | Pipeline | Manifest | Type |
 |----------|----------|------|
+| `lecture-edit` | `pipeline_defs/lecture-edit.yaml` | Deterministic local editing of footage/screen recordings |
+| `bht-explainer` | `pipeline_defs/bht-explainer.yaml` | Agent-assisted academic explainer |
 | `talking-head` | `pipeline_defs/talking-head.yaml` | Footage-based |
 | `animated-explainer` | `pipeline_defs/animated-explainer.yaml` | AI-generated |
 | `screen-demo` | `pipeline_defs/screen-demo.yaml` | Screen-recording |

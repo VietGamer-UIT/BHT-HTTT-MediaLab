@@ -9,7 +9,7 @@ PIP = "$(RUN_PYTHON)" -m pip
 
 .DEFAULT_GOAL := setup
 
-.PHONY: setup install install-dev install-gpu bootstrap test test-contracts lint clean preflight demo demo-list hyperframes-doctor hyperframes-warm venv ensure-venv
+.PHONY: setup install install-dev install-gpu bootstrap test test-contracts test-regressions lint clean preflight demo demo-list hyperframes-doctor hyperframes-warm venv ensure-venv
 
 # ---- Virtual environment ----
 
@@ -67,7 +67,7 @@ setup: bootstrap
 	cd remotion-composer && npm install
 	@echo ""
 	@echo "==> Installing free offline TTS (Piper)..."
-	$(PIP) install piper-tts || echo "  [skip] piper-tts install failed — TTS will use cloud providers instead"
+	$(PIP) install piper-tts || echo "  [skip] Piper TTS is unavailable — narration remains unavailable until local Vietnamese Piper is installed; no cloud fallback is selected"
 	@echo ""
 	@echo "==> Installing HyperFrames runtime (cache-warm via npx)..."
 	@echo "    Pulls the 'hyperframes' npm package into the local npx cache so the"
@@ -103,6 +103,9 @@ test: ensure-venv
 test-contracts: ensure-venv
 	"$(RUN_PYTHON)" -m pytest tests/contracts/ -v
 
+test-regressions: ensure-venv
+	"$(RUN_PYTHON)" -m pytest -q tests/eval/test_golden_scenario_portability.py tests/contracts/test_runtime_presentation_contract.py tests/contracts/test_theme_text_contrast_contract.py tests/lecture/test_cuts_intelligence.py tests/lecture/test_ingest.py tests/lecture/test_output_profiles.py tests/lecture/test_thumbnail.py tests/lecture/test_reliability_contracts.py tests/lecture/test_media_foundation.py tests/lecture/test_phase3b_contracts.py tests/video/test_bht_lesson.py
+
 # ---- Utilities ----
 
 preflight: ensure-venv
@@ -128,10 +131,9 @@ demo-list: ensure-venv
 	"$(RUN_PYTHON)" render_demo.py --list
 
 lint: ensure-venv
-	"$(RUN_PYTHON)" -m py_compile tools/base_tool.py
-	"$(RUN_PYTHON)" -m py_compile tools/tool_registry.py
-	"$(RUN_PYTHON)" -m py_compile tools/cost_tracker.py
-	"$(RUN_PYTHON)" -m py_compile tools/analysis/composition_validator.py
+	"$(RUN_PYTHON)" -m compileall -q lecture lib/observability.py tools/video/bht_lesson.py
+	"$(RUN_PYTHON)" -m ruff check lecture/project.py lecture/stages.py lecture/cuts.py lecture/join.py lecture/render.py lecture/verify.py lecture/thumbnail.py lecture/publish.py lecture/editing_contracts.py lecture/media_manifest.py lecture/media_inspection.py lecture/job_manifest.py lecture/media_pipeline.py lib/branding.py lib/observability.py tools/video/bht_lesson.py tests/eval/test_golden_scenario_portability.py tests/lecture/test_cuts_intelligence.py tests/lecture/test_reliability_contracts.py tests/lecture/test_media_foundation.py tests/lecture/test_phase3b_contracts.py tests/lecture/test_output_profiles.py tests/lecture/test_thumbnail.py tests/video/test_bht_lesson.py
+	"$(RUN_PYTHON)" -m mypy
 
 clean:
 	$(BASE_PYTHON) -c "import pathlib, shutil; excluded=[pathlib.Path('$(VENV_DIR)'), pathlib.Path('venv')]; skip=lambda p: any(p == root or root in p.parents for root in excluded); roots=[p for p in pathlib.Path('.').rglob('__pycache__') if not skip(p)]; [shutil.rmtree(p) for p in roots]; files=[p for p in pathlib.Path('.').rglob('*.pyc') if not skip(p)]; [p.unlink() for p in files]"

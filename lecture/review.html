@@ -2,7 +2,7 @@
 <html lang="vi">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Duyệt video</title>
+<title>MediaLab · Duyệt video</title>
 <style>
 :root{--bg:#f6f7f8;--card:#fff;--ink:#1a2027;--soft:#5b6672;--line:#d9dee3;--main:#0b5cad;--on:#fff;--warn:#8a4b00;--warnbg:#fff3df;--bad:#b3261e}
 @media(prefers-color-scheme:dark){:root{--bg:#12161a;--card:#1b2127;--ink:#e8ecef;--soft:#a3adb7;--line:#343d46;--main:#7db7f2;--on:#0b1720;--warn:#ffcf8a;--warnbg:#3a2c14;--bad:#ff9b92}}
@@ -32,7 +32,7 @@ label.row{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
 footer{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 0;margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .field{margin:14px 0}.field>label{display:block;font-weight:600;margin-bottom:4px}.clips{display:flex;gap:12px;flex-wrap:wrap}.clips video{width:180px}
 </style>
-<header><h1 id="title"></h1><ol id="steps"></ol></header>
+<header><p class="soft" style="margin:0 0 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase">MediaLab · Ban Học tập HTTT</p><h1 id="title"></h1><ol id="steps"></ol></header>
 <main id="app"></main>
 <script>
 const NAMES={ingest:"Nhận file",analyze:"Phân tích",cuts:"Duyệt cắt",privacy:"Che riêng tư",render:"Xem bản full",clips:"Chọn clip",package:"Gói đăng"};
@@ -55,7 +55,7 @@ const timeInput=(value,set,label)=>h("input",{className:"t num",value:clock(valu
 
 async function refresh(){
   try{S=await api("/api/state")}catch(e){fail(Error("Mất kết nối. Cửa sổ lệnh còn mở không?"));return}
-  $("title").textContent=(S.source.origin||S.source.path).split(/[\\/]/).pop();document.title="Duyệt: "+S.slug;
+  $("title").textContent=(S.source.origin||S.source.path).split(/[\\/]/).pop();document.title="MediaLab · Duyệt: "+S.slug;
   $("steps").replaceChildren(...S.stages.map(s=>h("li",{className:s.status==="completed"?"done":"",...(s.name===S.current?{"aria-current":"step"}:{})},NAMES[s.name]||s.name)));
   const key=S.busy?"busy":S.error?"error":S.current||"done";
   if(key!==shown){shown=key;const me=++version;app.replaceChildren(h("p",{className:"soft"},"Đang tải…"));
@@ -67,20 +67,27 @@ setInterval(()=>{if(!S||S.busy)refresh()},1500);
 const VIEWS={
  busy:()=>[h("h2",{},`Đang chạy: ${NAMES[S.current]||""}`),h("p",{id:"log",className:"num","aria-live":"polite"}),h("p",{className:"soft"},"Có thể đóng trang này và quay lại sau. Nếu tắt cửa sổ lệnh, lần sau chạy lại lệnh cũ là làm tiếp từ chỗ đã xong.")],
  error:()=>[h("h2",{},"Bước này bị lỗi"),h("p",{className:"err"},S.error||""),h("button",{className:"main",async onclick(){try{await api("/api/retry",{});shown="";refresh()}catch(e){fail(e)}}},"Thử lại")],
- done:()=>[h("h2",{},"Đã xong, sẵn sàng đăng"),h("p",{},"Thư mục: ",h("code",{},S.folder)),h("p",{className:"soft"},"Trong đó có video.mp4, video.srt, thumbnail.jpg, noi-dung-dang.txt và thư mục clips."),
-  h("div",{className:"bar"},h("span",{},"Cần sửa lại:"),...["cuts","privacy","clips","package"].map(s=>h("button",{onclick:()=>reopen(s)},NAMES[s])))],
+  async done(){
+   const r=await api("/api/data/report"),ready=Array.isArray(r.checks)&&r.checks.length>0&&r.checks.every(c=>c.ok)&&!(r.problems||[]).length;
+   return[h("h2",{},ready?"MediaLab đã tạo gói · QA máy đạt":"MediaLab đã tạo gói · cần kiểm tra thêm"),
+    h("p",{},"Thư mục: ",h("code",{},S.folder)),
+    h("p",{className:"soft"},"Gói gồm video, phụ đề, thumbnail, nội dung đăng, manifest và clip ngắn nếu đã chọn."),
+    ...((r.problems||[]).map(p=>h("p",{className:"note"},p))),
+    h("p",{className:"note"},"Trạng thái này không thay thế việc xem hết video, kiểm tra phụ đề và xác nhận quyền sử dụng trước khi đăng."),
+    h("div",{className:"bar"},h("span",{},"Cần sửa lại:"),...["cuts","privacy","clips","package"].map(s=>h("button",{onclick:()=>reopen(s)},NAMES[s])))];
+  },
 
  async ingest(){
-  const d={type:"board",logo:"top-right",cards:true,pace:"full",hide:false,consent:false,...await api("/api/data/options")},i=S.source,set=()=>later("options",d);set();
+  const d={workflow:"talking_head",type:"board",logo:"top-center",output_ratio:"auto",cards:true,pace:"full",hide:false,consent:false,...await api("/api/data/options")},i=S.source,set=()=>later("options",d);set();
   const script=i.documents?.length?await api("/api/data/script"):{documents:[]};
   const scriptPanel=script.documents?.length?h("details",{className:"field"},
-    h("summary",{},`Đã đọc ${script.documents.length} tài liệu kịch bản (.docx)`),
+    h("summary",{},`Đã đọc ${script.documents.length} tài liệu kịch bản`),
     ...script.documents.map(doc=>h("div",{className:"field"},
       h("strong",{},doc.name),
-      h("p",{className:"soft"},`${doc.words} từ · ${doc.characters} ký tự · chỉ dùng làm ngữ cảnh tham chiếu, không tự sửa lời thoại`),
+      h("p",{className:"soft"},`${String(doc.format||"").toUpperCase()} · ${doc.words} từ · ${doc.characters} ký tự · ngữ cảnh tham chiếu cho biên tập và thuật ngữ`),
       h("pre",{style:{whiteSpace:"pre-wrap",maxHeight:"360px",overflow:"auto",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px",padding:"10px"}},doc.text)
     ))
-  ):h("p",{className:"soft"},"Không tìm thấy kịch bản .docx trong thư mục đầu vào.");
+  ):h("p",{className:"soft"},"Không tìm thấy tài liệu kịch bản được hỗ trợ trong thư mục đầu vào.");
   const files=h("div",{className:"list"}),items=Object.fromEntries((i.items||[]).map(x=>[x.id,x]));
   if(i.items&&!d.order)d.order=i.items.map(x=>({id:x.id,enabled:x.include_by_default!==false}));
   const move=(n,by)=>{const[o]=d.order.splice(n,1);d.order.splice(n+by,0,o);draw();set()};
@@ -96,15 +103,27 @@ const VIEWS={
   draw();
   const box={padding:"6px",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px"};
   const pick=(key,title,options,note,then)=>h("div",{className:"field"},h("label",{},title),note&&h("p",{className:"soft"},note),...options.map(([v,t,s])=>h("label",{className:"row"},h("input",{type:"radio",name:key,checked:d[key]===v,onchange(){d[key]=v;then&&then();set()}}),h("span",{},t,s&&h("br"),s&&h("span",{className:"soft"},s)))));
-  const logo=h("select",{style:box,"aria-label":"Vị trí logo",onchange(e){d.logo=e.target.value;set()}},...Object.entries({"":"Không chèn logo","top-right":"Logo ở góc phải trên","top-center":"Logo chính giữa trên","top-left":"Logo ở góc trái trên","bottom-right":"Logo ở góc phải dưới","bottom-left":"Logo ở góc trái dưới"}).map(([v,t])=>h("option",{value:v},t)));
+  const logo=h("select",{style:box,"aria-label":"Vị trí logo",onchange(e){d.logo=e.target.value;set()}},...Object.entries({"":"Không chèn logo","top-center":"Logo chính giữa phía trên","top-right":"Logo ở góc phải trên","top-left":"Logo ở góc trái trên","bottom-right":"Logo ở góc phải dưới","bottom-left":"Logo ở góc trái dưới"}).map(([v,t])=>h("option",{value:v},t)));
   const brand=()=>{logo.value=d.logo};brand();
   return[h("h2",{},"Bạn cần video như thế nào?"),
-   pick("type","Đây là loại video nào?",[["board","Sinh viên đứng trình bày trước bảng"],["paper","Sinh viên viết lời giải trên giấy"],["slides","Ghi màn hình / trình chiếu slide","Không có webcam vẫn xử lý được; ưu tiên giữ chữ và biểu đồ rõ nét."],["other","Video đời thường, hoạt động CLB hoặc loại khác"]],"",()=>{d.logo=d.type==="slides"?"":"top-right";brand()}),
+   pick("workflow","Workflow biên tập",[
+    ["talking_head","Talking-head / Presenter","Video có người dẫn; phân tích lời nói và khoảng lặng."],
+    ["lecture","Lecture / Slide-based","Ưu tiên giữ slide tĩnh, animation và thời gian đọc nội dung."],
+    ["clip_factory","Clip Factory","Giữ nguyên timeline nguồn; duyệt timestamp trước khi tạo clip ngắn."],
+    ["hybrid_event","Hybrid event","Ghép footage, ảnh và slide theo thứ tự đã duyệt."]
+   ],"Đây là preset workflow; bạn vẫn có thể chọn loại footage và tỷ lệ đầu ra bên dưới.",()=>{
+    if(d.workflow==="talking_head"){d.type="talking_head";d.logo="top-center"}
+    if(d.workflow==="lecture"){d.type="slides";d.logo=""}
+    if(d.workflow==="hybrid_event"){d.type="hybrid";d.logo="top-center"}
+    brand()
+   }),
+   pick("type","Đây là loại video nào?",[["board","Sinh viên đứng trình bày trước bảng"],["paper","Sinh viên viết lời giải trên giấy"],["slides","Ghi màn hình / trình chiếu slide","Không có webcam vẫn xử lý được; ưu tiên giữ chữ và biểu đồ rõ nét."],["talking_head","Người dẫn / talking-head"],["hybrid","Footage sự kiện kết hợp nhiều nguồn"],["other","Video đời thường, hoạt động CLB hoặc loại khác"]],"",()=>{d.logo=d.type==="slides"?"":"top-center";brand()}),
+   pick("output_ratio","Tỷ lệ video đầu ra",[["auto","Tự nhận diện theo footage","Video dọc giữ dọc, video slide ngang giữ ngang."],["vertical","Dọc 9:16","TikTok, Reels, Shorts."],["landscape","Ngang 16:9","Bài giảng, YouTube và screen recording."],["square","Vuông 1:1","Bài đăng feed."]],"Logo được đặt trong safe zone phía trên; kiểm tra lại khi hình có nội dung sát mép."),
    pick("pace","Muốn cắt tới mức nào?",[["full","Giữ trọn nội dung","Chỉ bỏ khoảng lặng từ 4 giây. Đoạn nào có lời nói cũng giữ."],["tight","Cắt gọn","Bỏ cả khoảng lặng ngắn và các câu như “nghe rõ không”, “đợi mình xíu”."]],"Lúc im lặng mà đang viết thì máy tua nhanh, không cắt."),
    h("div",{className:"field"},h("label",{},"Nhận diện Ban Học tập"),h("p",{className:"soft"},"Intro và outro chính thức luôn được thêm vào video. Logo góc video có thể chọn vị trí; slide mặc định không chèn thêm logo."),h("div",{className:"bar"},logo)),
    scriptPanel,
    i.items&&(i.items.length>1||i.skipped.length>0)&&h("div",{},h("h3",{},"Nguồn media và thứ tự ghép"),h("p",{className:"soft"},"File nghi là bản export/clip đã xuất được tắt mặc định để tránh ghép lồng. Xem từng thumbnail, bật lại file nguồn bị nhận nhầm và kiểm tra thứ tự trước khi duyệt."),...i.skipped.map(x=>h("p",{className:"note"},"Bỏ qua "+x)),files),h("p",{className:"num"},`${span(i.duration)}, ${i.width}×${i.height}, ${(i.size_bytes/1e9).toFixed(2)} GB`),
-   h("div",{className:"field"},h("label",{},"Thuật ngữ và tên riêng trong buổi học"),h("p",{className:"soft"},"Không bắt buộc. Giúp phụ đề viết đúng, ví dụ: khóa ngoại, SELECT, WHERE."),h("input",{type:"text",value:d.terms||"",maxLength:500,oninput(e){d.terms=e.target.value;set()}})),
+   h("div",{className:"field"},h("label",{},"Thuật ngữ và tên riêng trong buổi học"),h("p",{className:"soft"},"Glossary MediaLab giữ cách viết chuẩn cho thuật ngữ dựng phim và công nghệ. Bạn có thể thêm tên môn học, tên riêng hoặc thuật ngữ đặc thù; không cần nhập lại các từ phổ biến như B-roll, jump cut, source footage."),h("input",{type:"text",value:d.terms||"",maxLength:500,oninput(e){d.terms=e.target.value;set()}})),
    h("h3",{},"Riêng tư"),h("label",{className:"row"},h("input",{type:"checkbox",checked:d.hide,onchange(e){d.hide=e.target.checked;set()}}),h("span",{},"Che người tham gia",h("br"),h("span",{className:"soft"},"Mặc định giữ nguyên khung hình. Bật để máy đề xuất ô che khuôn mặt và cho bạn vẽ thêm ô che tên."))),
    h("h3",{},"Quyền đăng"),h("label",{className:"row"},h("input",{type:"checkbox",checked:d.consent,onchange(e){d.consent=e.target.checked;set()}}),h("span",{},"Người trình bày và những người có thể nhận diện trong video đã đồng ý cho đăng công khai.")),
    foot("ingest","Bắt đầu phân tích")]},
@@ -155,7 +174,9 @@ const VIEWS={
    head.textContent="Rút ngắn "+span(shortened)+" trong "+span(totalFrames/30)+", còn "+span(outputFrames/30)+".";
   }
   let kind="all",sel;
-  const KIND={silence:"Khoảng lặng",waiting:"Chờ, giải lao",technical:"Lỗi kỹ thuật",manual:"Tự thêm"};
+  const KIND={silence:"Khoảng lặng",waiting:"Chờ, giải lao",technical:"Lỗi kỹ thuật",retake:"Câu có thể bị lặp",cta:"CTA có thể bị lặp",explanation:"Giải thích học thuật",section:"Chuyển phần",manual:"Tự thêm"};
+  const PROPOSAL_ACTION={keep:"Giữ",cut_candidate:"Đề xuất cắt",shorten:"Rút ngắn",review:"Cần xem lại",preserve_animation:"Giữ chuyển động",preserve_explanation:"Giữ phần giải thích"};
+  const REVIEW_STATUS={pending:"Chờ duyệt",approved:"Đã duyệt",rejected:"Đã từ chối"};
   const choices=[["keep","Giữ nguyên x1"],["cut","Cắt bỏ"],["fast:2","Tua nhanh x2"],["fast:4","Tua nhanh x4"],["fast:8","Tua nhanh x8"]];
   function draw(){
    list.replaceChildren(...d.cuts.filter(c=>kind==="all"||(kind==="off"?!c.enabled:c.kind===kind)).map(c=>{
@@ -163,8 +184,11 @@ const VIEWS={
     const row=h("div",{className:"item"+(c.enabled?"":" off")},
      h("input",{type:"checkbox",checked:c.enabled,"aria-label":"Áp dụng xử lý cho đoạn này",onchange(e){c.enabled=e.target.checked;row.classList.toggle("off",!c.enabled);save()}}),
      h("div",{className:"grow"},
-      h("div",{},c.reason,h("span",{className:"soft num"},` (${span(c.end-c.start)})`)),
+      h("div",{},c.reason,h("span",{className:"soft num"},` (${span(c.end-c.start)})`),
+       c.proposal_action&&h("span",{className:"soft num"},` · ${PROPOSAL_ACTION[c.proposal_action]||c.proposal_action}`),
+       c.confidence!==undefined&&h("span",{className:"soft num"},` · ${Math.round(c.confidence*100)}% · ${REVIEW_STATUS[c.review_status]||"Chờ duyệt"}`)),
       c.text&&h("div",{className:"soft"},`“${c.text}”`),
+      c.evidence&&h("details",{className:"soft"},h("summary",{},"Bằng chứng phân tích"),h("pre",{},JSON.stringify(c.evidence,null,2))),
       h("div",{className:"bar",style:{margin:"4px 0 0"}},
        timeInput(c.start,v=>{c.start=v;save()},"Từ"),"đến",timeInput(c.end,v=>{c.end=v;save()},"Đến"),
        h("button",{onclick(){skip.checked=false;video.currentTime=Math.max(0,c.start-2);video.play()}},"Nghe đoạn này"),
@@ -173,8 +197,9 @@ const VIEWS={
         "aria-label":"Cách xử lý",
         onchange(e){
          const value=e.target.value;
-         if(value.startsWith("fast:")){c.action="fast";c.speed=Number(value.slice(5))}
-         else{c.action=value;delete c.speed}
+         if(value.startsWith("fast:")){c.action="fast";c.speed=Number(value.slice(5));c.proposal_action="shorten"}
+         else{c.action=value;delete c.speed;c.proposal_action=value==="keep"?(["preserve_animation","preserve_explanation"].includes(c.proposal_action)?c.proposal_action:"keep"):"cut_candidate"}
+         c.review_status="pending";
          save()
         }},
         ...choices.map(([value,label])=>h("option",{value,selected:value===selected},label))
@@ -242,14 +267,19 @@ const VIEWS={
  async package(){
   const[d,c]=await Promise.all([api("/api/data/publish"),api("/api/data/clips")]),save=()=>later("publish",d);
   const field=(label,node,note)=>h("div",{className:"field"},h("label",{},label),note&&h("p",{className:"soft"},note),node);
-  const thumb=h("div",{className:"frame",style:{aspectRatio:16/9,cursor:"default"}},h("img",{alt:"Ảnh nền thumbnail",src:frame("final",d.thumbnail_time)}));
+  const aspect=(S.source.width||16)/(S.source.height||9);
+  const thumb=h("div",{className:"frame",style:{aspectRatio:aspect,cursor:"default"}},h("img",{alt:"Frame thumbnail đã chọn",src:frame("final",d.thumbnail_time)}));
+  const candidateButtons=h("div",{className:"crops"},...(d.thumbnail_candidates||[]).map((item,index)=>h("button",{className:"crop",title:item.fallback?"Frame dự phòng: "+(item.reason||"Cần duyệt"):("Điểm "+item.score+" · Chờ duyệt"),"aria-label":"Chọn cảnh thumbnail "+(index+1)+" lúc "+clock(item.time),onclick(){d.thumbnail_time=item.time;thumb.firstChild.src=frame("final",item.time);save()}},h("img",{alt:"",src:frame("final",item.time),style:{width:"100%",height:"100%",objectFit:"cover",left:"0",top:"0"}}))));
+  const candidateNote=h("p",{className:"soft"},(d.thumbnail_candidates||[]).some(item=>item.fallback)?"Không có frame vượt ngưỡng chất lượng; thumbnail dự phòng cần được duyệt thủ công.":"Thumbnail được xếp hạng theo chất lượng hình ảnh; điểm số không đồng nghĩa đã được duyệt.");
   const chapters=h("textarea",{rows:Math.max(5,d.chapters.length+1),className:"num",value:d.chapters.map(x=>`${clock(x.time)} ${x.title}`).join("\n"),onchange(e){const rows=[];for(const line of e.target.value.split("\n").filter(x=>x.trim())){const m=line.trim().match(/^(\S+)\s+(.+)$/),t=m?parse(m[1]):NaN;if(isNaN(t)){fail(Error(`Dòng chapter chưa đúng: "${line}". Viết dạng 12:30 Tên phần.`));return}rows.push({time:t,title:m[2]})}ok();d.chapters=rows;save()}});
   return[h("h2",{},"Gói đăng"),h("div",{className:"two"},h("div",{},
     field("Tiêu đề",h("input",{type:"text",value:d.title,maxLength:100,oninput(e){d.title=e.target.value;save()}})),
     field("Mô tả",h("textarea",{rows:5,value:d.description,oninput(e){d.description=e.target.value;save()}})),
     field("Chapter",chapters,"Mỗi dòng: mốc thời gian rồi tên phần. YouTube cần ít nhất 3 mốc, bắt đầu từ 0:00."),
     field("Hashtag",h("input",{type:"text",value:d.hashtags.map(t=>"#"+t).join(" "),onchange(e){d.hashtags=e.target.value.split(/[\s,]+/).filter(Boolean);save()}}))),
-   h("div",{},field("Ảnh nền thumbnail",thumb,"Tiêu đề sẽ được in lên ảnh khi đóng gói."),h("div",{className:"bar"},"Lấy hình lúc",timeInput(d.thumbnail_time,v=>{d.thumbnail_time=v;thumb.firstChild.src=frame("final",v);save()},"Thời điểm ảnh nền")),
+   h("div",{},field("Thumbnail · frame từ video",thumb,"MediaLab chọn cảnh có độ nét, tương phản và phơi sáng tốt. Ảnh được trích nguyên frame, không phủ panel chữ nhật hoặc tiêu đề."),
+    h("p",{className:"soft"},"Gợi ý cảnh khác (bấm để chọn):"),candidateButtons,candidateNote,
+    h("div",{className:"bar"},"Mốc thời gian",timeInput(d.thumbnail_time,v=>{d.thumbnail_time=v;thumb.firstChild.src=frame("final",v);save()},"Thời điểm thumbnail")),
     field("Clip",h("div",{className:"clips"},...c.clips.filter(x=>x.enabled).map(x=>h("video",{src:`/media/${x.id}.mp4`,controls:true,preload:"metadata",title:x.title})))))),
    foot("package","Duyệt và xuất gói đăng",h("button",{onclick:()=>reopen("clips")},"Sửa clip"))]}
 };

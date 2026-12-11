@@ -33,8 +33,10 @@ class LLMConfig(BaseModel):
 
 
 class BudgetConfig(BaseModel):
-    mode: BudgetMode = BudgetMode.WARN
-    total_usd: float = 10.0
+    """Fail closed by default; paid production needs an explicit budget opt-in."""
+
+    mode: BudgetMode = BudgetMode.CAP
+    total_usd: float = 0.0
     reserve_pct: float = 0.10
     single_action_approval_usd: float = 0.50
     require_approval_for_new_paid_tool: bool = True

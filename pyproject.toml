@@ -1,0 +1,27 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+  "media: FFmpeg and synthetic media tests",
+  "gpu: GPU hardware tests",
+  "local_model: tests requiring local model weights",
+  "ai_eval: AI quality evaluation",
+  "slow: slow tests outside the fast feedback lane",
+]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+exclude = [".agents", ".claude", ".codex", ".cursor", ".venv", "remotion-composer"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+ignore = ["E402"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["lib/observability.py", "tools/video/bht_lesson.py"]
+ignore_missing_imports = true
+follow_imports = "skip"
+check_untyped_defs = true
+warn_unused_ignores = true

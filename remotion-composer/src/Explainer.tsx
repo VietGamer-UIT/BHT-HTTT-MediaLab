@@ -598,12 +598,12 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
   // Explicit component types — use theme-derived defaults for colors
   if (cut.type === "text_card" && cut.text) {
     return maybeWrapWithBg(
-      <TextCard text={cut.text} fontSize={cut.fontSize} color={textColor} backgroundColor={bgColor} />
+      <TextCard text={cut.text} fontSize={cut.fontSize} color={textColor} backgroundColor={bgColor} fontFamily={theme.bodyFont} />
     );
   }
   if (cut.type === "stat_card" && cut.stat) {
     return maybeWrapWithBg(
-      <StatCard stat={cut.stat} subtitle={cut.subtitle} accentColor={accent} backgroundColor={bgColor} />
+      <StatCard stat={cut.stat} subtitle={cut.subtitle} accentColor={accent} color={textColor} backgroundColor={bgColor} fontFamily={theme.headingFont} />
     );
   }
   if (cut.type === "callout" && cut.text) {
@@ -611,7 +611,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
       <CalloutBox
         text={cut.text} type={cut.callout_type} title={cut.title}
         borderColor={accent} backgroundColor={cut.backgroundColor || theme.surfaceColor}
-        textColor={textColor} containerBackgroundColor={bgColor}
+        textColor={textColor} containerBackgroundColor={bgColor} fontFamily={theme.bodyFont}
         fontSize={cut.fontSize} titleFontSize={cut.titleFontSize}
       />
     );
@@ -622,7 +622,8 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
         leftLabel={cut.leftLabel} rightLabel={cut.rightLabel}
         leftValue={cut.leftValue} rightValue={cut.rightValue}
         title={cut.title} backgroundColor={bgColor} textColor={textColor}
-        cardBackgroundColor={cut.cardBackgroundColor || theme.surfaceColor}
+        leftColor={theme.chartColors[1]} rightColor={theme.chartColors[3]}
+        cardBackgroundColor={cut.cardBackgroundColor || theme.surfaceColor} fontFamily={theme.bodyFont}
       />
     );
   }
@@ -635,6 +636,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
         textColor={textColor}
         subtitleColor={theme.mutedTextColor}
         scrimBackground={heroScrim(theme)}
+        fontFamily={theme.headingFont}
       />
     );
   }
@@ -668,7 +670,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
         data={cut.chartData} title={cut.title} colors={cut.chartColors || theme.chartColors}
         animationStyle={(cut.chartAnimation as any) || "grow-up"}
         showGrid={cut.showGrid} showValues={cut.showValues} backgroundColor={bgColor}
-        textColor={textColor}
+        textColor={textColor} fontFamily={theme.bodyFont}
       />
     );
   }
@@ -679,7 +681,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
         animationStyle={(cut.chartAnimation as any) || "draw"}
         showGrid={cut.showGrid} showMarkers={cut.showMarkers} showLegend={cut.showLegend}
         xLabel={cut.xLabel} yLabel={cut.yLabel} backgroundColor={bgColor}
-        textColor={textColor}
+        textColor={textColor} fontFamily={theme.bodyFont}
       />
     );
   }
@@ -690,7 +692,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
         animationStyle={(cut.chartAnimation as any) || "expand"}
         donut={cut.donut} centerLabel={cut.centerLabel} centerValue={cut.centerValue}
         showLegend={cut.showLegend} backgroundColor={bgColor}
-        textColor={textColor}
+        textColor={textColor} fontFamily={theme.bodyFont}
       />
     );
   }
@@ -799,6 +801,7 @@ const OverlayRenderer: React.FC<{ overlay: Overlay; theme: ThemeConfig }> = ({
         subtitle={overlay.subtitle}
         accentColor={overlay.accentColor || theme.accentColor}
         textColor={theme.textColor}
+        fontFamily={theme.headingFont}
         position={(overlay.position as any) || "top-left"}
       />
     );

@@ -1,12 +1,15 @@
 name: lecture-edit
 version: "1.0"
 description: >
-  Edits long-form student-led teaching, academic sessions and online training
-  (Microsoft Teams, screen recordings and classroom footage). Reads an optional
-  DOCX script as local reference context. Keeps nearly the whole session: removes
-  only dead air, waiting and technical trouble, hides requested participant tiles,
-  levels the sound, adds branding, then prepares short clips and a package. Runs
-  locally through `python -m lecture`; an agent only improves the proposals.
+  Supports four local workflows: talking-head/presenter, lecture/slide-based,
+  Clip Factory and hybrid event. Reads optional scripts and ingested media,
+  preserves speech boundaries, static-slide reading time, slide animation,
+  academic explanations and section transitions. Repeated sentences, CTAs and
+  potentially irrelevant footage remain review-only. Supports portrait 9:16,
+  landscape 16:9 and square 1:1 output, duration-weighted auto profiles,
+  orientation normalization, BHT branding, Vietnamese subtitles, scored
+  thumbnails, per-clip/full-render QA and a project manifest. Runs locally
+  through `python -m lecture`; publishing always requires human approval.
 category: talking_head
 stability: beta
 default_checkpoint_policy: guided
@@ -27,13 +30,13 @@ stages:
     checkpoint_required: true
     human_approval_default: false
     success_criteria:
-      - Transcript, screen activity and face tiles cover the whole recording
+      - Transcript, script context, screen activity and face tiles cover the whole recording
   - name: cuts
     skill: pipelines/lecture-edit/director
     checkpoint_required: true
     human_approval_default: true
     review_focus:
-      - Every enabled cut is dead air, waiting or technical trouble, never teaching
+      - Enabled cuts do not remove speech, static-slide reading time, animation or academic explanations; duplicate/CTA/irrelevant-footage proposals stay review-only
   - name: privacy
     skill: pipelines/lecture-edit/director
     checkpoint_required: true
@@ -45,16 +48,16 @@ stages:
     checkpoint_required: true
     human_approval_default: true
     success_criteria:
-      - Measured duration matches the cut list and the human watched the result
+      - Output has valid streams, expected duration/resolution/aspect, no detected corruption or black frames, synchronized audio/video and valid subtitle cues; the human watches the result
   - name: clips
     skill: pipelines/lecture-edit/director
     checkpoint_required: true
     human_approval_default: true
     review_focus:
-      - Each clip is a complete thought that makes sense without the lecture
+      - Each clip is a complete thought with reviewed source timestamps, valid 9:16 output, audio/video synchronization, subtitle burn-in and per-clip decode/black-frame QA
   - name: package
     skill: pipelines/lecture-edit/director
     checkpoint_required: true
     human_approval_default: true
     success_criteria:
-      - Video, subtitles, thumbnail, text and clips are in renders/package
+      - Video, subtitles, reviewed thumbnail candidate, post copy, clip QA and local QA manifest are in renders/package; publication remains a separate human action

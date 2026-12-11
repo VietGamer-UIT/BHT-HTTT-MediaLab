@@ -30,8 +30,9 @@ outro:
 watermark:
   enabled: true
   opacity: 0.8
+  position: top-center  # protected center-top safe zone across branded workflows
   width_ratio: 0.2      # fraction of the frame width
-  margin_ratio: 0.045   # distance from the top-right corner
+  margin_ratio: 0.045   # top and side safe-area margin
 
 # Defaults for agents choosing narration (local only).
 narration:

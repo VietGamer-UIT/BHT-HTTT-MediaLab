@@ -7,6 +7,7 @@ def test_default_profile_applies_without_any_project_setting():
     brand = branding.load_brand({})
     assert brand["name"] == "Ban Học tập"
     assert brand["intro"]["enabled"] and brand["outro"]["enabled"] and brand["watermark"]["enabled"]
+    assert brand["watermark"]["position"] == "top-center"
 
 
 def test_project_can_disable_or_replace_branding(tmp_path):
@@ -22,3 +23,26 @@ def test_project_can_disable_or_replace_branding(tmp_path):
 @pytest.mark.parametrize("start, expected", [("00:00:00,450", "00:00:02,950"), ("00:59:58,600", "01:00:01,100")])
 def test_shift_srt(start, expected):
     assert branding.shift_srt(f"{start} --> {start}", 2.5) == f"{expected} --> {expected}"
+
+
+@pytest.mark.parametrize(
+    "position, expected",
+    [
+        ("top-left", ("12", "12")),
+        ("top-center", ("(W-w)/2", "12")),
+        ("top-right", ("W-w-12", "12")),
+        ("bottom-center", ("(W-w)/2", "H-h-12")),
+    ],
+)
+def test_watermark_anchor_positions(position, expected):
+    assert branding._watermark_position(position, 12) == expected
+
+
+def test_legacy_watermark_profile_defaults_to_top_right():
+    # Old profiles have no position value; the caller keeps the top-right default.
+    assert branding._watermark_position("top-right", 12) == ("W-w-12", "12")
+
+
+def test_invalid_watermark_anchor_is_rejected():
+    with pytest.raises(ValueError, match="Invalid watermark position"):
+        branding._watermark_position("middle-center", 12)

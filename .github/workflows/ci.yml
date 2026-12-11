@@ -1,9 +1,12 @@
+# Phase 3B baseline and regression checks also run against the Phase 2 integration base.
 name: CI
 
 on:
   pull_request:
     branches:
       - main
+      - fix/phase-2-ci-quality-hardening
+      - feat/phase-3a-media-foundation
     # Draft PRs created with GITHUB_TOKEN only start CI when a human marks
     # them ready for review.
     types:
@@ -46,6 +49,9 @@ jobs:
       - name: Install dependencies
         run: make install-dev
 
+      - name: Compile local Python modules
+        run: python -m compileall -q lecture lib/observability.py tools/video/bht_lesson.py
+
       - name: Check review page JavaScript syntax
         run: |
           python - <<'PY'
@@ -60,8 +66,26 @@ jobs:
           PY
           node --check /tmp/lecture-review.js
 
-      - name: Run lint smoke checks
+      - name: Set up Node for Remotion composition checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: npm
+          cache-dependency-path: remotion-composer/package-lock.json
+
+      - name: Install Remotion composer dependencies
+        working-directory: remotion-composer
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Type-check Remotion compositions
+        working-directory: remotion-composer
+        run: npx tsc --noEmit
+
+      - name: Run Python lint and type checks
         run: make lint
 
-      - name: Run test suite
+      - name: Run focused regression tests
+        run: make test-regressions
+
+      - name: Run complete test suite
         run: make test

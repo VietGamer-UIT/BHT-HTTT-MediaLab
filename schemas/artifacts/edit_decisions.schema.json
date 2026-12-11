@@ -196,13 +196,23 @@
     },
     "renderer_family": {
       "type": "string",
-      "enum": ["explainer-data", "explainer-teacher", "cinematic-trailer", "documentary-montage", "product-reveal", "screen-demo", "presenter", "animation-first"],
+      "enum": ["explainer-data", "explainer-teacher", "cinematic-trailer", "documentary-montage", "product-reveal", "screen-demo", "presenter", "animation-first", "bht-explainer-vertical", "bht-explainer-landscape", "bht-explainer-square"],
       "description": "Locked at proposal stage — creative grammar for this deliverable. Preserved from proposal_packet; edit MUST NOT change without a logged decision."
     },
     "render_runtime": {
       "type": "string",
       "enum": ["remotion", "hyperframes", "ffmpeg"],
       "description": "Locked at proposal stage — technical runtime that realizes renderer_family. Edit MUST carry this forward unchanged unless a logged render_runtime_selection decision overrides it."
+    },
+    "output_profile": {
+      "type": "string",
+      "enum": ["vertical_9_16", "landscape_16_9", "square_1_1"],
+      "description": "Output profile carried unchanged from the approved BHT proposal."
+    },
+    "fps": {
+      "type": "integer",
+      "const": 30,
+      "description": "Approved BHT explainer output frame rate."
     },
     "composition_mode": {
       "type": "string",

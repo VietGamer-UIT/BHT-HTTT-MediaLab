@@ -10,6 +10,7 @@ Implements the budget governance rules from the spec:
 from __future__ import annotations
 
 import json
+import math
 import uuid
 from datetime import datetime, timezone
 from enum import Enum
@@ -37,21 +38,38 @@ class ApprovalRequiredError(Exception):
     pass
 
 
+def _finite_non_negative(value: float, name: str) -> float:
+    """Return a finite non-negative monetary/config value or fail closed."""
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a finite non-negative number.")
+    try:
+        amount = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"{name} must be a finite non-negative number.") from None
+    if not math.isfinite(amount) or amount < 0:
+        raise ValueError(f"{name} must be a finite non-negative number.")
+    return amount
+
+
 class CostTracker:
     """Tracks estimated, reserved, and actual costs for a pipeline project."""
 
     def __init__(
         self,
-        budget_total_usd: float = 10.0,
+        budget_total_usd: float = 0.0,
         reserve_pct: float = 0.10,
         single_action_approval_usd: float = 0.50,
         require_approval_for_new_paid_tool: bool = True,
-        mode: BudgetMode = BudgetMode.WARN,
+        mode: BudgetMode = BudgetMode.CAP,
         cost_log_path: Optional[Path] = None,
     ) -> None:
-        self.budget_total_usd = budget_total_usd
-        self.reserve_pct = reserve_pct
-        self.single_action_approval_usd = single_action_approval_usd
+        self.budget_total_usd = _finite_non_negative(budget_total_usd, "budget_total_usd")
+        self.reserve_pct = _finite_non_negative(reserve_pct, "reserve_pct")
+        if self.reserve_pct >= 1:
+            raise ValueError("reserve_pct must be in the range [0, 1).")
+        self.single_action_approval_usd = _finite_non_negative(
+            single_action_approval_usd, "single_action_approval_usd"
+        )
         self.require_approval_for_new_paid_tool = require_approval_for_new_paid_tool
         self.mode = mode
         self.cost_log_path = cost_log_path
@@ -99,14 +117,15 @@ class CostTracker:
     # ---- Core operations ----
 
     def estimate(self, tool: str, operation: str, estimated_usd: float) -> str:
-        """Record an estimate. Returns entry ID."""
+        """Record a finite, non-negative estimate. Returns entry ID."""
+        estimated = _finite_non_negative(estimated_usd, "estimated_usd")
         entry_id = self._new_id()
         self.entries.append({
             "id": entry_id,
             "tool": tool,
             "operation": operation,
             "status": EntryStatus.ESTIMATED.value,
-            "estimated_usd": round(estimated_usd, 4),
+            "estimated_usd": round(estimated, 4),
             "reserved_usd": 0.0,
             "actual_usd": 0.0,
             "timestamp": self._now(),
@@ -122,7 +141,7 @@ class CostTracker:
         """
         entry = self._find(entry_id)
         self._require_status(entry, EntryStatus.ESTIMATED, "reserve")
-        estimated = entry["estimated_usd"]
+        estimated = _finite_non_negative(entry["estimated_usd"], "estimated_usd")
 
         # Check single-action approval threshold
         if estimated > self.single_action_approval_usd:
@@ -163,11 +182,12 @@ class CostTracker:
         self._save()
 
     def reconcile(self, entry_id: str, actual_usd: float, success: bool = True) -> None:
-        """Reconcile actual spend after tool execution."""
+        """Reconcile finite, non-negative actual spend after tool execution."""
+        actual = _finite_non_negative(actual_usd, "actual_usd")
         entry = self._find(entry_id)
         self._require_status(entry, EntryStatus.RESERVED, "reconcile")
         entry["status"] = EntryStatus.COMPLETED.value if success else EntryStatus.FAILED.value
-        entry["actual_usd"] = round(actual_usd, 4)
+        entry["actual_usd"] = round(actual, 4)
         entry["reserved_usd"] = 0.0
         entry["timestamp"] = self._now()
         self._save()

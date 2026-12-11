@@ -103,6 +103,22 @@ export const THEMES: Record<string, ThemeConfig> = {
     captionHighlightColor: "#FFB347",
     captionBackgroundColor: "rgba(10, 10, 26, 0.8)",
   },
+  "bht-educational-motion": {
+    primaryColor: "#0B1B33",
+    accentColor: "#FFB84D",
+    backgroundColor: "#FBF8F2",
+    surfaceColor: "#FFFFFF",
+    textColor: "#142033",
+    mutedTextColor: "#536174",
+    headingFont: "Segoe UI, Arial, sans-serif",
+    bodyFont: "Segoe UI, Arial, sans-serif",
+    monoFont: "Consolas, monospace",
+    chartColors: ["#0B1B33", "#4CC2FF", "#FFB84D", "#16856A", "#7D63C8", "#D85C72"],
+    springConfig: { damping: 22, stiffness: 100, mass: 1 },
+    transitionDuration: 0.25,
+    captionHighlightColor: "#0B1B33",
+    captionBackgroundColor: "rgba(255, 255, 255, 0.90)",
+  },
 };
 
 // Default theme when none is specified — uses the existing dark style for backwards compatibility
@@ -148,6 +164,57 @@ export const Root: React.FC = () => {
           overlays: [],
           captions: [],
           audio: {},
+        }}
+        calculateMetadata={calculateMetadata}
+      />
+      <Composition
+        id="BHTExplainerVertical"
+        component={Explainer}
+        durationInFrames={30 * 60}
+        fps={30}
+        width={1080}
+        height={1920}
+        defaultProps={{
+          cuts: [],
+          overlays: [],
+          captions: [],
+          audio: {},
+          playbook: "bht-educational-motion",
+          captionStyle: { wordsPerPage: 4, fontSize: 34, bottomOffset: 190 },
+        }}
+        calculateMetadata={calculateMetadata}
+      />
+      <Composition
+        id="BHTExplainerLandscape"
+        component={Explainer}
+        durationInFrames={30 * 60}
+        fps={30}
+        width={1920}
+        height={1080}
+        defaultProps={{
+          cuts: [],
+          overlays: [],
+          captions: [],
+          audio: {},
+          playbook: "bht-educational-motion",
+          captionStyle: { wordsPerPage: 6, fontSize: 42, bottomOffset: 80 },
+        }}
+        calculateMetadata={calculateMetadata}
+      />
+      <Composition
+        id="BHTExplainerSquare"
+        component={Explainer}
+        durationInFrames={30 * 60}
+        fps={30}
+        width={1080}
+        height={1080}
+        defaultProps={{
+          cuts: [],
+          overlays: [],
+          captions: [],
+          audio: {},
+          playbook: "bht-educational-motion",
+          captionStyle: { wordsPerPage: 4, fontSize: 34, bottomOffset: 120 },
         }}
         calculateMetadata={calculateMetadata}
       />

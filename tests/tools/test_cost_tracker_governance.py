@@ -8,11 +8,34 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from lib.config_model import BudgetMode
-from tools.cost_tracker import CostTracker
+from lib.config_model import BudgetConfig, BudgetMode, OpenMontageConfig
+from tools.cost_tracker import BudgetExceededError, CostTracker
 
 
 class CostTrackerGovernanceTests(unittest.TestCase):
+    def test_local_first_global_budget_defaults_to_zero_cap(self) -> None:
+        budget = BudgetConfig()
+        config = OpenMontageConfig.load()
+
+        self.assertEqual(budget.mode, BudgetMode.CAP)
+        self.assertEqual(budget.total_usd, 0.0)
+        self.assertEqual(config.budget.mode, BudgetMode.CAP)
+        self.assertEqual(config.budget.total_usd, 0.0)
+
+    def test_default_tracker_blocks_paid_spend_but_allows_zero_cost_local_tools(self) -> None:
+        tracker = CostTracker()
+        self.assertEqual(tracker.mode, BudgetMode.CAP)
+        self.assertEqual(tracker.budget_total_usd, 0.0)
+
+        local_entry = tracker.estimate("ffmpeg", "render", 0.0)
+        tracker.reserve(local_entry)
+        self.assertEqual(tracker.entries[-1]["status"], "reserved")
+
+        tracker.approve_tool("paid_video")
+        paid_entry = tracker.estimate("paid_video", "generate", 0.01)
+        with self.assertRaises(BudgetExceededError):
+            tracker.reserve(paid_entry)
+
     def test_warn_mode_marks_over_budget_reservation(self) -> None:
         with self.subTest("warning is recorded and persisted"):
             import tempfile
@@ -46,10 +69,20 @@ class CostTrackerGovernanceTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temp_dir:
             log_path = Path(temp_dir) / "cost_log.json"
-            tracker = CostTracker(cost_log_path=log_path)
+            tracker = CostTracker(
+                budget_total_usd=1.0,
+                reserve_pct=0.0,
+                mode=BudgetMode.CAP,
+                cost_log_path=log_path,
+            )
             tracker.approve_tool("paid_video")
 
-            restarted = CostTracker(cost_log_path=log_path)
+            restarted = CostTracker(
+                budget_total_usd=1.0,
+                reserve_pct=0.0,
+                mode=BudgetMode.CAP,
+                cost_log_path=log_path,
+            )
 
             entry_id = restarted.estimate("paid_video", "generate", 0.01)
             restarted.reserve(entry_id)
@@ -83,6 +116,38 @@ class CostTrackerGovernanceTests(unittest.TestCase):
         tracker.reserve(entry_id)
         with self.assertRaisesRegex(ValueError, "Cannot reserve.*reserved"):
             tracker.reserve(entry_id)
+
+    def test_cost_inputs_reject_negative_and_non_finite_values(self) -> None:
+        import math
+
+        tracker = CostTracker()
+        for value in (-0.01, math.nan, math.inf, -math.inf):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "finite non-negative"):
+                    tracker.estimate("paid_video", "generate", value)
+
+        entry_id = tracker.estimate("paid_video", "generate", 0.0)
+        tracker.reserve(entry_id)
+        for value in (-0.01, math.nan, math.inf, -math.inf):
+            with self.subTest(actual=value):
+                with self.assertRaisesRegex(ValueError, "finite non-negative"):
+                    tracker.reconcile(entry_id, actual_usd=value)
+        self.assertEqual(tracker.entries[0]["status"], "reserved")
+
+    def test_budget_configuration_rejects_invalid_values(self) -> None:
+        import math
+
+        for kwargs in (
+            {"budget_total_usd": -1.0},
+            {"budget_total_usd": math.inf},
+            {"reserve_pct": -0.1},
+            {"reserve_pct": 1.0},
+            {"single_action_approval_usd": math.nan},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    CostTracker(**kwargs)
+
 
 
 if __name__ == "__main__":

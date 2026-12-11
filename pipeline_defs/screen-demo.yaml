@@ -43,7 +43,7 @@ production_modes:
 orchestration:
   mode: executive-producer
   skill: pipelines/screen-demo/executive-producer
-  budget_default_usd: 1.00
+  budget_default_usd: 0.0
   max_revisions_per_stage: 3
   max_send_backs: 3
   max_wall_time_minutes: 10

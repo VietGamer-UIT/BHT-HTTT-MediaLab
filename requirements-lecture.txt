@@ -7,6 +7,7 @@ numpy>=1.24
 fastapi>=0.110
 uvicorn>=0.29
 faster-whisper>=1.2
+pypdf>=5.0
 av<17                      # 19 broke faster-whisper
 opencv-python-headless>=4.8
 msvc-runtime; sys_platform == "win32"   # new Windows machines lack the C++ runtime

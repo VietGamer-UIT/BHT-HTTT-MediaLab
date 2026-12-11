@@ -29,7 +29,7 @@ required_skills:
 orchestration:
   mode: executive-producer
   skill: pipelines/talking-head/executive-producer
-  budget_default_usd: 0.50
+  budget_default_usd: 0.0
   max_revisions_per_stage: 3
   max_send_backs: 3
 

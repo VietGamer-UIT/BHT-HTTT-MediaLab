@@ -1,8 +1,31 @@
-# OpenMontage - Agent Guide
+# MediaLab — Agent Operating Reference
 
-Start here. This is the complete operating guide and agent contract for OpenMontage.
+This is the detailed operating reference for MediaLab's OpenMontage-derived
+agent layer. The short platform entrypoints (`AGENTS.md`, `CLAUDE.md`,
+`CODEX.md`, `COPILOT.md`, `CURSOR.md`, `GEMINI.md`) provide the task router.
+Do not load this entire reference for every message: search for and read only
+the relevant heading, manifest, director skill, tool contract or test.
+For architecture and repository boundaries see [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md).
 
-For architecture, key files, and conventions see [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md).
+## Task Router — Load Only Relevant Context
+
+- **General onboarding or capability discovery:** `skills/meta/onboarding.md`.
+- **Edit supplied footage or screen recordings:** `pipeline_defs/lecture-edit.yaml`,
+  `skills/pipelines/lecture-edit/director.md` and the relevant `lecture/` code/tests.
+- **Create an academic explainer:** `pipeline_defs/bht-explainer.yaml`, the
+  selected stage director, lesson/artifact schemas and the chosen render adapter.
+- **Fix a code defect:** inspect the failing test and implementation, reproduce
+  the defect, fix the root cause, add regression coverage, then run targeted and
+  full validation.
+- **Change a provider/tool:** inspect `tools/tool_registry.py`, its BaseTool
+  contract, schema and only the matching `.agents/skills/` technology skill.
+- **Budget/provider choice:** read `skills/meta/local-first-budget.md`.
+- **Publication or external delivery:** read the relevant publish/checkpoint
+  stage skill and require the explicit human approval gate.
+- **Repository-wide architecture or agent-system work:** read
+  `PROJECT_CONTEXT.md` and the relevant sections of this guide; do not assume
+  that every subsystem shares one execution model.
+
 
 ## First Interaction — Onboarding
 
@@ -119,6 +142,31 @@ Minor prompt refinements inside an already approved provider/model path do not r
 The `decision_log` is the board's Decisions rail and the run's audit trail. It is **append-only history, not a scratchpad.** When a choice you already logged changes mid-run — the user swaps the voice, you switch provider/model/runtime/music, or a fallback overrides an earlier pick — you MUST **append a new `decision_log` entry** for the new choice, reusing the **same `category` AND the same `subject`** (e.g. `category: "voice_selection"`, `subject: "Narration TTS provider"`), with the superseded option moved into `options_considered` and `rejected_because` noting it was changed.
 
 Editing only a downstream artifact (the `asset_manifest`, a prop) while leaving the old decision in the log is a defect: the board keeps showing the stale choice (e.g. `voice → openai_onyx` after the user moved to Chirp3). The board identifies a decision by its **(category, subject) pair** and renders the latest entry for that pair as current (tagged "revised") — so the fix is to append the new entry with an identical `subject`, never to silently mutate the old one or reword the subject (a reworded subject reads as a different decision and both will show). Keeping distinct decisions in one category (e.g. TTS vs image `provider_selection`) is exactly why the pair, not the category alone, is the key. This applies at every stage, not just `idea`.
+
+## Local-First Budget Contract (BHT MediaLab Default)
+
+MediaLab is local-first. The repository defaults are intentionally fail-closed:
+global `budget.mode: cap`, global budget USD 0.00, and USD 0.00 in every shipped
+pipeline manifest. A warning is not approval, and a positive estimate is not
+permission to spend.
+
+- Prefer deterministic local tools and local models for ingestion, analysis,
+  transcription, TTS, editing and rendering. Check actual runtime availability;
+  do not assume a model or binary is installed.
+- Treat hosted APIs, hosted GPUs, paid stock/media, cloud TTS, music generation,
+  external rendering and any billable provider call as external spend.
+- Never silently fall back from a missing local tool to a cloud or paid provider.
+  Stop with the exact missing dependency and a local installation path instead.
+- Before any external spend, present the exact tool, provider/model, intended
+  operation, estimate, maximum budget and local alternative. Obtain explicit
+  user approval for that spend, then set a scoped non-zero budget for that run.
+  Do not raise the global default merely to make a pipeline proceed.
+- Record approval in the append-only `decision_log`; re-log any changed
+  provider/model/runtime decision. An approved tool alone does not raise the
+  spend cap.
+- Keep narration Vietnamese. Do not switch to English/cloud voice when local
+  Vietnamese TTS is unavailable.
+- Publication remains a separate human approval gate even after a render passes QA.
 
 ### Present Both Composition Runtimes (HARD RULE)
 

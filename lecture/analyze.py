@@ -14,6 +14,7 @@ from typing import Any, Callable
 import numpy as np
 
 from lecture.project import Project, ffmpeg, run
+from lecture.glossary import apply_glossary, glossary_hotwords
 from lib.models import face_model, whisper_model
 from lib.paths import REPO_ROOT
 
@@ -50,9 +51,20 @@ def loudness(path: Path, window: float = 0.05) -> np.ndarray:
 
 
 def quiet_level(level: np.ndarray) -> float:
-    """Below this many dB nobody is speaking, judged by the recording's own noise floor."""
+    """Estimate silence without collapsing low-dynamic-range recordings.
+
+    When the 10th and 90th percentiles are close, the ordinary speech ceiling
+    (speech - 15 dB) can fall below the noise floor. Digital silence at -80 dB
+    then looks non-silent. Use a conservative floor offset in that case, capped
+    at -40 dB so steady, audible room tone is not discarded.
+    """
+    if not len(level):
+        return -60.0
+
     floor, speech = np.percentile(level, 10), np.percentile(level, 90)
-    return float(min(max(floor + 8, -60), speech - 15))
+    if speech - floor < 15.0:
+        return float(min(floor + 8.0, -40.0))
+    return float(min(max(floor + 8.0, -60.0), speech - 15.0))
 
 
 # Sign-offs Whisper learned from YouTube and adds to silence in Vietnamese recordings.
@@ -108,7 +120,10 @@ def transcribe_chunks(project: Project, language: str) -> None:
     folder = project.work / "transcript"
     folder.mkdir(parents=True, exist_ok=True)
     model = whisper_model(os.environ.get("LECTURE_WHISPER_SIZE") or WHISPER_SIZE)
-    terms = project.load("options", {}).get("terms", "")
+    terms = glossary_hotwords(
+        project.load("options", {}).get("terms", ""),
+        project.load("script", {}).get("text", ""),
+    )
     for i, (start, end) in enumerate(zip(edges, edges[1:])):
         done = folder / f"{i:04d}.json"
         if done.is_file():
@@ -158,6 +173,7 @@ def transcribe(project: Project, log: Log, language: str = "vi") -> None:
     for part in sorted((project.work / "transcript").glob("[0-9]*.json")):
         words += json.loads(part.read_text(encoding="utf-8"))
     words = drop_invented(words, loudness(speech_wav(project)))
+    words = apply_glossary(words)
     project.save("transcript", {"language": language, "words": words})
 
 

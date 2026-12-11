@@ -1,6 +1,26 @@
 # Định hướng video giải thích kiến thức cho BHT MediaLab
 
-**Trạng thái:** đặc tả thiết kế tham chiếu, chưa phải pipeline đã triển khai hoặc được kiểm thử.
+**Trạng thái:** đã có implementation beta trên branch MediaLab; pipeline, playbook, lesson schema, Remotion compositions và local render adapter đã được thêm. Chưa xác minh render end-to-end trên Windows/RTX 4060 hoặc bằng một lesson BHT thật, nên chưa được xem là production-ready.
+
+## Những phần đã triển khai
+
+- Pipeline `bht-explainer` với checkpoint từ research, script, scene plan, assets, edit, compose đến publish.
+- Playbook `bht-educational-motion` sử dụng màu ivory/navy/cyan/orange và safe zone cho logo BHT.
+- Lesson contract tại `schemas/artifacts/bht-lesson.schema.json`, yêu cầu nguồn cho chart/fact và khai báo quyền sử dụng asset.
+- Ba Remotion composition: `BHTExplainerVertical`, `BHTExplainerLandscape`, `BHTExplainerSquare`.
+- Adapter `tools/video/bht_lesson.py` chuyển lesson JSON thành payload `video_compose`; có chế độ `--render`.
+- Voice dùng audio thành viên cung cấp, Piper local với model `vi_VN-...`, hoặc silent preview. Không tự chọn cloud TTS.
+- Subtitle/SRT được tạo theo câu và chia thời lượng ước lượng; vẫn phải đồng bộ với audio thật.
+- Regression tests cho schema, renderer routing, asset path, voice selection và chart mapping.
+
+## Giới hạn cần xác nhận trước khi dùng rộng
+
+- Cần cài Remotion composer dependencies, FFmpeg và Piper/voice model tiếng Việt nếu chọn local Piper.
+- Cần render thực tế trên Windows/RTX 4060; GitHub CI type-check không thay thế render.
+- Cần kiểm tra brand asset, font tiếng Việt, intro/outro, subtitle safe area và chart data trong một video hoàn chỉnh.
+- Caption timing là estimated timing, không phải forced alignment/word-level ASR.
+- Cần nghe audio Piper tiếng Việt, xác nhận phát âm tên môn/thuật ngữ, và soát phụ đề bằng người.
+- Không được đăng tự động; phải duyệt quyền sử dụng footage, nhạc, ảnh, dữ liệu và nội dung.
 
 ## Mục tiêu
 

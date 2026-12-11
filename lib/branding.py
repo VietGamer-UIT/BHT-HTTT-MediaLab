@@ -12,6 +12,7 @@ import base64
 import hashlib
 import json
 import mimetypes
+import os
 import re
 import shutil
 import subprocess
@@ -52,11 +53,50 @@ def load_brand(edit_decisions: Optional[dict[str, Any]] = None) -> Optional[dict
     return brand
 
 
+def resolve_font_family(brand: Optional[dict[str, Any]] = None) -> str:
+    """Resolve the configured brand font to an installed family with Vietnamese glyphs."""
+    active = brand or load_brand() or {}
+    stack = str(active.get("font") or "'Segoe UI', 'Be Vietnam Pro', 'Noto Sans', sans-serif")
+    candidates = [name.strip().strip("'\\\"") for name in stack.split(",") if name.strip()]
+    matcher = shutil.which("fc-match")
+    if matcher:
+        for candidate in candidates:
+            if candidate.casefold() in {"sans-serif", "serif", "monospace"}:
+                continue
+            try:
+                result = subprocess.run(
+                    [matcher, "-f", "%{family}", candidate],
+                    capture_output=True, text=True, encoding="utf-8", errors="replace",
+                    timeout=5, check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            family = result.stdout.strip().split(",")[0]
+            if result.returncode == 0 and family:
+                return family
+        return "DejaVu Sans"
+    if os.name == "nt":
+        windows_fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+        for candidate, filename in (
+            ("Segoe UI", "segoeui.ttf"),
+            ("Be Vietnam Pro", "BeVietnamPro-Regular.ttf"),
+            ("Noto Sans", "NotoSans-Regular.ttf"),
+        ):
+            if (windows_fonts / filename).is_file():
+                return candidate
+        return "Arial"
+    return next((name for name in candidates if name.casefold() not in {"sans-serif", "serif", "monospace"}), "DejaVu Sans")
+
+
 def _run(cmd: list[str], cwd: Optional[Path] = None) -> str:
     cmd = [shutil.which(cmd[0]) or cmd[0], *cmd[1:]]
-    proc = subprocess.run(
-        cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace"
-    )
+    try:
+        proc = subprocess.run(
+            cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=4 * 60 * 60,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError(f"{Path(cmd[0]).name} exceeded the 4-hour media rendering timeout.") from exc
     if proc.returncode != 0:
         raise RuntimeError(f"{Path(cmd[0]).name} failed: {(proc.stderr or proc.stdout)[-1500:]}")
     return proc.stdout
@@ -130,6 +170,20 @@ def shift_srt(text: str, seconds: float) -> str:
     return re.sub(r"(\d{2}):(\d{2}):(\d{2}),(\d{3})", move, text)
 
 
+def _watermark_position(position: str, margin: int) -> tuple[str, str]:
+    """Resolve a watermark anchor such as top-center; legacy profiles default to top-right."""
+    vertical, separator, horizontal = position.partition("-")
+    if not separator or vertical not in ("top", "bottom") or horizontal not in ("left", "center", "right"):
+        raise ValueError(f"Invalid watermark position: {position}")
+    x = {
+        "left": str(margin),
+        "center": "(W-w)/2",
+        "right": f"W-w-{margin}",
+    }[horizontal]
+    y = str(margin) if vertical == "top" else f"H-h-{margin}"
+    return x, y
+
+
 def apply_branding(video: Path, edit_decisions: Optional[dict[str, Any]] = None) -> Optional[dict[str, Any]]:
     """Wrap `video` in place with the brand intro, outro and watermark.
 
@@ -175,8 +229,10 @@ def apply_branding(video: Path, edit_decisions: Optional[dict[str, Any]] = None)
         mark_width = round(width * mark["width_ratio"] / 2) * 2
         mark_index = add_input("-i", str(render_card("watermark", brand, mark_width, mark_width)))
         margin = round(width * mark["margin_ratio"])
+        position = str(mark.get("position", "top-right"))
+        x, y = _watermark_position(position, margin)
         graph.append(f"[{mark_index}:v]format=rgba,colorchannelmixer=aa={mark['opacity']}[wm]")
-        graph.append(f"[{body_index}:v][wm]overlay=W-w-{margin}:{margin}[marked]")
+        graph.append(f"[{body_index}:v][wm]overlay={x}:{y}[marked]")
         label = "[marked]"
     duration = body["duration"]
     add_part(
@@ -208,5 +264,6 @@ def apply_branding(video: Path, edit_decisions: Optional[dict[str, Any]] = None)
         "intro_seconds": intro,
         "outro_seconds": outro,
         "watermark": bool(mark.get("enabled")),
+        "watermark_position": str(mark.get("position", "top-right")),
         "subtitle_sidecar": str(sidecar) if sidecar else None,
     }

@@ -7,8 +7,8 @@ llm:
   max_tokens: 4096
 
 budget:
-  mode: warn                     # observe | warn | cap
-  total_usd: 10.00
+  mode: cap                      # local-first: block every paid action by default
+  total_usd: 0.00                # explicit per-run opt-in is required for external spend
   reserve_pct: 0.10              # holdback for retries / cleanup
   single_action_approval_usd: 0.50
   require_approval_for_new_paid_tool: true

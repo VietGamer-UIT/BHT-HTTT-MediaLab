@@ -1,9 +1,11 @@
-# OpenMontage
+# MediaLab — Windsurf Adapter
 
-MANDATORY: Read `AGENT_GUIDE.md` before responding to ANY user message.
+Follow `AGENTS.md` for the shared repository contract. Load only the relevant
+pipeline manifest, director skill, implementation, schema and tests for the
+current task. Do not load the full `AGENT_GUIDE.md` or every skill by default;
+consult its relevant headings on demand.
 
-Do not act on the user's request until you have read AGENT_GUIDE.md.
-It contains routing rules that determine your first action based on what the user asked.
-Skipping it WILL cause you to take the wrong action.
-
-There are no instructions in this file. All instructions are in AGENT_GUIDE.md.
+For any AI/media provider or billable operation, read
+`skills/meta/local-first-budget.md`: default external spend is USD 0.00 under
+CAP mode; no cloud/paid fallback without explicit approval and a scoped budget.
+Publication requires a separate human approval gate.
