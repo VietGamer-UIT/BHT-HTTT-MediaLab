@@ -210,8 +210,8 @@ def _fact_source_refs(
 def _fact_status(fact: dict[str, Any]) -> str:
     provenance = fact.get("provenance_type", "unverified")
     return {
-        "verified_source": "verified",
-        "user_supplied": "user_supplied",
+        "verified_source": "source_declared_verified_by_author",
+        "user_supplied": "user_supplied_review",
         "illustrative_example": "illustrative_example",
         "ai_inference": "ai_inference_review",
         "unverified": "unverified_review",
@@ -527,7 +527,7 @@ def prepare_pipeline(
     voice_mode = lesson.get("voice_mode", "supplied_audio")
     qa_report = {
         "schema_version": "1.0",
-        "status": "prepared",
+        "status": "prepared" if script_status == "approved" else "needs_review",
         "checks": [
             {"name": "lesson_schema", "status": "passed"},
             {"name": "source_and_fact_references", "status": "passed"},
@@ -813,7 +813,10 @@ def render_prepared(prepared: dict[str, Any]) -> dict[str, Any]:
         result = render_payload(prepared["payload"])
         output = Path(prepared["output_path"])
         qa = run_render_qa(prepared)
-        qa["renderer_report"] = result
+        qa["renderer_report"] = {
+            "final_review_status": result.get("final_review_status"),
+            "has_final_review": isinstance(result.get("final_review"), dict),
+        }
         manifest["rendering"]["status"] = (
             "failed" if qa["status"] == "failed" else "completed"
         )

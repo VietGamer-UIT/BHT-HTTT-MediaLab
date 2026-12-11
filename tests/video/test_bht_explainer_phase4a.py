@@ -162,7 +162,7 @@ def test_prepare_builds_contiguous_scenes_provenance_srt_and_manifest(tmp_path):
     assert scenes[-1]["end_seconds"] == pytest.approx(30.0)
     assert scenes[1]["fact_refs"] == ["fact-sales"]
     assert scenes[1]["source_refs"] == ["src-dataset"]
-    assert scenes[1]["fact_provenance"][0]["review_status"] == "verified"
+    assert scenes[1]["fact_provenance"][0]["review_status"] == "source_declared_verified_by_author"
     assert scenes[1]["content_review_status"] == "grounded_or_user_supplied"
     assert scenes[0]["content_review_status"] == "needs_review"
     assert any(item["provenance_type"] == "unverified" for item in scenes[0]["fact_provenance"])
