@@ -278,7 +278,7 @@ const VIEWS={
     field("Chapter",chapters,"Mỗi dòng: mốc thời gian rồi tên phần. YouTube cần ít nhất 3 mốc, bắt đầu từ 0:00."),
     field("Hashtag",h("input",{type:"text",value:d.hashtags.map(t=>"#"+t).join(" "),onchange(e){d.hashtags=e.target.value.split(/[\s,]+/).filter(Boolean);save()}}))),
    h("div",{},field("Thumbnail · frame từ video",thumb,"MediaLab chọn cảnh có độ nét, tương phản và phơi sáng tốt. Ảnh được trích nguyên frame, không phủ panel chữ nhật hoặc tiêu đề."),
-    h("p",{className:"soft"},"Gợi ý cảnh khác (bấm để chọn):"),candidateButtons,
+    h("p",{className:"soft"},"Gợi ý cảnh khác (bấm để chọn):"),candidateButtons,candidateNote,
     h("div",{className:"bar"},"Mốc thời gian",timeInput(d.thumbnail_time,v=>{d.thumbnail_time=v;thumb.firstChild.src=frame("final",v);save()},"Thời điểm thumbnail")),
     field("Clip",h("div",{className:"clips"},...c.clips.filter(x=>x.enabled).map(x=>h("video",{src:`/media/${x.id}.mp4`,controls:true,preload:"metadata",title:x.title})))))),
    foot("package","Duyệt và xuất gói đăng",h("button",{onclick:()=>reopen("clips")},"Sửa clip"))]}
