@@ -222,7 +222,6 @@ def resolve_output_profile(
         selected = ratio
         reason = f"Operator chọn thủ công tỷ lệ {labels[selected]}."
     else:
-        counts = {"portrait": 0, "landscape": 0, "square": 0}
         for item in items:
             orientation = str(item.get("orientation") or "").strip().casefold()
             width, height = item.get("width"), item.get("height")
@@ -237,7 +236,6 @@ def resolve_output_profile(
             if not math.isfinite(seconds) or seconds < 0:
                 seconds = 0.0
             weights[orientation] += seconds
-            counts[orientation] += 1
 
         # Stable tie-break: landscape, then portrait, then square. A tie is
         # still surfaced as mixed input so the operator can override Auto.
