@@ -157,7 +157,7 @@ def render_clips(project: Project, log: Log) -> None:
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     cues = project.load("cues")["cues"]
-    clips = [clip for clip in project.load("clips")["clips"] if clip["enabled"]]
+    clips = [clip for clip in project.load("clips")["clips"] if clip.get("enabled", True)]
     qa_checks: list[dict[str, Any]] = []
     for i, clip in enumerate(clips):
         log(f"Dựng clip {i + 1}/{len(clips)}")
@@ -263,7 +263,7 @@ def build_package(project: Project, log: Log) -> Path:
     if len(text["chapters"]) >= 3:
         blocks.append("Nội dung:\n" + "\n".join(f"{_clock(c['time'])} {c['title']}" for c in text["chapters"]))
     blocks.append(" ".join("#" + t.lstrip("#") for t in text["hashtags"]))
-    clips = [f"{c['id']}.mp4: {c['title']}" for c in project.load("clips")["clips"] if c["enabled"]]
+    clips = [f"{c['id']}.mp4: {c['title']}" for c in project.load("clips")["clips"] if c.get("enabled", True)]
     (folder / "noi-dung-dang.txt").write_text(
         f"TIÊU ĐỀ\n{text['title']}\n\nMÔ TẢ\n" + "\n\n".join(b for b in blocks if b)
         + ("\n\nCLIP NGẮN\n" + "\n".join(clips) if clips else "") + "\n", encoding="utf-8")

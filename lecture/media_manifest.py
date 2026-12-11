@@ -155,8 +155,16 @@ def record_stage(
 
     if stage == "package":
         report = project.load("report", {}) or {}
-        checks = report.get("checks", [])
-        problems = report.get("problems", [])
+        checks = list(report.get("checks", []))
+        clip_checks = (project.load("clip_qa", {}) or {}).get("checks", [])
+        for check in clip_checks:
+            if check not in checks:
+                checks.append(check)
+        problems = list(report.get("problems", []))
+        problems.extend(
+            item["text"] for item in clip_checks
+            if not item.get("ok") and item.get("text") not in problems
+        )
         manifest["qa"] = {
             "status": (
                 "failed" if status == "failed"

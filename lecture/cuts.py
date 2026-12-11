@@ -162,15 +162,17 @@ def propose(
         explanation = EXPLANATION.search(text) and duration >= 2.0
         section = SECTION.search(text)
         if explanation or section:
-            kind = "explanation" if explanation else "section"
+            # A clear transition marker takes precedence over generic "ví dụ" wording.
+            # This avoids misclassifying "chuyển sang phần ví dụ" as only an explanation.
+            kind = "section" if section else "explanation"
             reason = (
-                "Câu giải thích công thức/biểu đồ/khái niệm: giữ nguyên thời gian học thuật"
-                if explanation else "Mốc chuyển phần/chủ đề: giữ ngữ cảnh chuyển tiếp"
+                "Mốc chuyển phần/chủ đề: giữ ngữ cảnh chuyển tiếp"
+                if section else "Câu giải thích công thức/biểu đồ/khái niệm: giữ nguyên thời gian học thuật"
             )
             add(
                 line["start"] - 0.1, line["end"] + 0.1, kind, reason, True, line["text"],
                 proposal_action="preserve_explanation", confidence=0.88,
-                evidence={"matched_rule": "academic_explanation" if explanation else "section_transition",
+                evidence={"matched_rule": "section_transition" if section else "academic_explanation",
                           "sentence_duration": round(duration, 2)},
                 timeline_action="keep",
             )
