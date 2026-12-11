@@ -1,0 +1,190 @@
+"""Deterministic, local-first media intake and optional transcription pipeline."""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from lecture.job_manifest import new_manifest, safe_artifact_path, save_manifest
+from lecture.media_inspection import inspect_input
+
+LOGGER = logging.getLogger(__name__)
+
+
+def _timestamp(seconds: float, separator: str) -> str:
+    total_ms = max(0, round(seconds * 1000))
+    hours, remainder = divmod(total_ms, 3_600_000)
+    minutes, remainder = divmod(remainder, 60_000)
+    secs, millis = divmod(remainder, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}".replace(",", separator)
+
+
+def write_subtitles(segments: list[dict[str, Any]], path: Path, *, fmt: str) -> None:
+    if fmt not in {"srt", "vtt"}:
+        raise ValueError("Subtitle format must be 'srt' or 'vtt'.")
+    lines = ["WEBVTT"] if fmt == "vtt" else []
+    for index, segment in enumerate(segments, 1):
+        try:
+            start, end = float(segment["start"]), float(segment["end"])
+            text = str(segment.get("text", "")).strip()
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid transcript segment at index {index}.") from exc
+        if start < 0 or end <= start or not text:
+            raise ValueError(f"Invalid transcript timing/text at segment {index}.")
+        start_stamp = _timestamp(start, ".")
+        end_stamp = _timestamp(end, ".")
+        if fmt == "srt":
+            lines.extend([str(index), f"{start_stamp.replace('.', ',')} --> {end_stamp.replace('.', ',')}", text, ""])
+        else:
+            lines.extend([f"{start_stamp} --> {end_stamp}", text, ""])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8-sig" if fmt == "srt" else "utf-8")
+
+
+def _transcribe_child(source: Path, output_dir: Path, timeout: float, language: str) -> dict[str, Any]:
+    """Run the existing provider in a killable child process to enforce timeout."""
+    code = (
+        "import json,sys; "
+        "from pathlib import Path; "
+        "from tools.analysis.transcriber import Transcriber; "
+        "p=json.load(sys.stdin); "
+        "r=Transcriber().execute({'input_path':p['source'],'output_dir':p['output_dir'],"
+        "'language':p['language'],'model_size':'base','diarize':False}); "
+        "print(json.dumps({'success':r.success,'data':r.data,'error':r.error},ensure_ascii=False,default=str))"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        input=json.dumps({"source": str(source), "output_dir": str(output_dir), "language": language}),
+        text=True, encoding="utf-8", errors="replace", capture_output=True,
+        stdin=subprocess.PIPE, timeout=timeout, cwd=Path(__file__).resolve().parents[1],
+        check=False,
+    )
+    if proc.returncode:
+        raise RuntimeError((proc.stderr or proc.stdout or "Transcription worker failed.")[-1500:])
+    try:
+        result = json.loads(proc.stdout.strip().splitlines()[-1])
+    except (IndexError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Transcription worker returned invalid output.") from exc
+    if not result.get("success"):
+        raise RuntimeError(result.get("error") or "Transcription provider failed.")
+    return result.get("data") or {}
+
+
+def run_media_job(
+    inputs: list[str | Path],
+    job_dir: str | Path,
+    *,
+    transcribe: bool = False,
+    transcription_timeout: float = 1800.0,
+    ffprobe_timeout: float = 20.0,
+    language: str = "vi",
+) -> dict[str, Any]:
+    """Process each input independently and persist a resumable status manifest."""
+    if not inputs:
+        raise ValueError("At least one input file is required.")
+    if transcription_timeout <= 0 or ffprobe_timeout <= 0:
+        raise ValueError("Timeout values must be positive.")
+    root = Path(job_dir).resolve()
+    manifest = new_manifest([str(item) for item in inputs])
+    manifest["status"] = "running"
+    manifest["ingestion"]["status"] = "completed"
+    manifest["stages"]["ingest"] = {"status": "completed"}
+    manifest["inspection"]["status"] = "running"
+    manifest_path = save_manifest(root, manifest)
+    transcript_dir = safe_artifact_path(root, "transcripts")
+    transcript_dir.mkdir(parents=True, exist_ok=True)
+    any_ok = False
+    for index, raw in enumerate(inputs):
+        path = Path(raw).expanduser()
+        result = inspect_input(path, timeout=ffprobe_timeout)
+        manifest["inspection"]["results"].append(result)
+        manifest["input_files"][index]["status"] = result["status"]
+        if result["status"] == "ok":
+            any_ok = True
+        else:
+            manifest["errors"].extend(
+                {"input": str(path), "message": error} for error in result["errors"]
+            )
+        manifest["warnings"].extend(
+            {"input": str(path), "message": warning} for warning in result["warnings"]
+        )
+        save_manifest(root, manifest)
+    manifest["inspection"]["status"] = "completed" if any_ok else "failed"
+    manifest["stages"]["inspect"] = {"status": manifest["inspection"]["status"]}
+    if transcribe:
+        manifest["transcription"]["status"] = "running"
+        for result in manifest["inspection"]["results"]:
+            if result["status"] != "ok" or result["kind"] not in {"audio", "video"}:
+                continue
+            if not result["metadata"].get("audio_streams"):
+                manifest["warnings"].append({
+                    "input": result["path"], "message": "Transcription skipped: no audio stream."
+                })
+                continue
+            try:
+                started = time.monotonic()
+                data = _transcribe_child(Path(result["path"]), transcript_dir,
+                                         transcription_timeout, language)
+                stem = Path(result["path"]).stem
+                json_path = safe_artifact_path(root, f"transcripts/{stem}.json")
+                json_path.write_text(json.dumps({
+                    **data,
+                    "timestamp_provenance": "provider_generated",
+                    "language_requested": language,
+                    "glossary_applied": False,
+                    "review_required": True,
+                }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                segments = data.get("segments") or []
+                srt = safe_artifact_path(root, f"transcripts/{stem}.srt")
+                vtt = safe_artifact_path(root, f"transcripts/{stem}.vtt")
+                write_subtitles(segments, srt, fmt="srt")
+                write_subtitles(segments, vtt, fmt="vtt")
+                for artifact in (json_path, srt, vtt):
+                    manifest["artifacts"].append({
+                        "path": artifact.relative_to(root).as_posix(),
+                        "type": "transcript" if artifact.suffix == ".json" else "subtitle",
+                    })
+                manifest["transcription"]["artifacts"].extend(
+                    artifact.relative_to(root).as_posix() for artifact in (json_path, srt, vtt)
+                )
+                manifest["transcription"].setdefault("results", []).append({
+                    "input": result["path"], "status": "completed",
+                    "duration_seconds": round(time.monotonic() - started, 2),
+                    "timestamp_provenance": "provider_generated",
+                    "word_timestamps_available": bool(data.get("word_timestamps")),
+                    "speaker_information_available": any(
+                        "speaker" in segment or "speaker_id" in segment for segment in segments
+                    ),
+                })
+            except subprocess.TimeoutExpired:
+                manifest["errors"].append({"input": result["path"], "message": "Transcription timed out."})
+                manifest["transcription"].setdefault("results", []).append({
+                    "input": result["path"], "status": "timeout"
+                })
+            except Exception as exc:
+                LOGGER.exception("Transcription failed for one input")
+                manifest["errors"].append({
+                    "input": result["path"], "message": f"{type(exc).__name__}: {exc}"
+                })
+                manifest["transcription"].setdefault("results", []).append({
+                    "input": result["path"], "status": "failed"
+                })
+        statuses = [item["status"] for item in manifest["transcription"].get("results", [])]
+        manifest["transcription"]["status"] = (
+            "completed" if statuses and all(s == "completed" for s in statuses)
+            else "partial" if "completed" in statuses else "failed"
+        )
+    manifest["stages"]["normalize_artifacts"] = {"status": "completed"}
+    manifest["stages"]["validate"] = {"status": "completed"}
+    manifest["status"] = (
+        "completed" if any_ok and not manifest["errors"]
+        else "partial" if any_ok else "failed"
+    )
+    save_manifest(root, manifest)
+    return manifest

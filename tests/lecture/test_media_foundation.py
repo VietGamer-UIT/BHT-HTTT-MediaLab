@@ -1,0 +1,95 @@
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from lecture.job_manifest import new_manifest, safe_artifact_path, save_manifest, validate_manifest
+from lecture.media_inspection import classify_input, inspect_input
+from lecture.media_pipeline import run_media_job, write_subtitles
+
+
+def test_classify_supported_inputs():
+    assert classify_input(Path("camera.MP4")) == "video"
+    assert classify_input(Path("mic.m4a")) == "audio"
+    assert classify_input(Path("logo.webp")) == "image"
+    assert classify_input(Path("slides.pptx")) == "document"
+    assert classify_input(Path("unknown.bin")) == "unsupported"
+
+
+@pytest.mark.parametrize("name,data", [("empty.mp4", b""), ("broken.mp4", b"not media")])
+def test_empty_and_corrupt_media_are_reported(tmp_path, name, data):
+    path = tmp_path / name
+    path.write_bytes(data)
+    result = inspect_input(path)
+    assert result["status"] == "error"
+    assert result["errors"]
+
+
+def test_missing_input_does_not_raise(tmp_path):
+    result = inspect_input(tmp_path / "missing.wav")
+    assert result["status"] == "error"
+
+
+def test_subtitle_utf8_keeps_vietnamese(tmp_path):
+    segments = [{"start": 0.0, "end": 1.2, "text": "Xin chào Việt Nam – xử lý tiếng Việt."}]
+    srt, vtt = tmp_path / "vi.srt", tmp_path / "vi.vtt"
+    write_subtitles(segments, srt, fmt="srt")
+    write_subtitles(segments, vtt, fmt="vtt")
+    assert "Việt Nam" in srt.read_text(encoding="utf-8-sig")
+    assert "tiếng Việt" in vtt.read_text(encoding="utf-8")
+
+
+def test_subtitle_rejects_invalid_timing(tmp_path):
+    with pytest.raises(ValueError):
+        write_subtitles([{"start": 2, "end": 1, "text": "bad"}], tmp_path / "x.srt", fmt="srt")
+
+
+def test_manifest_validation_and_atomic_save(tmp_path):
+    data = new_manifest(["input.mp4"])
+    validate_manifest(data)
+    path = save_manifest(tmp_path / "job", data)
+    assert json.loads(path.read_text(encoding="utf-8"))["job_id"] == data["job_id"]
+
+
+@pytest.mark.parametrize("candidate", ["../outside.txt", "/tmp/outside.txt", "nested/../../escape"])
+def test_artifact_path_traversal_is_rejected(tmp_path, candidate):
+    with pytest.raises(ValueError):
+        safe_artifact_path(tmp_path / "job", candidate)
+
+
+def test_manifest_rejects_traversal_artifact(tmp_path):
+    data = new_manifest([])
+    data["artifacts"] = [{"path": "../secret", "type": "subtitle"}]
+    with pytest.raises(ValueError):
+        validate_manifest(data)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="FFmpeg tools unavailable")
+def test_ffmpeg_metadata_and_missing_audio(tmp_path):
+    video = tmp_path / "video.mp4"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+        "color=c=blue:s=320x240:r=25:d=1", "-an", "-c:v", "mpeg4", str(video)
+    ], check=True)
+    result = inspect_input(video)
+    assert result["status"] == "ok"
+    assert result["metadata"]["width"] == 320
+    assert result["metadata"]["height"] == 240
+    assert result["metadata"]["video_streams"] == 1
+    assert result["metadata"]["audio_streams"] == 0
+    assert any("No audio" in warning for warning in result["warnings"])
+
+
+def test_multi_input_failure_isolated_and_manifest_saved(tmp_path):
+    good = tmp_path / "notes.txt"
+    good.write_text("Xin chào", encoding="utf-8")
+    bad = tmp_path / "bad.mp4"
+    bad.write_bytes(b"bad")
+    manifest = run_media_job([good, bad], tmp_path / "job")
+    assert manifest["status"] == "partial"
+    assert len(manifest["inspection"]["results"]) == 2
+    assert (tmp_path / "job" / "manifest.json").is_file()
