@@ -12,6 +12,7 @@ on:
       - feat/phase-5b-long-form-ingest
       - feat/phase-5c-slide-preservation
       - feat/phase-5d-audio-subtitle-qa
+      - feat/phase-5e-short-form-layout
     # Draft PRs created with GITHUB_TOKEN only start CI when a human marks
     # them ready for review.
     types:
