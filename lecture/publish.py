@@ -208,7 +208,7 @@ def render_clips(project: Project, log: Log) -> None:
                 "clip_id": clip["id"], "check": "black_frames", "ok": not black,
                 "text": f"{clip['id']}: black frames at {', '.join(black[:5])}" if black else f"{clip['id']}: no black intervals",
             })
-        except subprocess.TimeoutExpired as exc:
+        except subprocess.TimeoutExpired:
             qa_checks.append({"clip_id": clip["id"], "check": "decode", "ok": False,
                               "text": f"{clip['id']}: QA decode timed out; FFmpeg was terminated"})
         except Exception as exc:
