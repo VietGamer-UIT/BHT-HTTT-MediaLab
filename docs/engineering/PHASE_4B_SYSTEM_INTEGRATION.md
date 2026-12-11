@@ -5,7 +5,7 @@
 
 ## Repository audit
 
-The required `docs/engineering/MEDIALAB_REPOSITORY_AUDIT.md` is absent from the inspected branch. This is recorded as missing, not treated as evidence of an earlier audit. Source tree, pipeline YAML, schemas, skills, tests, CI and Phase 2/3A/3B/4A docs were inspected directly.
+The required the repository audit document (not present on the inspected branch) is absent from the inspected branch. This is recorded as missing, not treated as evidence of an earlier audit. Source tree, pipeline YAML, schemas, skills, tests, CI and Phase 2/3A/3B/4A docs were inspected directly.
 
 ## Integration map
 
