@@ -73,3 +73,14 @@ def test_declared_approval_gates_are_enforceable(name: str) -> None:
             f"{stage['human_approval_default']} but the checkpoint writer "
             f"resolves {resolved}"
         )
+
+
+
+def test_all_shipped_pipelines_default_to_zero_external_spend() -> None:
+    """Cloud/provider use requires a deliberate per-run budget opt-in."""
+    for name in PIPELINE_NAMES:
+        manifest = load_pipeline(name)
+        default_budget = manifest.get("orchestration", {}).get("budget_default_usd", 0.0)
+        assert float(default_budget) == 0.0, (
+            f"{name} must default to USD 0.00, got {default_budget!r}"
+        )

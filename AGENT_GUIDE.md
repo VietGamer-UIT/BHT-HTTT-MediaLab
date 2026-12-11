@@ -120,6 +120,31 @@ The `decision_log` is the board's Decisions rail and the run's audit trail. It i
 
 Editing only a downstream artifact (the `asset_manifest`, a prop) while leaving the old decision in the log is a defect: the board keeps showing the stale choice (e.g. `voice → openai_onyx` after the user moved to Chirp3). The board identifies a decision by its **(category, subject) pair** and renders the latest entry for that pair as current (tagged "revised") — so the fix is to append the new entry with an identical `subject`, never to silently mutate the old one or reword the subject (a reworded subject reads as a different decision and both will show). Keeping distinct decisions in one category (e.g. TTS vs image `provider_selection`) is exactly why the pair, not the category alone, is the key. This applies at every stage, not just `idea`.
 
+## Local-First Budget Contract (BHT MediaLab Default)
+
+MediaLab is local-first. The repository defaults are intentionally fail-closed:
+global `budget.mode: cap`, global budget USD 0.00, and USD 0.00 in every shipped
+pipeline manifest. A warning is not approval, and a positive estimate is not
+permission to spend.
+
+- Prefer deterministic local tools and local models for ingestion, analysis,
+  transcription, TTS, editing and rendering. Check actual runtime availability;
+  do not assume a model or binary is installed.
+- Treat hosted APIs, hosted GPUs, paid stock/media, cloud TTS, music generation,
+  external rendering and any billable provider call as external spend.
+- Never silently fall back from a missing local tool to a cloud or paid provider.
+  Stop with the exact missing dependency and a local installation path instead.
+- Before any external spend, present the exact tool, provider/model, intended
+  operation, estimate, maximum budget and local alternative. Obtain explicit
+  user approval for that spend, then set a scoped non-zero budget for that run.
+  Do not raise the global default merely to make a pipeline proceed.
+- Record approval in the append-only `decision_log`; re-log any changed
+  provider/model/runtime decision. An approved tool alone does not raise the
+  spend cap.
+- Keep narration Vietnamese. Do not switch to English/cloud voice when local
+  Vietnamese TTS is unavailable.
+- Publication remains a separate human approval gate even after a render passes QA.
+
 ### Present Both Composition Runtimes (HARD RULE)
 
 When both Remotion and HyperFrames are available on the machine (check `video_compose.get_info()["render_engines"]`), the agent **MUST present both options to the user** before locking `render_runtime` at the proposal stage. The agent MAY recommend one with rationale — but silently picking a "default" is forbidden even when the pipeline manifest or a director skill suggests one.

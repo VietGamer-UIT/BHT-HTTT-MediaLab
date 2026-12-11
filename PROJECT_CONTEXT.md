@@ -39,13 +39,16 @@ Layer 3: .agents/skills/            → "How the technology works" (generic API 
 ```
 
 Each tool's `agent_skills[]` field bridges Layer 1 → Layer 3. See `skills/INDEX.md` for the full mapping.
+For shared technology skills, `.agents/skills/<name>/SKILL.md` is canonical;
+when a same-named Claude skill exists, `.claude/skills/<name>/SKILL.md` is
+a byte-identical mirror enforced by contract tests.
 
 ## Key Patterns
 
 - **Pipeline state machine:** `idea -> script -> scene_plan -> assets -> edit -> compose -> publish`
 - **Instruction-driven stages:** Each stage has a director skill (MD) that teaches the agent HOW
 - **Pipeline manifests:** Declarative YAML defining stages, skills, tools, review focus, approval gates
-- **Capability-first tool design:** Each major family should expose a selector tool plus explicit provider tools
+- **Local-first, capability-aware tool design:** Each major family should expose a deterministic local path first; provider tools remain opt-in and may not silently replace a missing local runtime.
   - Example: `tts_selector` + `elevenlabs_tts` / `google_tts` / `openai_tts` / `piper_tts`
   - Example: `video_selector` + `heygen_video` / `wan_video` / `hunyuan_video` / `ltx_video_local` / `ltx_video_modal` / `cogvideo_video`
 - **Style playbooks:** YAML defining visual language, typography, motion, audio, asset generation constraints
@@ -53,7 +56,8 @@ Each tool's `agent_skills[]` field bridges Layer 1 → Layer 3. See `skills/INDE
 - **Every tool inherits from `tools/base_tool.py`** (ToolContract)
 - **Checkpoint policy** lives in pipeline manifest (`human_approval_default` per stage) + `skills/meta/checkpoint-protocol.md`
 - **Reviewer** is a meta skill (`skills/meta/reviewer.md`), advisory, max 2 rounds
-- **Cost tracker** (`tools/cost_tracker.py`) manages budget: estimate -> reserve -> reconcile
+- **Cost tracker** (`tools/cost_tracker.py`) manages budget: estimate -> reserve -> reconcile; the default cap is USD 0.00 and paid services require an explicit scoped opt-in.
+- **Local-first spend policy:** `skills/meta/local-first-budget.md` is binding; cloud/provider tools are not default fallbacks.
 - **Canonical artifacts** validated against JSON schemas in `schemas/artifacts/`
 
 ## Key Files

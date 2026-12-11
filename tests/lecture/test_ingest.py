@@ -211,7 +211,7 @@ def test_pdf_without_text_layer_is_reported_not_misread(tmp_path):
     with path.open("wb") as handle:
         writer.write(handle)
 
-    with pytest.raises(ValueError, match="không tìm thấy văn bản"):
+    with pytest.raises(ValueError, match="Không tìm thấy văn bản"):
         extract_script_text(path)
 
 
