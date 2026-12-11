@@ -1,179 +1,190 @@
 # Phase 3B — Intelligent Editing, Rendering & Media QA
 
-**Implementation state:** integrated in the existing `lecture` pipeline; acceptance remains conditional on the latest CI run and real-footage review.  
-**Branch:** `feat/phase-3b-editing-rendering`  
-**PR:** #8 (stacked on the unmerged Phase 2 integration branch; not merged).  
-**Scope:** Phase 3B only. No Phase 4, publishing automation, source-media deletion, cloud rendering or paid API integration.
+**Status:** implementation in progress; beta until GitHub Actions and real-footage acceptance evidence are complete.  
+**Working branch:** `feat/phase-3b-editing-rendering`  
+**Base:** `feat/phase-3a-media-foundation` (stacked PR; Phase 3A remains unmerged).  
+**Scope:** editing, timeline, profiles, branding/subtitles, FFmpeg/Remotion rendering, thumbnails, QA, manifests, CLI and tests. No Phase 4 work.
 
-## 1. Architecture and existing components
+## 1. Architecture: reuse the existing lecture pipeline
 
-Phase 3B extends the existing local-first lecture editor; it does not create a second editor.
+Phase 3B extends the existing `lecture` workflow rather than creating a second editor:
 
-| Component | Responsibility |
-|---|---|
-| `lecture/cuts.py` | Deterministic silence/speech-aware proposals; transcript boundary protection; slide activity; static slide reading-time preservation; writing, academic explanation and section-transition rules; repeated sentence/CTA review suggestions. |
-| `lecture/editing_contracts.py` | Edit proposal schema and strict source/output timeline validation. |
-| `lecture/project.py` | Frame-based cut/keep/fast timeline, output-time mapping, FFmpeg/ffprobe subprocess timeout handling. |
-| `lecture/join.py` | Multi-input video/image join, duration-weighted auto profile, slide/screen landscape preference, mixed-orientation normalization and original-source mapping. |
-| `lecture/render.py` | FFmpeg part renderer, H.264 encoder probing, NVENC/AMF/x264 fallback, BHT intro/outro/watermark, audio assembly, Vietnamese SRT and post-render checks. |
-| `lecture/thumbnail.py` | CPU frame sampling, exposure/contrast/sharpness scoring, diversity ranking, review-required fallback and image validation. |
-| `lecture/verify.py` | Full decode, black-frame scan, duration check and source-speech retention checks with a bounded QA decode. |
-| `lecture/publish.py` | Clip proposals/rendering, ASS captions, font fallback and package manifest. |
-| `lecture/media_manifest.py` | Bridges the lecture editor's stage state, source-linked timeline, edit proposals, rendered files and QA back into the Phase 3A job manifest. |
-| `lecture/stages.py`, `lecture/review.html` | Stage orchestration, approval gates and local human review UI. |
-| `lib/branding.py`, `assets/branding/ban-hoc-tap-httt/brand.yaml` | Central BHT identity, logo, brand colors, intro/outro, watermark layout and font fallback. |
+- `lecture.cuts`: deterministic silence/speech/visual-activity proposals.
+- `lecture.project`: source-frame timeline, kept ranges, playback speed, FFmpeg/ffprobe wrappers.
+- `lecture.join`: multi-source normalization, audio assembly, source order and orientation-aware canvas.
+- `lecture.render`: branded full render, audio synchronization, SRT cues and full-file QA.
+- `lecture.publish`: clip proposals, vertical clip rendering, thumbnails and package manifest.
+- `lecture.verify`: decode, black-frame, speech-retention and duration checks.
+- `lecture.stages` + `lecture.review.html`: approval gates and local human-review UI.
+- `lecture.media_manifest`: bridge from the legacy editor stages into the Phase 3A job manifest.
+- `lecture.editing_contracts`: strict proposal and source-linked timeline contracts.
 
-### Editing decisions
+Remotion is used through the existing BHT branding renderer for branded cards/watermarks; FFmpeg handles media normalization, timeline rendering, audio and subtitle composition. Rendering remains local. No paid API or cloud-render dependency was introduced.
 
-Every newly generated proposal carries:
-- start/end time, proposal action, reason, confidence and evidence;
-- a `pending` review state until a human approves or rejects it;
-- a separate timeline action (`keep`, `cut` or `fast`) used by the renderer.
+## 2. Workflow entrypoints
 
-The proposal actions are `keep`, `cut_candidate`, `shorten`, `review`, `preserve_animation` and `preserve_explanation`.
+Install the lecture dependencies and make sure `ffmpeg` and `ffprobe` are available on PATH. The Remotion composer dependencies are required for branded cards.
 
-Silence is not sufficient evidence for a cut. A transcript word intersecting a detected quiet span protects the span. Slide-mode content is preserved during both animation and static reading pauses. Academic explanation/formula/diagram and section-transition sentences receive preservation proposals. Repeated sentences and CTAs remain review-only. Long static footage is flagged for review rather than silently removed.
-
-### Timeline invariants
-
-The editor validates finite and increasing time ranges, source bounds, output ordering, source provenance and playback-speed synchronization. Project cut points outside the source are rejected instead of being silently clamped. Multi-source joins record original source IDs and timeline intervals so exported segments can be traced back to the input asset.
-
-Output profiles:
-- Vertical: 1080×1920.
-- Landscape: 1920×1080.
-- Square: 1080×1080.
-- Auto: duration-weighted source orientation; slide/screen/lecture content prefers landscape to preserve legibility. Mixed-orientation inputs are normalized to the selected canvas.
-
-### Rendering and resources
-
-FFmpeg performs the media encode and post-render decode/QA. Remotion is used through the existing BHT branding-card renderer where the configured brand asset is not supplied as a video. NVENC and AMF are optional; x264 is the software fallback. No NVIDIA GPU is required for the fallback path.
-
-The editor logs stage progress and the FFmpeg wrapper applies a bounded timeout. Failed partial render files are cleaned up. Working artifacts and successful render parts remain in the project workspace to support review/resume; they are not automatically deleted.
-
-### Branding and Vietnamese subtitles
-
-The BHT brand profile is the single source of truth for logo, palette, intro/outro and watermark placement. The clip-caption ASS renderer resolves an installed font from the configured font stack and wraps long captions. Captions use an outline/backing style for contrast. Main lecture subtitles remain an SRT sidecar with UTF-8 Vietnamese text; the pipeline preserves timestamp provenance (`asr_estimated` or `human_edited`) rather than claiming ASR timestamps were human-corrected.
-
-A subtitle's presence and timing are validated against the rendered duration. SRT presence does not prove transcript semantic accuracy; a human still needs to listen and correct proper nouns, formulas and ambiguous speech.
-
-### Thumbnail and QA
-
-Thumbnail sampling rejects likely black/blank, severely under/over-exposed and low-contrast frames, ranks candidates on exposure/contrast/sharpness, and spaces candidates to avoid returning only adjacent moments. When no candidate survives or extraction fails, the system supplies a documented midpoint fallback for human review. A ranking or fallback never marks a thumbnail as approved.
-
-Post-render QA checks video readability/decode, duration, video/audio stream duration alignment, output resolution, frame rate, black frames, speech retention, SRT cues and thumbnail file validity/dimensions/aspect ratio. Results are stored in the editor report and copied into the job manifest.
-
-## 2. Run the workflows
-
-### Install and preflight
-
-Use the repository's existing Python and Remotion setup:
-
-```bash
-make install-dev
+```powershell
+pip install -r requirements-lecture.txt
 cd remotion-composer
 npm ci
 cd ..
 python -m lecture doctor
 ```
 
-FFmpeg/ffprobe must be available on PATH. Whisper/model installation is separate from rendering; no paid API is required. The editor can use its CPU encoder when hardware encoders are missing.
+Run to the next human approval gate without opening a browser:
 
-### Talking-head / Presenter
-
-```bash
-python -m lecture edit path/to/recording.mp4 --workflow talking-head
+```powershell
+python -m lecture run "E:\\BHT\\recording.mp4" --workflow talking-head
+python -m lecture run "E:\\BHT\\lecture-folder" --workflow lecture
+python -m lecture run "E:\\BHT\\long-recording.mp4" --workflow clip-factory
+python -m lecture run "E:\\BHT\\event-folder" --workflow hybrid-event
 ```
 
-Flow: ingest and consent/order review → transcription and visual analysis → edit proposal review → optional privacy-mask review → render → clip review → package review. The review page is local. Keep or reject every proposal before approving the cuts stage.
+Open the local review page instead:
 
-### Lecture / Slide-based
-
-```bash
-python -m lecture edit path/to/lecture.mp4 --workflow lecture
+```powershell
+python -m lecture edit "E:\\BHT\\recording.mp4" --workflow talking-head
 ```
 
-Flow: ingest → speech/screen analysis → preserve animation and reading/explanation spans → review cuts → render landscape by default in auto mode → QA. A user may explicitly select vertical or square at ingest, but this can reduce slide readability and requires a deliberate review.
+For Clip Factory on slide/screen-recording content, override the content type:
 
-### Clip Factory
-
-```bash
-python -m lecture edit path/to/long-recording.mp4 --workflow clip-factory
+```powershell
+python -m lecture run "E:\\BHT\\long-lecture.mp4" --workflow clip-factory --content-type slides
 ```
 
-The Clip Factory stage proposes topic-led clips from the edited timeline. Review each clip's start/end/title and verify that it is a complete, understandable thought before approving the clips stage. The clip render and upload package are downstream stages of the lecture editor; this is not yet a separate independent batch CLI.
+The four presets are:
 
-### Hybrid event
+| Workflow | Behavior | Maturity |
+|---|---|---|
+| Talking-head / Presenter | Transcript-aware silence analysis, reviewable edit proposals, branding, subtitles, render and QA. | Beta |
+| Lecture / Slide-based | Landscape-first auto profile; preserves static-slide reading time, animation and academic explanations. | Beta |
+| Clip Factory | Keeps the full source timeline; skips automatic full-video cut proposals; proposes clips from transcript timestamps; requires clip review and per-clip QA. | Beta |
+| Hybrid event | Multi-source footage/images, user-reviewed source order, orientation normalization, audio assembly, branding and package QA. | Prototype/Beta |
 
-```bash
-python -m lecture edit path/to/event-assets-folder --workflow hybrid-event
+All modes use the same stage gates: ingest → analyze → cuts → privacy → render → clips → package. Clip Factory deliberately preserves the source at the cuts stage and moves the human review focus to clip timestamps. A previously awaiting-human cut list is never overwritten when a project is reopened.
+
+Useful commands:
+
+```powershell
+python -m lecture doctor
+python -m lecture approve "<project-slug>" cuts
+python -m lecture reopen "<project-slug>" cuts
 ```
 
-The folder joiner accepts supported video and still-image inputs. Review source selection and order at ingest. The joiner normalizes mixed orientations to a chosen canvas and records original source mappings; the common editor then applies branding, audio assembly, subtitles, render and QA. Validate audio levels and transitions by watching/listening to the whole result.
+The `edit` command opens the local review UI; `run` executes until a review gate. Approve/reopen only the stage that is currently waiting. The package is written under the project's `renders/package` folder.
 
-### Non-browser and review commands
+## 3. Intelligent editing and human review
 
-```bash
-# Run until the next human approval gate without opening the browser
-python -m lecture run path/to/input.mp4 --workflow lecture
+Every generated proposal now carries:
 
-# Continue/approve a stage using the project slug printed by the run command
-python -m lecture approve <project-slug> cuts
+- `start`, `end`, legacy timeline `action` (keep/cut/fast).
+- `proposal_action`: `keep`, `cut_candidate`, `shorten`, `review`, `preserve_animation`, or `preserve_explanation`.
+- `reason`, heuristic `confidence`, structured `evidence`, and `review_status` (pending/approved/rejected).
 
-# Reopen a stage for correction and re-review
-python -m lecture reopen <project-slug> cuts
-```
+Confidence values are deterministic heuristic scores, **not calibrated probabilities**. Proposals start pending. Repeated sentences, repeated CTAs and potentially irrelevant static footage are review-only and disabled by default. The local review UI displays the reason, action, confidence, status and evidence; a human decision remains required at the cuts gate.
 
-Stage names are `ingest`, `cuts`, `privacy`, `render`, `clips` and `package`; analysis is an automatic stage between ingest and cuts. When privacy masking is disabled in reviewed options, that stage is skipped. Approving a stage does not publish anything externally. The final package is a local folder for manual review/upload.
+Safety rules:
 
-## 3. Manifest and review artifacts
+1. A silence interval is not enough to cut. Any transcript word overlapping the quiet interval protects that interval. The editor also retains a 0.6-second edge margin around eligible silence.
+2. Gentle pace uses a longer silence threshold; tight pace is more aggressive, but still cannot cut across a recognized word.
+3. For slide-based projects, silence is preserved rather than cut: active visual change is classified as `preserve_animation`; static slide intervals are classified as `preserve_explanation` so learners can read.
+4. Deterministic transcript rules flag formula/diagram/concept explanations and section transitions as `preserve_explanation`.
+5. Long static silent footage is a disabled `review` proposal, not an automatic cut.
+6. Repeated sentences and CTA matches remain disabled review suggestions; intentional pedagogical repetition is not assumed to be a retake.
+7. Silent presenter footage with sufficient visual activity may be proposed as `shorten`, never auto-approved.
 
-The per-project `manifest.json` retains the Phase 3A job schema and adds:
-- `editing.proposals` and `editing.timeline`;
-- `rendering.artifacts` and subtitle timestamp provenance;
-- `qa.status`, `qa.checks`, `qa.problems`;
-- stage status and artifact references.
+The visual activity signal is based on frame differences and is a useful heuristic, not semantic slide understanding. Slide transition/animation distinction and potentially irrelevant footage classification remain Beta; human review is required.
 
-The package also writes `renders/package/media-manifest.json` with output properties, thumbnail candidate/selection state, quality checks and file sizes. The final manifest can be `completed` only after the package stage; a rendered video that still needs review is not marked as approved/published.
+## 4. Timeline and source provenance
 
-## 4. Tests and validation
+`lecture.editing_contracts` validates proposals and timelines before rendering:
 
-Run:
+- finite, non-negative, increasing time ranges;
+- source bounds and source identity;
+- no unintended output overlap or reordering;
+- monotonic source order for each source;
+- playback speed and output-duration synchronization;
+- gaps are allowed, but negative or out-of-range segments are rejected rather than silently clamped.
 
-```bash
-make lint
-make test-regressions
-make test
-cd remotion-composer
-npm ci --ignore-scripts --no-audit --no-fund
-npx tsc --noEmit
-```
+Multi-source join records `timeline_sources` with original source ID/path, source time range, joined-timeline range, media kind and orientation. The manifest maps kept timeline segments back to their original sources. Single-source passthrough is allowed only when both orientation and exact canvas dimensions match the selected profile; otherwise the source is normalized.
 
-Test categories are reported separately:
-- Unit: proposal metadata, silence/slide protection, timeline invariants, profiles, subtitle formatting, thumbnail scoring/fallback and manifest state.
-- Synthetic integration: test media created by FFmpeg, source joins, encoder fallback, render and post-render QA. These validate software behavior on the CI runner, not the BHT workstation.
-- Real rendering: a human-reviewed render using representative BHT source footage, Windows and/or Linux CPU path, GPU path if available, Vietnamese transcript review and audio/video watch-through. This is not satisfied by CI alone.
+## 5. Output profiles
 
-### Workflow acceptance snapshot
+| Profile | Canvas |
+|---|---:|
+| Portrait 9:16 | 1080×1920 |
+| Landscape 16:9 | 1920×1080 |
+| Square 1:1 | 1080×1080 |
+| Auto | Duration-weighted source orientation, with slide/screen content defaulting to landscape |
 
-The table is intentionally conservative. A workflow is complete only after its focused tests, synthetic integration tests, manifest and human review are confirmed, and its real-render status is recorded.
+For mixed-orientation folders, auto selection uses video duration, not file count. Slide/screen projects prefer landscape because portrait cropping can make text, charts and formulas unreadable. Explicit user-selected profiles override auto behavior. Sources with different orientations are normalized and padded to the common canvas.
 
-| Workflow | Implementation | Unit tests | Integration tests | Real render | Status |
-|---|---|---|---|---|---|
-| Talking-head | Existing editor extended with review metadata, manifest and QA | Focused coverage; latest rerun pending | Synthetic render/QA coverage exists; latest rerun pending | Not run on BHT footage | Beta |
-| Lecture | Slide animation/static reading and academic explanation preservation, landscape auto profile | Preservation and profile coverage; latest rerun pending | Synthetic slide/render validation not yet accepted as a real lecture pilot | Not run on BHT footage | Beta |
-| Clip Factory | Proposal, review, vertical clip render and package stage | Caption/package contract coverage; clip end-to-end coverage incomplete | No dedicated end-to-end multi-clip integration sign-off yet | Not run on BHT footage | Prototype |
-| Hybrid event | Multi-source join, orientation normalization, source map, branding/audio path | Mixed-profile and source-map contracts; latest rerun pending | Mixed-source synthetic integration exists in the legacy lecture suite; latest full-suite evidence pending | Not run on BHT event footage | Prototype |
+## 6. BHT branding and Vietnamese subtitles
 
-## 5. Known limitations / Phase 4 handoff
+- Branding is loaded from the existing BHT brand profile through `lib.branding`; logo, watermark and colors are not duplicated across editing modules.
+- Intro/outro/watermark cards continue through the existing Remotion branding renderer. FFmpeg composites the final video.
+- Subtitle ASS generation resolves an installed font from the configured brand stack, with Vietnamese-capable fallbacks (including Noto Sans/DejaVu Sans where available).
+- Subtitle text wraps to the target canvas and uses outline/shadow contrast plus safe margins.
+- SRT text is generated from transcript words without rewriting their Vietnamese wording.
+- Subtitle cue metadata distinguishes `asr_estimated`, `verified` and `human_edited` timing. Existing ASR timestamps are not presented as human-verified.
 
-Phase 3B does not claim:
-- a real BHT Windows RTX 4060/NVENC render or measured GPU/CPU performance;
-- transcript semantic correctness, speaker diarization accuracy or fully automatic speaker-pause detection;
-- automatic content understanding of every chart/formula/slide animation;
-- a separate Clip Factory batch API with isolated end-to-end recovery;
-- a production hybrid-event audio mixer with per-source manual gain automation;
-- automated publication or consent verification beyond the human checklist.
+The final video has an external Vietnamese SRT; short clips burn captions into the vertical render. Human review should inspect subtitle line breaks, contrast and safe margins on the actual target display.
 
-Future work may reuse the proposal/timeline contract, source provenance mapping, manifest QA structure, profile resolver, branding loader, thumbnail ranking and review gate pattern. Those are handoff interfaces, not Phase 4 implementation.
+## 7. Rendering and failure recovery
 
-No merge, deployment or publication is included in Phase 3B.
+- FFmpeg/ffprobe availability is checked by the existing local doctor and render probes.
+- H.264 encoder selection probes the requested GPU encoder first, then tries other supported encoders and always retains `libx264` CPU fallback. NVIDIA/NVENC is optional.
+- Render and probe subprocesses have bounded timeouts; timeout handling terminates the child process and raises an explicit error.
+- Rendered parts, joined clips, audio intermediates and final partial files are written atomically or cleaned on failure.
+- Progress is logged per stage and render part. This is stage/part progress, not a frame-by-frame percentage meter.
+- Output is re-probed after render; the QA path does not trust FFmpeg's exit code alone.
+
+No GPU is required. For a CPU-only run, set `LECTURE_ENCODER=x264`. A requested `nvenc` or `amf` encoder falls back when unavailable.
+
+## 8. Thumbnail generation
+
+Thumbnail candidates are extracted from the finished render and scored using exposure, contrast, sharpness and black/blank-frame rejection. If no frame passes the score threshold, the workflow returns a midpoint fallback with a reason. The chosen frame is extracted and verified as a readable image with non-trivial dimensions and file size.
+
+Candidate ranking is not approval. Every selected thumbnail remains `pending_human_approval`; the reviewer can choose another candidate or reject the fallback.
+
+## 9. Media QA and manifests
+
+Full-render QA includes:
+
+- output existence, non-zero size and full decode;
+- video/audio stream presence and duration;
+- expected duration, resolution and aspect ratio;
+- black-frame detection;
+- speech-retention and cut-sentence review;
+- audio/video duration synchronization;
+- subtitle SRT/cue validation.
+
+Clip QA runs per output and records file size, duration, 1080×1920 resolution/aspect, audio/video stream synchronization, subtitle source presence, full decode and black-frame checks. Thumbnail extraction and aspect ratio are checked during package generation.
+
+The project-root `manifest.json` now includes `editing`, `rendering`, `qa`, stage status, source-linked timeline, subtitle timestamp provenance and artifact references. The upload package's `media-manifest.json` includes QA results, clip QA and thumbnail status. A failed render/package stage is recorded as failed; a clean QA result does not waive human review.
+
+## 10. Tests and validation evidence
+
+New Phase 3B unit coverage is in `tests/lecture/test_phase3b_contracts.py` (28 test functions, including parametrized invalid timeline cases). It covers proposal metadata, speech-boundary protection, static slide/animation preservation, academic explanations/section transitions, timeline bounds/order/synchronization, mixed orientations, CPU fallback, timeouts, subtitle provenance/font wrapping, thumbnail fallback/validity, clip QA, workflow presets and manifest persistence.
+
+Existing lecture integration coverage remains in `tests/lecture/test_lecture.py`, `tests/lecture/test_output_profiles.py`, `tests/lecture/test_thumbnail.py` and the regression/reliability suites. Unit tests, synthetic FFmpeg integration tests and real footage render/watch-through are separate evidence categories.
+
+**Real render status:** not run on the BHT Windows RTX 4060 workstation. No Windows/NVIDIA or real BHT footage acceptance is claimed. The GitHub Actions result for the final branch SHA must be checked before this phase can be accepted.
+
+## 11. Phase 4 reuse notes
+
+Phase 4 should reuse, not replace:
+
+- `editing_contracts` proposal and source-linked timeline validation;
+- `timeline_sources` and original source provenance;
+- the `manifest.json` stage/artifact/editing/rendering/QA contract;
+- output-profile and mixed-orientation selection;
+- the BHT branding loader and Vietnamese font resolver;
+- FFmpeg CPU/GPU fallback, timeout and cleanup wrappers;
+- thumbnail scoring/fallback and human approval status;
+- per-clip and full-render QA result structures;
+- local CLI/review approval gates.
+
+Phase 4 may add semantic understanding or new workflow orchestration, but must preserve deterministic safeguards and human approval. Do not create a parallel timeline, brand configuration, manifest or renderer.
