@@ -156,32 +156,39 @@ def inspect_input(value: str | Path, *, timeout: float = 20.0) -> dict[str, Any]
             except Exception as exc:
                 raise ValueError(f"Image is unreadable: {exc}") from exc
         elif record["kind"] == "document":
+            pdf_extraction_available = True
             if path.suffix.casefold() == ".pdf":
                 try:
                     from pypdf import PdfReader
                     reader = PdfReader(str(path), strict=False)
                     page_text = [page.extract_text() or "" for page in reader.pages]
-                    if not any(text.strip() for text in page_text):
+                    has_text_layer = any(text.strip() for text in page_text)
+                    if not has_text_layer:
                         record["warnings"].append(
                             "PDF has no extractable text layer; OCR is not enabled."
                         )
-                    record["metadata"] = {"page_count": len(reader.pages),
-                                          "has_text_layer": any(text.strip() for text in page_text)}
+                    record["metadata"] = {
+                        "page_count": len(reader.pages),
+                        "has_text_layer": has_text_layer,
+                    }
                 except ImportError:
+                    pdf_extraction_available = False
+                    record["metadata"] = {"document_type": ".pdf", "has_text_layer": None}
                     record["warnings"].append("pypdf is unavailable; PDF text inspection was skipped.")
             else:
                 record["metadata"] = {"document_type": path.suffix.casefold()}
-            try:
-                from lecture.ingest import extract_script_text
-                extracted = extract_script_text(path)
-                record["metadata"]["text_characters"] = len(extracted)
-                record["document_text"] = extracted
-            except ValueError as exc:
-                if path.suffix.casefold() == ".pdf" and "Không tìm thấy văn bản" in str(exc):
-                    record["metadata"]["has_text_layer"] = False
-                    record["warnings"].append("PDF is image-only or has no text layer; OCR is not enabled.")
-                else:
-                    raise
+            if pdf_extraction_available:
+                try:
+                    from lecture.ingest import extract_script_text
+                    extracted = extract_script_text(path)
+                    record["metadata"]["text_characters"] = len(extracted)
+                    record["document_text"] = extracted
+                except ValueError as exc:
+                    if path.suffix.casefold() == ".pdf" and "Không tìm thấy văn bản" in str(exc):
+                        record["metadata"]["has_text_layer"] = False
+                        record["warnings"].append("PDF is image-only or has no text layer; OCR is not enabled.")
+                    else:
+                        raise
         record["status"] = "ok" if not record["errors"] else "error"
     except subprocess.TimeoutExpired:
         record["errors"].append(f"ffprobe timed out after {timeout:g} seconds.")
