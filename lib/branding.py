@@ -90,9 +90,13 @@ def resolve_font_family(brand: Optional[dict[str, Any]] = None) -> str:
 
 def _run(cmd: list[str], cwd: Optional[Path] = None) -> str:
     cmd = [shutil.which(cmd[0]) or cmd[0], *cmd[1:]]
-    proc = subprocess.run(
-        cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace"
-    )
+    try:
+        proc = subprocess.run(
+            cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=4 * 60 * 60,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError(f"{Path(cmd[0]).name} exceeded the 4-hour media rendering timeout.") from exc
     if proc.returncode != 0:
         raise RuntimeError(f"{Path(cmd[0]).name} failed: {(proc.stderr or proc.stdout)[-1500:]}")
     return proc.stdout
