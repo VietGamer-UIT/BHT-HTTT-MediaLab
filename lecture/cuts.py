@@ -177,7 +177,7 @@ def propose(
     for before, after in zip(quiet, quiet[1:]):
         gap = after["start"] - before["end"]
         if 1 < gap <= 8 and min(before["end"] - before["start"], after["end"] - after["start"]) >= 7:
-            said = " ".join(l["text"] for l in lines if before["end"] - 0.5 < l["start"] < after["start"])
+            said = " ".join(line["text"] for line in lines if before["end"] - 0.5 < line["start"] < after["start"])
             if not any(c["text"] and c["start"] < after["start"] and c["end"] > before["end"] for c in cuts):
                 add(
                 before["end"], after["start"], "waiting", "Vài câu lẻ giữa hai khoảng lặng dài", False, said,
@@ -187,7 +187,7 @@ def propose(
                 proposal_action="review",
             )
 
-    opening = next((l for l in lines if l["start"] < 1200 and BEGIN.search(plain(l["text"]))), None)
+    opening = next((line for line in lines if line["start"] < 1200 and BEGIN.search(plain(line["text"]))), None)
     if opening and opening["start"] > 30:
         add(0, opening["start"] - 0.2, "waiting", "Phần trước câu vào bài: bật nếu chỉ là chờ", False,
             confidence=0.54,
