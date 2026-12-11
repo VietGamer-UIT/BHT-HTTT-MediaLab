@@ -195,7 +195,7 @@ def can_passthrough(item: dict[str, Any], size: tuple[int, int]) -> bool:
     """A source can bypass normalization only when its canvas matches the chosen profile."""
     width, height = size
     expected = "square" if width == height else "portrait" if height > width else "landscape"
-    return item.get("orientation") == expected
+    return item.get("orientation") == expected and (item.get("width"), item.get("height")) == size
 
 
 def output_size(
