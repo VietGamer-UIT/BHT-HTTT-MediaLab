@@ -1,6 +1,6 @@
 # MediaLab — Hướng dẫn Operator Ban Truyền thông
 
-**Dành cho:** Operator nhận source từ Ban Học tập và thực hiện hậu kỳ bằng giao diện local.  
+**Dành cho:** Operator nhận source từ Ban Học tập và thực hiện hậu kỳ bằng giao diện local.
 **Không yêu cầu:** Git, Python, terminal, GitHub account hoặc tự viết lệnh.
 
 > Tài liệu này mô tả Phase 5 candidate. Trước khi các PR Phase 5 được duyệt/merge và có sign-off pilot, chỉ dùng bản candidate trong môi trường kiểm thử được kiểm soát.
