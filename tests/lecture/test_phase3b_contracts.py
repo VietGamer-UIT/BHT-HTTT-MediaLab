@@ -117,10 +117,15 @@ def test_stage_clean_does_not_clamp_invalid_cut_points():
         clean(Project(), "cuts", {"cuts": [{"start": 1, "end": 11, "enabled": True}]})
 
 
-def test_slide_and_screen_content_stays_landscape_in_auto_profile():
+def test_slide_and_screen_content_uses_source_orientation_in_auto_profile():
     portrait = [{"kind": "video", "orientation": "portrait", "seconds": 120}]
-    assert output_size(portrait, "auto", "slides") == (1920, 1080)
+    landscape = [{"kind": "video", "orientation": "landscape", "seconds": 120}]
+    square = [{"kind": "video", "orientation": "square", "seconds": 120}]
+    assert output_size(portrait, "auto", "slides") == (1080, 1920)
+    assert output_size(landscape, "auto", "slides") == (1920, 1080)
+    assert output_size(square, "auto", "slides") == (1080, 1080)
     assert output_size(portrait, "vertical", "slides") == (1080, 1920)
+    assert output_size(portrait, "landscape", "slides") == (1920, 1080)
 
 
 def test_nvenc_preference_falls_back_to_cpu_encoder(monkeypatch):
