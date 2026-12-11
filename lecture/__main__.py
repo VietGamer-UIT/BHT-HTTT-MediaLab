@@ -38,7 +38,7 @@ def doctor(*, download_models: bool = False) -> int:
         (
             "Model phiên âm",
             lambda: (
-                f"{whisper_model(size)} ({'GPU' if cuda_usable() else 'CPU'})"
+                f"{whisper_model(size, download=True)} ({'GPU' if cuda_usable() else 'CPU'})"
                 if download_models
                 else (str(whisper_path) if whisper_path.is_file() else None)
             ),
@@ -46,7 +46,7 @@ def doctor(*, download_models: bool = False) -> int:
         ),
         (
             "Model nhận diện mặt",
-            lambda: face_model() if download_models else (str(face_path) if face_path.is_file() else None),
+            lambda: face_model(download=True) if download_models else (str(face_path) if face_path.is_file() else None),
             False,
         ),
         (
