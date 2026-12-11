@@ -59,3 +59,102 @@ def test_missing_face_model_does_not_download(monkeypatch, tmp_path):
     monkeypatch.setattr(lib.models, "models_dir", lambda: tmp_path)
     with pytest.raises(FileNotFoundError, match="doctor --download-models"):
         lib.models.face_model()
+
+
+def test_doctor_json_reports_machine_preflight_without_local_paths(monkeypatch, tmp_path, capsys):
+    import json
+    import lecture.resources
+
+    calls = _patch_doctor_dependencies(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        lecture.resources,
+        "collect_resource_snapshot",
+        lambda working_directory, *, selected_h264_encoder=None: {
+            "schema_version": 1,
+            "system": {
+                "os": "Windows",
+                "os_release": "11",
+                "machine": "AMD64",
+                "python_version": "3.11.0",
+                "logical_cpu_count": 8,
+            },
+            "memory": {
+                "status": "available",
+                "total_bytes": 16 * 1024**3,
+                "available_bytes": 8 * 1024**3,
+            },
+            "gpu": {"status": "not_detected", "devices": []},
+            "storage": {"status": "available", "free_bytes": 20_000_000_000},
+            "tools": {
+                "ffmpeg_available": True,
+                "ffprobe_available": True,
+                "selected_h264_encoder": selected_h264_encoder,
+            },
+            "notes": [],
+        },
+    )
+
+    assert doctor(as_json=True) == 0
+
+    output = capsys.readouterr().out
+    report = json.loads(output)
+    assert report["system"]["logical_cpu_count"] == 8
+    assert report["memory"]["total_bytes"] == 16 * 1024**3
+    assert report["gpu"]["status"] == "not_detected"
+    assert report["summary"]["ready_for_basic_preflight"] is True
+    assert calls == {"whisper": [], "face": [], "denoiser": []}
+    assert str(tmp_path) not in output
+
+
+def test_memory_info_uses_posix_sysconf_without_extra_dependencies(monkeypatch):
+    import lecture.resources
+
+    monkeypatch.setattr(lecture.resources, "_windows_memory_info", lambda: None)
+    values = {
+        "SC_PAGE_SIZE": 4096,
+        "SC_PHYS_PAGES": 100,
+        "SC_AVPHYS_PAGES": 25,
+    }
+    monkeypatch.setattr(lecture.resources.os, "sysconf", lambda name: values[name])
+
+    assert lecture.resources.memory_info() == {
+        "status": "available",
+        "total_bytes": 409_600,
+        "available_bytes": 102_400,
+    }
+
+
+def test_gpu_info_parses_nvidia_smi_without_installing_anything(monkeypatch):
+    from types import SimpleNamespace
+    import lecture.resources
+
+    monkeypatch.setattr(lecture.resources.shutil, "which", lambda _: "nvidia-smi")
+    monkeypatch.setattr(
+        lecture.resources.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0,
+            stdout="NVIDIA GeForce RTX 4060, 8192, 4096\\n",
+            stderr="",
+        ),
+    )
+
+    result = lecture.resources.gpu_info()
+
+    assert result["status"] == "detected"
+    assert result["devices"] == [{
+        "name": "NVIDIA GeForce RTX 4060",
+        "memory_total_bytes": 8192 * 1024 * 1024,
+        "memory_free_bytes": 4096 * 1024 * 1024,
+    }]
+
+
+def test_gpu_info_does_not_claim_no_gpu_when_nvidia_smi_is_missing(monkeypatch):
+    import lecture.resources
+
+    monkeypatch.setattr(lecture.resources.shutil, "which", lambda _: None)
+
+    assert lecture.resources.gpu_info() == {
+        "status": "not_detected",
+        "devices": [],
+    }
