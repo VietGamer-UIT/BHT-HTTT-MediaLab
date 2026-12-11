@@ -256,11 +256,14 @@ def ink(project: Project, start: float, end: float) -> int:
     """
     frames = []
     for moment in (start, end):
-        raw = subprocess.run(
-            ["ffmpeg", "-v", "error", "-ss", f"{moment:.2f}", "-i", str(project.source), "-frames:v", "1", "-vf",
-             "crop=iw*0.86:ih*0.84:0:ih*0.1,scale=960:540,format=gray", "-f", "rawvideo", "-"],
-            capture_output=True, stdin=subprocess.DEVNULL,
-        ).stdout
+        try:
+            raw = subprocess.run(
+                ["ffmpeg", "-v", "error", "-ss", f"{moment:.2f}", "-i", str(project.source), "-frames:v", "1", "-vf",
+                 "crop=iw*0.86:ih*0.84:0:ih*0.1,scale=960:540,format=gray", "-f", "rawvideo", "-"],
+                capture_output=True, stdin=subprocess.DEVNULL, timeout=60,
+            ).stdout
+        except subprocess.TimeoutExpired as exc:
+            raise TimeoutError("Slide writing inspection timed out after 60s.") from exc
         frames.append(np.frombuffer(raw, np.uint8).astype(int))
     return int((abs(frames[0] - frames[1]) > 60).sum()) if len(frames[0]) == len(frames[1]) else 0
 
