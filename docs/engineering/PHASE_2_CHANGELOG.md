@@ -184,3 +184,27 @@ Potentially reusable interfaces are the edit-proposal/evidence contract, source-
 - The new Phase 4A test suite, lint/type checks and post-change GitHub Actions have **not** been run in this session. The successful CI run 48740711017 belongs to the Phase 3B base commit only; it is baseline evidence, not Phase 4A verification.
 - No real Remotion render, real Piper synthesis, Windows/NVIDIA render or human watch-through is claimed.
 - No PR was opened; no merge, deploy, publish or Phase 4B work was performed.
+
+
+---
+
+## Phase 4B — System integration & production readiness handoff
+
+**Branch:** \`feat/phase-4b-system-integration\`  
+**Base:** \`feat/phase-4a-bht-explainer\` at \`55583a3b2e6308f4408807cac1a2432d673c6609\`.  
+**Status:** implementation and docs prepared; Phase 4B CI pending. No merge/deploy/publish.
+
+- Added system integration map, production-readiness assessment, known-limitations register, Vietnamese BHT user guide and final test report.
+- Recorded that \`docs/engineering/MEDIALAB_REPOSITORY_AUDIT.md\` is absent on the inspected branch; performed direct source-tree review instead.
+- Changed \`python -m lecture doctor\` to preflight without downloading Whisper/face/denoiser models by default; \`--download-models\` is explicit opt-in.
+- Windows setup installs CUDA libraries only when \`MEDIALAB_INSTALL_CUDA=1\`.
+- Added regression tests for no-download default and explicit opt-in; included the new module/test in Makefile lint/regression gates.
+- Added the Phase 4A branch to CI pull-request target filters for stacked Phase 4B validation.
+
+### Verified baseline and pending work
+
+Phase 4A CI run \`48749534886\`: **3,164 passed, 17 skipped, 14 subtests passed**; compile, Ruff, Mypy, Remotion TypeScript, focused regression and full suite succeeded. Skips include opt-in HyperFrames/live API tests and four stock-source tests missing optional \`bs4\`.
+
+The Phase 4B delta has not yet received its own CI result at this entry. No Windows RTX 4060 real render, Whisper/Piper listening test or human watch-through is claimed. Workflows remain Beta/Prototype until Level 4 acceptance evidence exists.
+
+See \`PHASE_4B_SYSTEM_INTEGRATION.md\`, \`PRODUCTION_READINESS.md\`, \`KNOWN_LIMITATIONS.md\`, \`../USER_GUIDE_BHT.md\` and \`FINAL_TEST_REPORT.md\`.
