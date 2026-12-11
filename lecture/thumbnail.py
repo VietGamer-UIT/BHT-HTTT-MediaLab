@@ -109,8 +109,13 @@ def choose_thumbnail_candidates(
     start = max(0.0, intro_seconds + 1.0)
     end = max(start, duration - max(0.0, outro_seconds) - 1.0)
     sample_duration = end - start
+    fallback_time = min(max(duration * 0.5, 0.0), max(0.0, duration - 0.1))
     if sample_duration < 0.5:
-        raise RuntimeError("Không còn cảnh đủ dài ngoài intro/outro để chọn thumbnail.")
+        return [{
+            "time": round(fallback_time, 2), "score": 0.0, "fallback": True,
+            "reason": "Không còn cảnh đủ dài ngoài intro/outro; chọn frame giữa video để con người duyệt.",
+            "review_status": "pending", "approved": False,
+        }]
 
     scale_filter = "scale=w='min(640,iw)':h=-2:flags=lanczos"
     filters = f"fps=1/{sample_every},{scale_filter}"
@@ -124,7 +129,11 @@ def choose_thumbnail_candidates(
     )
     if completed.returncode != 0:
         error = completed.stderr.decode("utf-8", errors="replace")[-1000:]
-        raise RuntimeError("Không trích được frame để chọn thumbnail: " + error)
+        return [{
+            "time": round(fallback_time, 2), "score": 0.0, "fallback": True,
+            "reason": "FFmpeg không trích được frame ứng viên: " + (error or "unknown error"),
+            "review_status": "pending", "approved": False,
+        }]
 
     frames = _decode_mjpeg_frames(completed.stdout)
     ranked: list[dict[str, Any]] = []
@@ -134,7 +143,17 @@ def choose_thumbnail_candidates(
             ranked.append({
                 "time": round(start + index * sample_every, 2),
                 "score": score,
+                "fallback": False,
+                "review_status": "pending",
+                "approved": False,
             })
+
+    if not ranked:
+        return [{
+            "time": round(fallback_time, 2), "score": 0.0, "fallback": True,
+            "reason": "Không frame nào vượt ngưỡng exposure/contrast/sharpness; frame dự phòng cần người duyệt.",
+            "review_status": "pending", "approved": False,
+        }]
 
     selected: list[dict[str, Any]] = []
     for item in sorted(ranked, key=lambda row: row["score"], reverse=True):
@@ -146,7 +165,13 @@ def choose_thumbnail_candidates(
 
 
 def extract_thumbnail(video: Path, timestamp: float, output: Path) -> Path:
-    """Export an untouched video frame; no title panel, rectangle, logo or text overlay."""
+    """Export an untouched, verified frame; no title panel, logo or text overlay."""
+    timestamp = float(timestamp)
+    if not math.isfinite(timestamp) or timestamp < 0:
+        raise ValueError("Thumbnail timestamp must be finite and non-negative.")
+    duration = _probe_duration(Path(video))
+    if timestamp >= duration:
+        raise ValueError("Thumbnail timestamp exceeds the source duration.")
     output.parent.mkdir(parents=True, exist_ok=True)
     completed = subprocess.run(
         [
@@ -156,5 +181,15 @@ def extract_thumbnail(video: Path, timestamp: float, output: Path) -> Path:
         capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
     if completed.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
+        output.unlink(missing_ok=True)
         raise RuntimeError("Không trích xuất được frame thumbnail: " + (completed.stderr[-1000:] or "không có thông tin lỗi"))
+    try:
+        with Image.open(output) as image:
+            image.verify()
+        with Image.open(output) as image:
+            if image.width < 16 or image.height < 16:
+                raise ValueError("Thumbnail dimensions are too small.")
+    except (OSError, ValueError) as exc:
+        output.unlink(missing_ok=True)
+        raise RuntimeError(f"Thumbnail image is corrupt or invalid: {exc}") from exc
     return output
