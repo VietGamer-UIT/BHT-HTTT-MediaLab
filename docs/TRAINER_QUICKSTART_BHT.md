@@ -1,6 +1,6 @@
 # BHT — Hướng dẫn ghi hình dành cho Trainer
 
-**Dành cho:** thành viên Ban Học tập, không cần biết Git, Python hay terminal.  
+**Dành cho:** thành viên Ban Học tập, không cần biết Git, Python hay terminal.
 **Mục tiêu:** bàn giao video nguồn rõ ràng để Ban Truyền thông hậu kỳ mà không mất nội dung học thuật.
 
 > Tài liệu này mô tả quy trình Phase 5 candidate. Các tính năng mới chỉ có trên nhánh/PR Phase 5 cho đến khi được duyệt và merge vào `main`. Không dùng bản candidate để phát hành video công khai khi chưa có sign-off pilot.
