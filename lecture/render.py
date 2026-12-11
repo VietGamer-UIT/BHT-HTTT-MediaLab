@@ -164,9 +164,12 @@ def _render_part(
     if not output.is_file():
         output.parent.mkdir(parents=True, exist_ok=True)
         partial = output.with_suffix(".part.mp4")
-        ffmpeg(*inputs, "-filter_complex", graph, "-map", "[v]", "-frames:v", frames, *_encode(codec), partial)
-        _check_frames(partial, frames)
-        partial.replace(output)
+        try:
+            ffmpeg(*inputs, "-filter_complex", graph, "-map", "[v]", "-frames:v", frames, *_encode(codec), partial)
+            _check_frames(partial, frames)
+            partial.replace(output)
+        finally:
+            partial.unlink(missing_ok=True)
     return output
 
 
@@ -191,9 +194,13 @@ def _card_part(project: Project, kind: str, brand: dict[str, Any], size: tuple[i
     if not output.is_file():
         output.parent.mkdir(parents=True, exist_ok=True)
         partial = output.with_suffix(".part.mp4")
-        ffmpeg("-i", card, "-vf", f"fps={FPS},{_finish(*size)},tpad=stop_mode=clone:stop_duration=2",
-               "-frames:v", frames, *_encode(codec), partial)
-        partial.replace(output)
+        try:
+            ffmpeg("-i", card, "-vf", f"fps={FPS},{_finish(*size)},tpad=stop_mode=clone:stop_duration=2",
+                   "-frames:v", frames, *_encode(codec), partial)
+            _check_frames(partial, frames)
+            partial.replace(output)
+        finally:
+            partial.unlink(missing_ok=True)
     return output, frames
 
 
@@ -356,9 +363,12 @@ def render(project: Project, log: Log, *, _brand_loader=None) -> None:
     final = project.renders / "final.mp4"
     partial = final.with_suffix(".part.mp4")
     log("Ghép file")
-    ffmpeg("-f", "concat", "-safe", "0", "-i", listing, "-i", sound, "-map", "0:v", "-map", "1:a",
-           "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", partial)
-    partial.replace(final)
+    try:
+        ffmpeg("-f", "concat", "-safe", "0", "-i", listing, "-i", sound, "-map", "0:v", "-map", "1:a",
+               "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", partial)
+        partial.replace(final)
+    finally:
+        partial.unlink(missing_ok=True)
     for stale in set((project.work / "parts").glob("*.mp4")) - set(files):
         stale.unlink()
     offset = cards.get("intro", 0) / FPS
