@@ -61,7 +61,7 @@ Manifest phải gọi timing là model_estimated trừ khi người dùng đã t
 ## Render và QA
 
 - Dùng BHT brand YAML làm nguồn một sự thật; không hardcode logo/colors ở skill.
-- Không đổi output profile khi chưa có review.
+- Auto profile cân nhắc thời lượng; nếu landscape và portrait hòa thời lượng thì ưu tiên landscape để bảo toàn slide/screen recording. Không đổi output profile khi chưa có review.
 - BGM có gain giới hạn, limiter và rights attestation; không tải nhạc.
 - Kiểm tra FFprobe streams/duration/resolution/FPS/audio, SRT timestamps, speech coverage, black/corrupt frames, thumbnail fallback và package checksums.
 - QA pass không thay thế watch-through của con người.
