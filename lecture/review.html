@@ -78,7 +78,7 @@ const VIEWS={
   },
 
  async ingest(){
-  const d={type:"board",logo:"top-center",output_ratio:"auto",cards:true,pace:"full",hide:false,consent:false,...await api("/api/data/options")},i=S.source,set=()=>later("options",d);set();
+  const d={type:"board",logo:"top-center",output_ratio:"auto",cards:true,pace:"full",hide:false,consent:false,music_track_id:"",music_gain_db:-24,music_rights_confirmed:false,...await api("/api/data/options")},i=S.source,set=()=>later("options",d);set();
   const script=i.documents?.length?await api("/api/data/script"):{documents:[]};
   const scriptPanel=script.documents?.length?h("details",{className:"field"},
     h("summary",{},`Đã đọc ${script.documents.length} tài liệu kịch bản`),
@@ -105,6 +105,19 @@ const VIEWS={
   const pick=(key,title,options,note,then)=>h("div",{className:"field"},h("label",{},title),note&&h("p",{className:"soft"},note),...options.map(([v,t,s])=>h("label",{className:"row"},h("input",{type:"radio",name:key,checked:d[key]===v,onchange(){d[key]=v;then&&then();set()}}),h("span",{},t,s&&h("br"),s&&h("span",{className:"soft"},s)))));
   const logo=h("select",{style:box,"aria-label":"Vị trí logo",onchange(e){d.logo=e.target.value;set()}},...Object.entries({"":"Không chèn logo","top-center":"Logo chính giữa phía trên","top-right":"Logo ở góc phải trên","top-left":"Logo ở góc trái trên","bottom-right":"Logo ở góc phải dưới","bottom-left":"Logo ở góc trái dưới"}).map(([v,t])=>h("option",{value:v},t)));
   const brand=()=>{logo.value=d.logo};brand();
+  const music=h("select",{style:box,"aria-label":"Nhạc nền",onchange(e){d.music_track_id=e.target.value||"";d.music_rights_confirmed=false;set()}},
+    h("option",{value:""},"Không thêm nhạc nền"),
+    ...(i.audio_assets||[]).map(x=>h("option",{value:x.id},x.name+" · "+span(x.seconds)))
+  );
+  music.value=d.music_track_id||"";
+  const musicPanel=h("div",{className:"field"},
+    h("label",{},"Nhạc nền (tùy chọn, file có sẵn trong thư mục nguồn)"),
+    h("p",{className:"soft"},"MediaLab không tải nhạc từ Internet. Chỉ chọn nhạc do BHT cung cấp hoặc bạn có quyền sử dụng."),
+    music,
+    h("label",{className:"row"},h("span",{},"Mức nhạc nền (dB)"),h("input",{type:"range",min:-36,max:-12,step:1,value:d.music_gain_db??-24,oninput(e){d.music_gain_db=Number(e.target.value);set()}}),h("span",{className:"num"},String(d.music_gain_db??-24)+" dB")),
+    h("label",{className:"row"},h("input",{type:"checkbox",checked:d.music_rights_confirmed,onchange(e){d.music_rights_confirmed=e.target.checked;set()}}),h("span",{},"Tôi xác nhận BHT có quyền sử dụng và đăng file nhạc này.")),
+    d.music_track_id&&!d.music_rights_confirmed&&h("p",{className:"note"},"Chưa thể duyệt ingest khi chưa xác nhận quyền sử dụng nhạc.")
+  );
   return[h("h2",{},"Bạn cần video như thế nào?"),
    pick("type","Đây là loại video nào?",[["board","Sinh viên đứng trình bày trước bảng"],["paper","Sinh viên viết lời giải trên giấy"],["slides","Ghi màn hình / trình chiếu slide","Không có webcam vẫn xử lý được; ưu tiên giữ chữ và biểu đồ rõ nét."],["other","Video đời thường, hoạt động CLB hoặc loại khác"]],"",()=>{d.logo=d.type==="slides"?"":"top-center";brand()}),
    pick("output_ratio","Tỷ lệ video đầu ra",[["auto","Tự nhận diện theo footage","Video dọc giữ dọc, video slide ngang giữ ngang."],["vertical","Dọc 9:16","TikTok, Reels, Shorts."],["landscape","Ngang 16:9","Bài giảng, YouTube và screen recording."],["square","Vuông 1:1","Bài đăng feed."]],"Logo được đặt trong safe zone phía trên; kiểm tra lại khi hình có nội dung sát mép."),
@@ -112,6 +125,7 @@ const VIEWS={
    h("div",{className:"field"},h("label",{},"Nhận diện Ban Học tập"),h("p",{className:"soft"},"Intro và outro chính thức luôn được thêm vào video. Logo góc video có thể chọn vị trí; slide mặc định không chèn thêm logo."),h("div",{className:"bar"},logo)),
    scriptPanel,
    i.items&&(i.items.length>1||i.skipped.length>0)&&h("div",{},h("h3",{},"Nguồn media và thứ tự ghép"),h("p",{className:"soft"},"File nghi là bản export/clip đã xuất được tắt mặc định để tránh ghép lồng. Xem từng thumbnail, bật lại file nguồn bị nhận nhầm và kiểm tra thứ tự trước khi duyệt."),...i.skipped.map(x=>h("p",{className:"note"},"Bỏ qua "+x)),files),h("p",{className:"num"},`${span(i.duration)}, ${i.width}×${i.height}, ${(i.size_bytes/1e9).toFixed(2)} GB`),
+   musicPanel,
    h("div",{className:"field"},h("label",{},"Thuật ngữ và tên riêng trong buổi học"),h("p",{className:"soft"},"Glossary MediaLab giữ cách viết chuẩn cho thuật ngữ dựng phim và công nghệ. Bạn có thể thêm tên môn học, tên riêng hoặc thuật ngữ đặc thù; không cần nhập lại các từ phổ biến như B-roll, jump cut, source footage."),h("input",{type:"text",value:d.terms||"",maxLength:500,oninput(e){d.terms=e.target.value;set()}})),
    h("h3",{},"Riêng tư"),h("label",{className:"row"},h("input",{type:"checkbox",checked:d.hide,onchange(e){d.hide=e.target.checked;set()}}),h("span",{},"Che người tham gia",h("br"),h("span",{className:"soft"},"Mặc định giữ nguyên khung hình. Bật để máy đề xuất ô che khuôn mặt và cho bạn vẽ thêm ô che tên."))),
    h("h3",{},"Quyền đăng"),h("label",{className:"row"},h("input",{type:"checkbox",checked:d.consent,onchange(e){d.consent=e.target.checked;set()}}),h("span",{},"Người trình bày và những người có thể nhận diện trong video đã đồng ý cho đăng công khai.")),
