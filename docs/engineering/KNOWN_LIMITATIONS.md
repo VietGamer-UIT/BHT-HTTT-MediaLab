@@ -34,7 +34,7 @@
 - Machine QA `needs_review` is not academic correctness or publish approval.
 
 ## Integration/governance
-- `docs/engineering/MEDIALAB_REPOSITORY_AUDIT.md` is absent on the inspected branch; Phase 4B records a source-tree review instead.
+- the repository audit document (not present on the inspected branch) is absent on the inspected branch; Phase 4B records a source-tree review instead.
 - Phase 2/3/4A exist as separate branches/PRs and are not all merged to `main`; respect stacked PR bases.
 - YAML stability labels are metadata, not acceptance evidence.
 - Phase 4A full CI skipped opt-in HyperFrames QA/render and live API tests; four stock-source adapter tests lacked optional `bs4`.
