@@ -191,6 +191,13 @@ def _piece(project: Project, item: dict[str, Any], size: tuple[int, int], codec:
 
 
 
+def can_passthrough(item: dict[str, Any], size: tuple[int, int]) -> bool:
+    """A source can bypass normalization only when its canvas matches the chosen profile."""
+    width, height = size
+    expected = "square" if width == height else "portrait" if height > width else "landscape"
+    return item.get("orientation") == expected
+
+
 def output_size(
     items: list[dict[str, Any]],
     ratio: str = "auto",
@@ -258,7 +265,10 @@ def join(project: Project, log: Log) -> None:
     key = hashlib.sha256(json.dumps([camera, profile, size, [[i["path"], i["mtime"], i["bytes"]] for i in items]]).encode()).hexdigest()[:16]
     final = project.dir / "join" / "joined.mp4"
     # A lone screen recording is used as-is only when the user selected automatic sizing.
-    alone = not camera and profile == "auto" and len(items) == 1 and items[0]["sound"] and not items[0]["hdr"]
+    alone = (
+        not camera and profile == "auto" and len(items) == 1
+        and items[0]["sound"] and not items[0]["hdr"] and can_passthrough(items[0], size)
+    )
     if source.get("key") == key and (alone or final.is_file()):
         return
     # A new order moves every timestamp, so nothing measured before is valid.
