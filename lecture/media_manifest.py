@@ -130,16 +130,19 @@ def record_stage(
         clip_checks = project.load("clip_qa", {}).get("checks", [])
         checks.extend(clip_checks)
         problems.extend(item["text"] for item in clip_checks if not item.get("ok") and item.get("text") not in problems)
-        manifest["qa"] = {
-            "status": (
-                "failed" if status == "failed"
-                else "passed" if checks and all(check.get("ok") is True for check in checks) and not problems
-                else "needs_review" if checks or problems else "not_run"
-            ),
-            "checks": checks,
-            "problems": problems,
-            "checked_at": now,
-        }
+        manifest["qa"] = (
+            {"status": "not_run", "checks": [], "problems": [], "updated_at": now}
+            if status == "in_progress" else {
+                "status": (
+                    "failed" if status == "failed"
+                    else "passed" if checks and all(check.get("ok") is True for check in checks) and not problems
+                    else "needs_review" if checks or problems else "not_run"
+                ),
+                "checks": checks,
+                "problems": problems,
+                "checked_at": now,
+            }
+        )
         rendering["artifacts"] = [
             item for item in manifest["artifacts"]
             if item["type"] in {"rendered_video", "subtitle_srt", "render_report", "subtitle_cues"}
@@ -165,16 +168,19 @@ def record_stage(
             item["text"] for item in clip_checks
             if not item.get("ok") and item.get("text") not in problems
         )
-        manifest["qa"] = {
-            "status": (
-                "failed" if status == "failed"
-                else "passed" if checks and all(check.get("ok") is True for check in checks) and not problems
-                else "needs_review" if checks or problems else "not_run"
-            ),
-            "checks": checks,
-            "problems": problems,
-            "checked_at": now,
-        }
+        manifest["qa"] = (
+            {"status": "not_run", "checks": [], "problems": [], "updated_at": now}
+            if status == "in_progress" else {
+                "status": (
+                    "failed" if status == "failed"
+                    else "passed" if checks and all(check.get("ok") is True for check in checks) and not problems
+                    else "needs_review" if checks or problems else "not_run"
+                ),
+                "checks": checks,
+                "problems": problems,
+                "checked_at": now,
+            }
+        )
         for relative, kind in (
             ("renders/package/video.mp4", "package_video"),
             ("renders/package/video.srt", "package_subtitles"),
