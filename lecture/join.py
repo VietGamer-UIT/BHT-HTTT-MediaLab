@@ -288,8 +288,12 @@ def join(project: Project, log: Log) -> None:
         raise ValueError("Voiceover chưa có trong inventory hoặc chưa xác nhận quyền sử dụng.")
     if voice_id and voice_id == options.get("music_track_id"):
         raise ValueError("Một file audio không thể đồng thời là voiceover và nhạc nền.")
+    voice_signature = (
+        [voice_id, voice_asset.get("mtime_ns"), voice_asset.get("bytes"), voice_asset.get("fingerprint")]
+        if voice_asset else None
+    )
     key = hashlib.sha256(json.dumps([
-        camera, profile, size, voice_id,
+        camera, profile, size, voice_signature,
         [[i["path"], i["mtime"], i["bytes"]] for i in items],
     ]).encode()).hexdigest()[:16]
     final = project.dir / "join" / "joined.mp4"
