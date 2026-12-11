@@ -47,7 +47,7 @@ $env:MEDIALAB_INSTALL_CUDA = "1"
 .\\setup.cmd
 ```
 
-GPU có mặt không bảo đảm CUDA/NVENC chạy. Không có model thì có thể ingest/inspect, dùng transcript/SRT/audio có sẵn hoặc silent Explainer; automated transcription/local Piper cần model tương ứng. Không có cloud/English/paid fallback tự động.
+GPU có mặt không bảo đảm CUDA/NVENC chạy. Không có model thì có thể ingest/inspect qua media foundation và chạy BHT Explainer với lesson/audio có sẵn hoặc silent. Workflow `python -m lecture edit/run` hiện cần Whisper local ở bước analyze; không thể hoàn tất video-edit job nếu chưa cài model. Local Piper cũng cần voice/model riêng. Không có cloud/English/paid fallback tự động.
 
 ## 3. Talking-head
 
