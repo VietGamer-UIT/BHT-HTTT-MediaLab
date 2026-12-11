@@ -180,12 +180,23 @@ def clean(project: Project, name: str, data: dict[str, Any], *, reviewed: bool =
                   "pace": "tight" if data.get("pace") == "tight" else "full",
                   "hide": data.get("hide") is True, "consent": data.get("consent") is True,
                   "terms": str(data.get("terms", ""))[:500]}
+        audio_assets = {item["id"]: item for item in project.load("source").get("audio_assets", [])}
+        voice_id = str(data.get("voice_track_id") or "").strip()
+        voice_asset = audio_assets.get(voice_id) if voice_id else None
+        if voice_id:
+            if voice_asset is None:
+                raise ValueError("Không tìm thấy file voiceover đã chọn. Hãy tải lại danh sách nguồn.")
+            if data.get("voice_rights_confirmed") is not True:
+                raise ValueError("Cần xác nhận bạn có quyền sử dụng file voiceover này.")
+            if not Path(voice_asset["path"]).is_file():
+                raise ValueError("File voiceover không còn tồn tại trong thư mục nguồn.")
         music_id = str(data.get("music_track_id") or "").strip()
         if music_id:
-            audio_assets = {item["id"]: item for item in project.load("source").get("audio_assets", [])}
             asset = audio_assets.get(music_id)
             if asset is None:
                 raise ValueError("Không tìm thấy file nhạc nền đã chọn. Hãy tải lại danh sách nguồn.")
+            if music_id == voice_id:
+                raise ValueError("Một file audio không thể đồng thời là voiceover và nhạc nền.")
             if data.get("music_rights_confirmed") is not True:
                 raise ValueError("Cần xác nhận bạn có quyền sử dụng file nhạc nền này.")
             try:
@@ -207,6 +218,10 @@ def clean(project: Project, name: str, data: dict[str, Any], *, reviewed: bool =
                 "music_gain_db": -24.0,
                 "music_rights_confirmed": False,
             })
+        result.update({
+            "voice_track_id": voice_id or None,
+            "voice_rights_confirmed": bool(voice_id and data.get("voice_rights_confirmed") is True),
+        })
         items = {i["id"] for i in project.load("source").get("items", [])}
         if items:
             order = [{"id": o["id"], "enabled": o.get("enabled") is not False} for o in data.get("order") or []]
