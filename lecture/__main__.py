@@ -18,7 +18,7 @@ def doctor(profile: str | None = None) -> int:
     from lecture.resource_profile import resolve_profile
     from lecture.render import encoder
     from lib.branding import load_brand, render_card
-    from lib.models import cuda_usable, denoiser, face_model, models_dir, whisper_model
+    from lib.models import cuda_usable, denoiser, models_dir, whisper_model
 
     selected = resolve_profile(profile)
     failed = 0
@@ -27,7 +27,7 @@ def doctor(profile: str | None = None) -> int:
         ("FFmpeg", lambda: f"mã hóa bằng {encoder()[1]}"),
         ("Model phiên âm", lambda: f"{whisper_model(selected.whisper_size)} ({'GPU' if selected.device == 'auto' and cuda_usable() else 'CPU'})"),
         ("Bộ lọc ồn", lambda: denoiser() or "bộ lọc của FFmpeg"),
-        ("Model nhận diện mặt", face_model),
+        ("Privacy masking", lambda: "chỉ nạp model khi người dùng bật hide"),
         ("Brand", lambda: str(render_card("watermark", brand, 160, 160)) if (brand := load_brand()) else "tắt"),
         ("Ổ đĩa", lambda: f"còn {shutil.disk_usage('.').free / 1e9:.0f} GB, model ở {models_dir()}"),
     ]
