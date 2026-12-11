@@ -59,7 +59,8 @@ def lesson_fixture(*, review_status: str = "draft") -> dict:
                 "visual_cues": [
                     {
                         "type": "title",
-                        "description": "Giới thiệu mục tiêu bài học.",
+                        "description": "Giới thiệu mục tiêu bài học có một nhận định cần rà soát.",
+                        "fact_refs": ["fact-open"],
                     },
                     {
                         "type": "chart",
