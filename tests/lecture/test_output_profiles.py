@@ -44,4 +44,22 @@ def test_image_only_sources_can_select_a_duration_weighted_canvas():
         {"kind": "image", "orientation": "portrait", "seconds": 5},
         {"kind": "image", "orientation": "landscape", "seconds": 5},
     ]
-    assert output_size(images, "auto") == (1080, 1920)
+    assert output_size(images, "auto") == (1920, 1080)
+
+
+def test_auto_output_profile_prefers_landscape_for_equal_orientation_durations():
+    portrait_landscape = [
+        {"kind": "video", "orientation": "portrait", "seconds": 60},
+        {"kind": "video", "orientation": "landscape", "seconds": 60},
+    ]
+    landscape_square = [
+        {"kind": "video", "orientation": "landscape", "seconds": 60},
+        {"kind": "video", "orientation": "square", "seconds": 60},
+    ]
+    portrait_square = [
+        {"kind": "video", "orientation": "portrait", "seconds": 60},
+        {"kind": "video", "orientation": "square", "seconds": 60},
+    ]
+    assert output_size(portrait_landscape, "auto") == (1920, 1080)
+    assert output_size(landscape_square, "auto") == (1920, 1080)
+    assert output_size(portrait_square, "auto") == (1080, 1920)
