@@ -162,25 +162,31 @@ def _piece(project: Project, item: dict[str, Any], size: tuple[int, int], codec:
     if not picture.is_file():
         source = ["-loop", "1", "-framerate", FPS] if item["kind"] == "image" else []
         partial = picture.with_suffix(".part.mp4")
-        ffmpeg(*source, "-i", item["path"], "-map", "0:v:0", "-vf",
-               f"fps={FPS}:start_time=0,{HDR if item['hdr'] else ''}{look}{_finish(*size)},tpad=stop_mode=clone:stop_duration=10",
-               "-frames:v", frames, *_encode(codec), partial)
-        _check_frames(partial, frames)
-        partial.replace(picture)
+        try:
+            ffmpeg(*source, "-i", item["path"], "-map", "0:v:0", "-vf",
+                   f"fps={FPS}:start_time=0,{HDR if item['hdr'] else ''}{look}{_finish(*size)},tpad=stop_mode=clone:stop_duration=10",
+                   "-frames:v", frames, *_encode(codec), partial)
+            _check_frames(partial, frames)
+            partial.replace(picture)
+        finally:
+            partial.unlink(missing_ok=True)
     if not sound.is_file():
         partial = sound.with_suffix(".part.wav")
+        raw = sound.with_suffix(".raw.wav")
         out = ["-ac", "1", "-ar", RATE, "-c:a", "pcm_s16le"]
-        if item["sound"]:
-            raw = sound.with_suffix(".raw.wav")
-            clean_voice(Path(item["path"]), raw)
-            # Every microphone ends at the same speech level; silence stays silent.
-            speech = float(np.percentile(loudness(raw), 90))
-            gain = min(30.0, max(-12.0, -20 - speech)) if speech > -65 else 0.0
-            ffmpeg("-i", raw, "-af", f"volume={gain:.1f}dB,alimiter=limit=0.85:level=0,apad=whole_len={frames * RATE // FPS}", *out, partial)
-            raw.unlink()
-        else:
-            ffmpeg("-f", "lavfi", "-i", f"anullsrc=r={RATE}:cl=mono", "-t", item["seconds"] + 0.1, *out, partial)
-        partial.replace(sound)
+        try:
+            if item["sound"]:
+                clean_voice(Path(item["path"]), raw)
+                # Every microphone ends at the same speech level; silence stays silent.
+                speech = float(np.percentile(loudness(raw), 90))
+                gain = min(30.0, max(-12.0, -20 - speech)) if speech > -65 else 0.0
+                ffmpeg("-i", raw, "-af", f"volume={gain:.1f}dB,alimiter=limit=0.85:level=0,apad=whole_len={frames * RATE // FPS}", *out, partial)
+            else:
+                ffmpeg("-f", "lavfi", "-i", f"anullsrc=r={RATE}:cl=mono", "-t", item["seconds"] + 0.1, *out, partial)
+            partial.replace(sound)
+        finally:
+            partial.unlink(missing_ok=True)
+            raw.unlink(missing_ok=True)
     return picture, sound, frames
 
 
