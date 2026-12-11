@@ -96,10 +96,14 @@ def inspect_input(value: str | Path, *, timeout: float = 20.0) -> dict[str, Any]
             audio = [s for s in streams if s.get("codec_type") == "audio"]
             fmt = data.get("format") or {}
             duration_raw = fmt.get("duration")
-            duration = float(duration_raw) if duration_raw not in (None, "N/A") else None
-            if duration is not None and (not math.isfinite(duration) or duration <= 0):
-                record["warnings"].append("Duration is missing or invalid.")
+            try:
+                duration = float(duration_raw) if duration_raw not in (None, "N/A") else None
+            except (TypeError, ValueError):
                 duration = None
+            if duration is not None and (not math.isfinite(duration) or duration <= 0):
+                duration = None
+            if duration is None:
+                record["warnings"].append("Duration is missing or invalid.")
             record["metadata"] = {
                 "duration_seconds": duration,
                 "video_streams": len(video), "audio_streams": len(audio),
