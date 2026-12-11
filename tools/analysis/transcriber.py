@@ -57,6 +57,7 @@ class Transcriber(BaseTool):
         "required": ["input_path"],
         "properties": {
             "input_path": {"type": "string", "description": "Path to audio or video file"},
+            "model_path": {"type": "string", "description": "Optional local faster-whisper model directory"},
             "model_size": {
                 "type": "string",
                 "enum": ["tiny", "base", "small", "medium", "large-v2", "large-v3", "large-v3-turbo"],
@@ -90,7 +91,7 @@ class Transcriber(BaseTool):
 
     retry_policy = RetryPolicy(max_retries=1, retryable_errors=["MemoryError"])
     resume_support = ResumeSupport.FROM_START
-    idempotency_key_fields = ["input_path", "model_size", "language"]
+    idempotency_key_fields = ["input_path", "model_size", "model_path", "language"]
     side_effects = ["writes transcript JSON to output_dir"]
     fallback = None
     user_visible_verification = [
@@ -119,6 +120,7 @@ class Transcriber(BaseTool):
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
         input_path = Path(inputs["input_path"])
         model_size = inputs.get("model_size", "base")
+        model_path = str(inputs.get("model_path") or model_size)
         language = inputs.get("language")
         diarize = inputs.get("diarize", False)
         output_dir = Path(inputs.get("output_dir", input_path.parent))
@@ -166,7 +168,7 @@ class Transcriber(BaseTool):
 
         def _transcribe_on(selected_device: str, selected_compute_type: str):
             model = WhisperModel(
-                model_size,
+                model_path,
                 device=selected_device,
                 compute_type=selected_compute_type,
                 cpu_threads=cpu_threads,
@@ -237,6 +239,7 @@ class Transcriber(BaseTool):
             "language": detected_language,
             "duration_seconds": round(duration, 3),
             "model_size": model_size,
+            "model_path": model_path if Path(model_path).is_absolute() else None,
             "device": device,
             "compute_type": compute_type,
             "gpu_fallback_reason": gpu_fallback_reason,
