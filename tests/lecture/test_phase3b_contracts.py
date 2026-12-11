@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+import wave
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -20,7 +21,33 @@ from lecture.__main__ import apply_workflow
 from lecture.media_manifest import record_stage
 from lecture.project import keeps_from_cuts, run
 from lecture.stages import clean
+from lecture.verify import audio_peak_stats
 from lecture.thumbnail import choose_thumbnail_candidates, extract_thumbnail
+
+
+def test_audio_peak_stats_identifies_near_full_scale_samples_without_loading_whole_file(tmp_path):
+    quiet_path = tmp_path / "quiet.wav"
+    with wave.open(str(quiet_path), "wb") as output:
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(16000)
+        output.writeframes(np.zeros(16000, dtype="<i2").tobytes())
+
+    peak, clipped_ratio = audio_peak_stats(quiet_path)
+    assert peak == -120.0
+    assert clipped_ratio == 0.0
+
+    clipped_path = tmp_path / "clipped.wav"
+    samples = np.array([0, 1000, 32767, -32768, 12000], dtype="<i2")
+    with wave.open(str(clipped_path), "wb") as output:
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(16000)
+        output.writeframes(samples.tobytes())
+
+    peak, clipped_ratio = audio_peak_stats(clipped_path)
+    assert peak == pytest.approx(0.0, abs=0.001)
+    assert clipped_ratio == pytest.approx(0.4)
 
 
 def test_edit_proposal_has_evidence_and_human_review_state():
