@@ -83,7 +83,11 @@ def advance(project: Project, log: Log) -> str | None:
     from lecture.media_manifest import record_stage
 
     while stage := current(project):
-        if stage == "cuts" and project.load("options", {}).get("workflow") == "clip_factory":
+        if (
+            stage == "cuts"
+            and project.status(stage) not in {"completed", "awaiting_human"}
+            and project.load("options", {}).get("workflow") == "clip_factory"
+        ):
             project.save("cuts", {"cuts": []})
             project.mark(stage, "completed", approved=True)
             record_stage(project, stage, "completed", details={
