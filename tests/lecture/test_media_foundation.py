@@ -300,3 +300,18 @@ def test_video_container_without_video_stream_is_reported(tmp_path):
     assert result["metadata"]["video_streams"] == 0
     assert result["metadata"]["audio_streams"] == 1
     assert any("No video stream" in warning for warning in result["warnings"])
+
+
+
+def test_artifact_path_rejects_symlink_escape(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    job = tmp_path / "job"
+    job.mkdir()
+    link = job / "linked"
+    try:
+        link.symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable on this platform")
+    with pytest.raises(ValueError):
+        safe_artifact_path(job, "linked/escape.txt")
