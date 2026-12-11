@@ -169,11 +169,21 @@ def render_clips(project: Project, log: Log) -> None:
         ass = project.work / f"{clip['id']}.ass"
         _ass(ass, (1080, 1920), {"Title": (72, colors["accent"], 2, 1390), "Sub": (60, colors["text"], 8, 1250)}, events)
         output = folder / f"{clip['id']}.mp4"
+        partial = output.with_suffix(".part.mp4")
         # Run inside the folder: drive letters cannot be escaped reliably in the ass filter.
-        ffmpeg("-ss", clip["start"], "-t", f"{length:.2f}", "-i", project.renders / "final.mp4", "-vf",
-               f"scale=1080:-2,pad=1080:1920:0:580:color={colors['background'].replace('#', '0x')},ass={ass.name},format=yuv420p",
-               "-af", f"afade=t=in:d=0.1,afade=t=out:st={length - 0.2:.2f}:d=0.2", *codec, "-c:a", "aac", "-b:a", "160k",
-               "-movflags", "+faststart", output, cwd=project.work)
+        try:
+            ffmpeg("-ss", clip["start"], "-t", f"{length:.2f}", "-i", project.renders / "final.mp4", "-vf",
+                   f"scale=1080:-2,pad=1080:1920:0:580:color={colors['background'].replace('#', '0x')},ass={ass.name},format=yuv420p",
+                   "-af", f"afade=t=in:d=0.1,afade=t=out:st={length - 0.2:.2f}:d=0.2", *codec, "-c:a", "aac", "-b:a", "160k",
+                   "-movflags", "+faststart", partial, cwd=project.work)
+            partial.replace(output)
+        except Exception as exc:
+            qa_checks.append({"clip_id": clip["id"], "check": "render", "ok": False,
+                              "text": f"{clip['id']}: render failed: {type(exc).__name__}: {exc}"})
+            project.save("clip_qa", {"checks": qa_checks})
+            raise
+        finally:
+            partial.unlink(missing_ok=True)
         try:
             info = probe(output)
             sync_ok = abs(info["video_duration"] - info["audio_duration"]) <= 0.15
