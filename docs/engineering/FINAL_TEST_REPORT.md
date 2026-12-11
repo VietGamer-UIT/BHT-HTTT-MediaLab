@@ -50,7 +50,7 @@ For PRs #13–#16, all workflow stages completed successfully: Python compile, c
 
 PR #17 adds no-crop Shorts framing, transcript-confidence fallback and sentence-boundary QA. Run #48805791606 completed successfully on the exact head: 3,185 passed, 17 skipped and 14 subtests passed. This confirms the CI contracts, not semantic clip quality or mobile readability.
 
-PR #20 contains the Trainer/Operator handover, pilot acceptance documentation and the stacked-PR CI base filter. Its final PR head `3938618fdaf97ef569eae59372e91c10e070b761` passed [run #48817101496](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48817101496) with **3,190 passed, 17 skipped and 14 subtests passed**. After all Phase 5 merges, integrated `main` at `8a1e37026d9be316122faf83e54052ff1388aa0d` passed [run #48822190677](${runMain}) with the same full-suite result: **3,190 passed, 17 skipped, 14 subtests passed** in 198.61 seconds. The 17 skips remain the optional/missing-fixture cases listed above; no tests failed.
+PR #20 contains the Trainer/Operator handover, pilot acceptance documentation and the stacked-PR CI base filter. Its final PR head `3938618fdaf97ef569eae59372e91c10e070b761` passed [run #48817101496](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48817101496) with **3,190 passed, 17 skipped and 14 subtests passed**. After all Phase 5 merges, integrated `main` at `8a1e37026d9be316122faf83e54052ff1388aa0d` passed [run #48822190677](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48822190677) with the same full-suite result: **3,190 passed, 17 skipped, 14 subtests passed** in 198.61 seconds. The 17 skips remain the optional/missing-fixture cases listed above; no tests failed.
 
 ## Change coverage in the candidate
 
