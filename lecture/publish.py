@@ -322,6 +322,14 @@ def build_package(project: Project, log: Log) -> Path:
             "resolution": report.get("resolution"),
             "aspect_ratio": source.get("output_ratio", "auto"),
         },
+        "subtitles": {
+            "file": "video.srt",
+            "timing_source": project.load("cues", {}).get("timing_source", "Whisper ASR word-level timestamps"),
+            "timing_status": project.load("cues", {}).get("timing_status", "estimated"),
+            "human_verified": project.load("cues", {}).get("human_verified", False),
+            "glossary_applied": project.load("cues", {}).get("glossary_applied", False),
+            "note": "ASR timestamps are estimates; verify Vietnamese diacritics, names and technical terms before publication.",
+        },
         "thumbnail": {
             "selected_time_seconds": text["thumbnail_time"],
             "selected_status": selected_thumbnail_status,

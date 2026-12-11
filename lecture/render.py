@@ -390,7 +390,15 @@ def render(project: Project, log: Log, *, _brand_loader=None) -> None:
     offset = cards.get("intro", 0) / FPS
     cues = subtitle_cues(project.load("transcript")["words"], keeps, offset)
     write_srt(cues, project.renders / "final.srt")
-    project.save("cues", {"cues": cues, "offset": offset, "keeps": keeps})
+    project.save("cues", {
+        "cues": cues,
+        "offset": offset,
+        "keeps": keeps,
+        "timing_source": "Whisper ASR word-level timestamps",
+        "timing_status": "estimated",
+        "human_verified": False,
+        "glossary_applied": True,
+    })
     project.save("report", check(project, keeps, cards, masks, log))
 
 

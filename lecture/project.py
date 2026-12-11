@@ -63,6 +63,8 @@ def probe(path: Path) -> dict[str, Any]:
         "duration": float(info["format"]["duration"]),
         "video_duration": float(video.get("duration") or info["format"]["duration"]),
         "audio_duration": float(audio.get("duration") or info["format"]["duration"]),
+        "video_start_time": float(video.get("start_time") or 0.0),
+        "audio_start_time": float(audio.get("start_time") or 0.0),
         "width": int(video["width"]),
         "height": int(video["height"]),
         "video_codec": video["codec_name"],
