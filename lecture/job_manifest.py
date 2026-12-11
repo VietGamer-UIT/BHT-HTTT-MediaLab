@@ -88,6 +88,8 @@ def save_manifest(job_dir: Path, data: dict[str, Any]) -> Path:
     validate_manifest(data)
     root = Path(job_dir).resolve()
     root.mkdir(parents=True, exist_ok=True)
+    for artifact in data.get("artifacts", []):
+        safe_artifact_path(root, artifact["path"])
     target = safe_artifact_path(root, "manifest.json")
     data["updated_at"] = datetime.now(timezone.utc).isoformat()
     fd, temp_name = tempfile.mkstemp(prefix=".manifest-", suffix=".tmp", dir=root)
