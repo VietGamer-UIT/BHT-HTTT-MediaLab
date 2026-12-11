@@ -22,19 +22,34 @@ SPEEDS = (2, 4, 8)
 FPS = 30  # every cut lands on this grid, so picture and sound stay aligned
 
 
-def run(cmd: list[str], cwd: Optional[Path] = None) -> str:
+PROCESS_TIMEOUT_SECONDS = 4 * 60 * 60
+
+
+def run(
+    cmd: list[str],
+    cwd: Optional[Path] = None,
+    *,
+    timeout: float = PROCESS_TIMEOUT_SECONDS,
+) -> str:
     cmd = [shutil.which(cmd[0]) or cmd[0], *map(str, cmd[1:])]
-    proc = subprocess.run(
-        cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-        stdin=subprocess.DEVNULL,
-    )
+    try:
+        proc = subprocess.run(
+            cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            stdin=subprocess.DEVNULL, timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError(f"{Path(cmd[0]).stem} vượt timeout {timeout:g}s; process đã bị dừng.") from exc
     if proc.returncode != 0:
         raise RuntimeError(f"{Path(cmd[0]).stem} lỗi: {(proc.stderr or proc.stdout)[-1500:]}")
     return proc.stdout
 
 
-def ffmpeg(*args: Any, cwd: Optional[Path] = None) -> None:
-    run(["ffmpeg", "-y", "-v", "error", *args], cwd=cwd)
+def ffmpeg(
+    *args: Any,
+    cwd: Optional[Path] = None,
+    timeout: float = PROCESS_TIMEOUT_SECONDS,
+) -> None:
+    run(["ffmpeg", "-y", "-v", "error", *args], cwd=cwd, timeout=timeout)
 
 
 def probe(path: Path) -> dict[str, Any]:
