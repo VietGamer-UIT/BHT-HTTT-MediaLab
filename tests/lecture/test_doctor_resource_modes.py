@@ -14,8 +14,8 @@ def _patch_doctor_dependencies(monkeypatch, tmp_path: Path) -> dict[str, list[st
     monkeypatch.setattr(lecture.render, "encoder", lambda: ["-c:v", "libx264"])
     monkeypatch.setattr(lib.branding, "load_brand", lambda: None)
     monkeypatch.setattr(lib.models, "models_dir", lambda: tmp_path)
-    monkeypatch.setattr(lib.models, "whisper_model", lambda size: calls["whisper"].append(size) or str(tmp_path / "whisper"))
-    monkeypatch.setattr(lib.models, "face_model", lambda: calls["face"].append("download") or str(tmp_path / "face.onnx"))
+    monkeypatch.setattr(lib.models, "whisper_model", lambda size, *, download=False: calls["whisper"].append(size) or str(tmp_path / "whisper"))
+    monkeypatch.setattr(lib.models, "face_model", lambda *, download=False: calls["face"].append("download") or str(tmp_path / "face.onnx"))
     monkeypatch.setattr(lib.models, "denoiser", lambda: calls["denoiser"].append("download") or str(tmp_path / "denoiser.exe"))
     monkeypatch.setattr(lib.models, "cuda_usable", lambda: False)
     return calls
