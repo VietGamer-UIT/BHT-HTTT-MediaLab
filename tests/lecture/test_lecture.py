@@ -413,3 +413,43 @@ def test_review_page_is_local_and_only_edits_the_open_gate(recording):
     assert client.post("/api/approve/ingest", content="{}", headers={"content-type": "text/plain"}).status_code == 415
     assert client.post("/api/data/cuts", json={"cuts": []}).status_code == 409
     assert client.get("/media/..%2Fproject.json").status_code == 404
+
+
+def test_cut_proposals_keep_evidence_and_mark_review_status_only_after_approval(recording):
+    proposal = {
+        "start": 2.0,
+        "end": 4.0,
+        "enabled": True,
+        "action": "cut",
+        "kind": "silence",
+        "reason": "Khoảng lặng",
+        "confidence": 0.82,
+        "proposal_action": "cut_candidate",
+        "source_evidence": {
+            "source": "audio_and_screen_activity",
+            "audio_state": "silence",
+            "window": [2.0, 4.0],
+            "screen_activity_ratio": 0.0,
+        },
+    }
+    pending = stages.clean(recording, "cuts", {"cuts": [proposal]})["cuts"][0]
+    assert pending["review_status"] == "pending"
+    assert pending["confidence"] == pytest.approx(0.82)
+    assert pending["source_evidence"]["window"] == [2.0, 4.0]
+
+    approved = stages.clean(recording, "cuts", {"cuts": [proposal]}, reviewed=True)["cuts"][0]
+    assert approved["review_status"] == "approved"
+
+    disabled = {**proposal, "enabled": False}
+    rejected = stages.clean(recording, "cuts", {"cuts": [disabled]}, reviewed=True)["cuts"][0]
+    assert rejected["review_status"] == "rejected"
+
+
+def test_cut_cleaner_rejects_invalid_confidence_and_unknown_proposal_actions(recording):
+    row = {"start": 1, "end": 2, "enabled": True, "action": "cut", "confidence": 1.5}
+    with pytest.raises(ValueError, match="Độ tin cậy"):
+        stages.clean(recording, "cuts", {"cuts": [row]})
+    row["confidence"] = 0.5
+    row["proposal_action"] = "publish"
+    with pytest.raises(ValueError, match="proposal_action"):
+        stages.clean(recording, "cuts", {"cuts": [row]})
