@@ -62,7 +62,7 @@ manifest = run_media_job(
 )
 ```
 
-Set `transcribe=True` to invoke local transcription. `transcription_timeout` and `ffprobe_timeout` bound external processes. Configure application logging at the caller; this module uses the standard `lecture` logger namespace. Python and ffprobe versions are recorded when available.
+Set `transcribe=True` to invoke local transcription. `transcription_timeout` and `ffprobe_timeout` bound external processes. Set `diarize=True` only when the optional WhisperX/pyannote environment and required `HF_TOKEN` are configured; speaker labels are never fabricated. Configure application logging at the caller; this module uses the standard `lecture` logger namespace. Python and ffprobe versions are recorded when available.
 
 ## Error handling and recovery
 
