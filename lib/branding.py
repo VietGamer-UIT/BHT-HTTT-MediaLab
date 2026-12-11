@@ -52,6 +52,41 @@ def load_brand(edit_decisions: Optional[dict[str, Any]] = None) -> Optional[dict
     return brand
 
 
+def resolve_font_family(brand: Optional[dict[str, Any]] = None) -> str:
+    """Resolve the configured brand font to an installed family with Vietnamese glyphs."""
+    active = brand or load_brand() or {}
+    stack = str(active.get("font") or "'Segoe UI', 'Be Vietnam Pro', 'Noto Sans', sans-serif")
+    candidates = [name.strip().strip("'\\\"") for name in stack.split(",") if name.strip()]
+    matcher = shutil.which("fc-match")
+    if matcher:
+        for candidate in candidates:
+            if candidate.casefold() in {"sans-serif", "serif", "monospace"}:
+                continue
+            try:
+                result = subprocess.run(
+                    [matcher, "-f", "%{family}", candidate],
+                    capture_output=True, text=True, encoding="utf-8", errors="replace",
+                    timeout=5, check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            family = result.stdout.strip().split(",")[0]
+            if result.returncode == 0 and family:
+                return family
+        return "DejaVu Sans"
+    if os.name == "nt":
+        windows_fonts = Path(os.environ.get("WINDIR", r"C:\\Windows")) / "Fonts"
+        for candidate, filename in (
+            ("Segoe UI", "segoeui.ttf"),
+            ("Be Vietnam Pro", "BeVietnamPro-Regular.ttf"),
+            ("Noto Sans", "NotoSans-Regular.ttf"),
+        ):
+            if (windows_fonts / filename).is_file():
+                return candidate
+        return "Arial"
+    return next((name for name in candidates if name.casefold() not in {"sans-serif", "serif", "monospace"}), "DejaVu Sans")
+
+
 def _run(cmd: list[str], cwd: Optional[Path] = None) -> str:
     cmd = [shutil.which(cmd[0]) or cmd[0], *cmd[1:]]
     proc = subprocess.run(
