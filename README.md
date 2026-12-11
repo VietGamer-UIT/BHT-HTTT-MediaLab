@@ -1,101 +1,98 @@
 # MediaLab
 
-MediaLab là bộ công cụ hậu kỳ video phục vụ Ban Học tập – Khoa Hệ thống Thông tin, UIT. Giai đoạn sử dụng đầu tiên dành cho thành viên Ban Truyền thông: nhận video do Trainer bàn giao, rà soát nội dung, biên tập, xuất bản nháp và đóng gói file.
+MediaLab là bộ công cụ hỗ trợ Ban Học tập – Khoa Hệ thống Thông tin, Trường Đại học Công nghệ Thông tin làm video. Trước mắt, thành viên Ban Truyền thông dùng chương trình để nhận tư liệu từ người giảng, biên tập, kiểm tra và đóng gói video.
 
-Repository: https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab
+**Tình trạng:** bản thử nghiệm nội bộ. Phase 5 đã có trong nhánh `main`, nhưng MediaLab chưa được chạy thử đầy đủ trên máy Windows của các thành viên và chưa có bài giảng thật được BHT cho phép sử dụng để nghiệm thu.
 
-**Trạng thái:** Beta / pilot nội bộ có kiểm soát. Phase 5 đã được tích hợp vào `main`; hệ thống chưa được nghiệm thu trên nhiều máy Windows và chưa có xác nhận chất lượng từ một đợt pilot đầy đủ.
-
-## MediaLab hiện có những workflow nào?
+## MediaLab hiện làm được gì?
 
 ### 1. Biên tập video có sẵn — `lecture-edit`
 
-Đây là workflow nên dùng trước. Operator đưa một video hoặc thư mục source vào MediaLab. Công cụ kiểm tra file, phân tích tiếng nói, tạo đề xuất cắt, mở giao diện để người dùng duyệt, render và tạo gói đầu ra.
+Đây là phần cần ưu tiên đưa vào sử dụng trước. Người vận hành đưa một video hoặc thư mục tư liệu vào MediaLab. Chương trình kiểm tra tệp, phân tích lời nói, đề xuất đoạn cần cắt, mở giao diện để người vận hành duyệt, kết xuất video và tạo gói bàn giao.
 
 Các bước chính:
 
-1. Nhận video, ảnh và tài liệu đi kèm; kiểm tra codec, thời lượng, khung hình và audio.
-2. Sắp xếp thứ tự source. Nếu có nhiều video, xác nhận chúng thuộc cùng một bài/chương.
-3. Chọn workflow và tỷ lệ đầu ra: Auto, 16:9, 9:16 hoặc 1:1.
-4. Phân tích tiếng nói bằng mô hình Whisper local đã cài trên máy.
-5. Xem lại transcript và đề xuất cắt. Người dùng quyết định giữ, cắt hoặc tua nhanh từng đoạn.
-6. Rà soát quyền riêng tư và logo.
-7. Render, kiểm tra file, phụ đề và âm thanh.
-8. Duyệt từng clip ngắn, thumbnail và gói đầu ra.
+1. Nhận video, ảnh và tài liệu đi kèm; kiểm tra định dạng, thời lượng, kích thước khung hình và âm thanh.
+2. Sắp xếp thứ tự tệp. Nếu có nhiều video, xác nhận chúng thuộc cùng một bài hoặc một chương.
+3. Chọn quy trình và tỷ lệ khung hình: tự chọn, 16:9, 9:16 hoặc 1:1.
+4. Phiên âm bằng Whisper nếu mô hình đã được cài trên máy.
+5. Kiểm tra bản chép lời và các đề xuất cắt. Người vận hành quyết định giữ, cắt hoặc tua nhanh từng đoạn.
+6. Rà soát quyền sử dụng và thông tin riêng tư.
+7. Kết xuất, kiểm tra video, phụ đề và âm thanh.
+8. Duyệt từng video ngắn, ảnh thu nhỏ và gói bàn giao.
 
-Các khoảng dừng để đọc slide, xem công thức, theo dõi animation hoặc nghe giải thích phải được giữ. Đoạn im lặng dài trong bài giảng được đưa ra để người dùng xem lại, không tự động xem là phần thừa. Khi tua nhanh, hình ảnh được giữ nhưng âm thanh của đoạn đó không được giữ theo cách render hiện tại.
+Những khoảng dừng để đọc trang chiếu, xem công thức, theo dõi hình động hoặc nghe giải thích phải được giữ. Đoạn im lặng dài trong bài giảng được đưa ra để người vận hành xem lại, không tự động coi là phần thừa. Khi tua nhanh, hình ảnh được giữ nhưng âm thanh của đoạn đó không được giữ theo cách kết xuất hiện tại.
 
 ### 2. Tạo video giải thích — `bht-explainer`
 
-Workflow này dành cho giai đoạn tiếp theo: video giảng lý thuyết, giải bài tập hoặc giải thích nguyên lý theo một bộ nhận diện thống nhất.
+Đây là hướng phát triển tiếp theo: tạo video giảng lý thuyết, giải bài tập hoặc giải thích nguyên lý theo nhận diện của BHT HTTT.
 
-Đầu vào hiện tại là lesson JSON có cấu trúc, gồm lời thuyết minh, mục tiêu học tập, dữ kiện, nguồn tham khảo, biểu đồ, tài sản hình ảnh và lựa chọn giọng đọc. Pipeline kiểm tra dữ liệu rồi dựng các cảnh bằng Remotion.
+Hiện tại, đầu vào vẫn là tệp bài học JSON đã được chuẩn bị, gồm lời giảng, mục tiêu học tập, dữ kiện, nguồn tham khảo, biểu đồ, tài nguyên hình ảnh và cách đọc. Chương trình kiểm tra dữ liệu rồi dựng cảnh bằng Remotion.
 
-Hiện tại workflow này:
+Bản hiện tại:
 
 - Hỗ trợ tỷ lệ 9:16, 16:9 và 1:1.
-- Dùng audio do thành viên cung cấp, giọng Piper tiếng Việt chạy local hoặc bản xem trước không lời.
-- Yêu cầu duyệt nội dung trước khi render.
-- Dùng số liệu biểu đồ từ dữ liệu đầu vào; không tự tạo số liệu hoặc nguồn.
-- Chỉ có adapter render BHT cho Remotion. HyperFrames và FFmpeg chưa phải adapter thay thế của workflow này.
+- Dùng âm thanh do thành viên cung cấp, giọng Piper tiếng Việt cài trên máy hoặc bản xem trước không lời.
+- Yêu cầu người có trách nhiệm duyệt lời giảng trước khi kết xuất.
+- Lấy số liệu biểu đồ từ dữ liệu đầu vào, không tự tạo số liệu hoặc nguồn.
+- Chỉ có bộ kết xuất BHT dành cho Remotion; chưa có bộ thay thế bằng HyperFrames hoặc FFmpeg.
 
-MediaLab chưa tự đọc một giáo trình bất kỳ rồi tạo ra bài giảng đã được xác minh. Người soạn vẫn phải chuẩn bị và duyệt lesson JSON.
+MediaLab chưa thể nhận một câu lệnh bất kỳ rồi tự tạo ngay một bài giảng hoàn chỉnh. Người soạn vẫn phải chuẩn bị tệp bài học có cấu trúc và duyệt nội dung.
+
+## Mục tiêu phát triển tiếp theo
+
+Mục tiêu là nhập một đề bài bằng văn bản rồi nhận được video hoàn chỉnh mang nhận diện BHT HTTT. Video cần có lời giải thích từng bước, công thức hoặc sơ đồ phù hợp, lời đọc tiếng Việt, phụ đề, logo, đoạn mở đầu và đoạn kết.
+
+Ví dụ bài toán dùng để kiểm tra sau này là bài tính độ trễ truyền và độ trễ lan truyền trong mạng máy tính. Với dữ kiện tốc độ truyền 20 Mbps, khoảng cách 300 km, tốc độ lan truyền (3 × 10^8) m/s và tổng độ trễ 5 ms, kết quả cần trình bày là độ trễ lan truyền 1 ms, độ trễ truyền 4 ms và kích thước gói tin 80.000 bit, tương đương 10 kB.
+
+Một video đạt yêu cầu phải giải thích ý nghĩa đại lượng, nêu công thức, thay số có đơn vị, trình bày đáp án và kiểm tra kết quả. Đây là mục tiêu cần xây dựng và kiểm thử, chưa phải chức năng đã hoàn thành.
 
 ## Cài đặt trên Windows
 
-Yêu cầu ban đầu: Windows 10/11 64-bit, ít nhất 6 GB dung lượng trống và Internet để tải công cụ cần thiết.
+Yêu cầu ban đầu: Windows 10/11 64-bit, ít nhất 6 GB dung lượng trống và có Internet trong lần cài đầu.
 
-1. Tải mã nguồn hoặc gói MediaLab đã được Ban kỹ thuật duyệt.
+1. Tải mã nguồn hoặc gói MediaLab do người phụ trách kỹ thuật cung cấp.
 2. Giải nén vào thư mục cố định.
 3. Chạy `setup.cmd` và chờ thông báo hoàn tất.
-4. `setup.cmd` tạo môi trường Python 3.12 riêng cho dự án, cài thư viện của workflow lecture và tải FFmpeg nếu máy chưa có.
-5. Script không tự tải mô hình Whisper lớn và không tự cài CUDA. Việc cài model hoặc CUDA cần được người phụ trách kỹ thuật thống nhất trước.
+4. Tệp cài đặt tạo môi trường Python 3.12 riêng cho dự án, cài thư viện của quy trình biên tập và tải FFmpeg nếu máy chưa có.
+5. Chương trình không tự tải mô hình Whisper lớn và không tự cài CUDA. Việc cài mô hình hoặc CUDA cần được người phụ trách kỹ thuật thống nhất trước.
 
-Để mở một project, kéo video hoặc thư mục source vào `edit.cmd`. Giao diện review chạy trên chính máy Operator tại địa chỉ loopback; không đưa giao diện này ra Internet hoặc mạng LAN.
+Để mở một dự án, kéo video hoặc thư mục tư liệu vào `edit.cmd`. Giao diện duyệt chỉ chạy trên máy người vận hành; không đưa giao diện này ra Internet hoặc mạng nội bộ.
 
-## Gói đầu ra
+## Gói bàn giao
 
-Gói biên tập nằm trong thư mục project, thường ở:
+Gói video thường nằm trong thư mục dự án:
 
 `projects/<project-id>/renders/package/`
 
-Các thành phần có thể gồm:
-
-- `video.mp4`: video đã render.
-- `video.srt`: phụ đề.
-- `thumbnail.jpg`: thumbnail được đề xuất.
-- `noi-dung-dang.txt`: tiêu đề, mô tả và nội dung đăng nháp.
-- `clips/`: các clip ngắn đã được chọn và render.
-- Manifest/QA: thông tin file, timeline và kết quả kiểm tra.
-
-Tên file có thể thay đổi theo phiên bản workflow và trạng thái project. Hãy dùng đường dẫn được hiển thị trong giao diện.
+Các thành phần có thể gồm video MP4, phụ đề SRT, ảnh thu nhỏ, nội dung đăng nháp, các video ngắn đã chọn và tệp ghi nhận kết quả kiểm tra. Tên tệp có thể thay đổi theo phiên bản chương trình; hãy dùng đường dẫn hiển thị trong giao diện.
 
 ## Sơ đồ Use Case
 
-Sơ đồ dưới đây mô tả các chức năng đang thuộc phạm vi MediaLab. Website BHT, hệ thống đăng bài và quy trình thi thử TOEIC không nằm trong repository này.
+Sơ đồ dưới đây mô tả các chức năng hiện thuộc MediaLab. Website BHT, hệ thống đăng bài và quy trình thi thử không nằm trong repository này.
 
 ```mermaid
 flowchart LR
-  Trainer((Trainer))
-  Operator((Operator Ban Truyền thông))
+  Trainer((Người giảng))
+  Operator((Người vận hành))
   Reviewer((Người duyệt học thuật))
   Maintainer((Người phụ trách kỹ thuật))
 
   subgraph System["MediaLab"]
     UC1([Bàn giao video và tài liệu])
-    UC2([Kiểm tra và sắp xếp source])
-    UC3([Chọn workflow và tỷ lệ video])
+    UC2([Kiểm tra và sắp xếp tư liệu])
+    UC3([Chọn quy trình và tỷ lệ video])
     UC4([Phiên âm và tạo phụ đề])
-    UC5([Duyệt đề xuất cắt])
-    UC6([Rà soát quyền riêng tư])
-    UC7([Render video và kiểm tra chất lượng])
-    UC8([Chọn clip ngắn và thumbnail])
-    UC9([Đóng gói file đầu ra])
-    UC10([Chuẩn bị lesson JSON])
+    UC5([Duyệt đề xuất biên tập])
+    UC6([Rà soát thông tin riêng tư])
+    UC7([Kết xuất video và kiểm tra chất lượng])
+    UC8([Chọn video ngắn và ảnh thu nhỏ])
+    UC9([Đóng gói tệp bàn giao])
+    UC10([Chuẩn bị tệp bài học])
     UC11([Kiểm tra nguồn và dữ kiện])
     UC12([Duyệt lời giảng])
     UC13([Dựng video giải thích bằng Remotion])
-    UC14([Kiểm tra môi trường và khắc phục lỗi])
+    UC14([Kiểm tra máy và khắc phục lỗi])
   end
 
   Trainer --> UC1
@@ -129,91 +126,90 @@ flowchart LR
 
 ## Sơ đồ Sequence
 
-Một project có thể đi theo workflow biên tập video có sẵn hoặc workflow tạo video giải thích. Hai workflow dùng chung thương hiệu và một số thành phần render, nhưng không dùng chung đầu vào hay bộ kiểm tra nội dung.
+Một dự án có thể đi theo quy trình biên tập video có sẵn hoặc quy trình tạo video giải thích. Hai quy trình có chung nhận diện BHT và một số thành phần kết xuất, nhưng khác nhau về đầu vào và cách kiểm tra nội dung.
 
 ```mermaid
 sequenceDiagram
   autonumber
-  actor Trainer
-  actor Operator as Operator Truyền thông
+  actor Trainer as Người giảng
+  actor Operator as Người vận hành
   actor Reviewer as Người duyệt
   participant CMD as edit.cmd / CLI
-  participant UI as Giao diện review local
+  participant UI as Giao diện duyệt tại máy
   participant Edit as lecture-edit
-  participant ASR as Whisper local
+  participant ASR as Whisper tại máy
   participant Render as FFmpeg / Remotion
   participant Explainer as bht-explainer
 
-  alt Biên tập video source
-    Trainer->>Operator: Bàn giao video, slide, thứ tự và quyền sử dụng
-    Operator->>CMD: Mở edit.cmd với folder source
+  alt Biên tập video có sẵn
+    Trainer->>Operator: Bàn giao video, trang chiếu, thứ tự và quyền sử dụng
+    Operator->>CMD: Mở edit.cmd với thư mục tư liệu
     CMD->>Edit: python -m lecture edit
-    Edit->>Edit: Ingest và kiểm tra metadata
-    Edit-->>UI: Mở project và bước cần duyệt
-    opt Có model phiên âm local
+    Edit->>Edit: Nhận và kiểm tra thông tin tệp
+    Edit-->>UI: Mở dự án và bước cần duyệt
+    opt Có mô hình phiên âm đã cài
       Operator->>UI: Chạy phân tích
-      UI->>ASR: Gửi audio local
-      ASR-->>Edit: Transcript và timestamp
+      UI->>ASR: Gửi âm thanh trên máy
+      ASR-->>Edit: Bản chép lời và mốc thời gian
     end
-    Edit-->>UI: Đề xuất cắt và thông tin QA
-    Operator->>UI: Sửa và duyệt timeline
-    Reviewer->>UI: Kiểm tra nội dung, slide và đoạn bị cắt
-    Operator->>UI: Duyệt privacy và lựa chọn logo
-    UI->>Edit: Cho phép chạy bước kế tiếp
-    Edit->>Render: Render timeline, phụ đề và nhận diện BHT
-    Render-->>Edit: Video và metadata đầu ra
-    Edit->>Edit: Decode, stream, thời lượng, audio và subtitle QA
-    Edit-->>UI: Package và các mục còn cần người xem
-    Operator->>Reviewer: Gửi bản hoàn chỉnh để xem toàn bộ
+    Edit-->>UI: Đề xuất biên tập và kết quả kiểm tra
+    Operator->>UI: Sửa và duyệt dòng thời gian
+    Reviewer->>UI: Kiểm tra nội dung, trang chiếu và đoạn bị cắt
+    Operator->>UI: Duyệt thông tin riêng tư và logo
+    UI->>Edit: Cho phép thực hiện bước tiếp theo
+    Edit->>Render: Kết xuất video, phụ đề và nhận diện BHT
+    Render-->>Edit: Video và thông tin đầu ra
+    Edit->>Edit: Kiểm tra tệp, thời lượng, âm thanh và phụ đề
+    Edit-->>UI: Gói bàn giao và các mục cần xem lại
+    Operator->>Reviewer: Gửi bản hoàn chỉnh để xem
     Reviewer-->>Operator: Duyệt hoặc yêu cầu sửa
-    Note over Operator,Reviewer: Đăng lên nền tảng vẫn là thao tác thủ công ngoài MediaLab
+    Note over Operator,Reviewer: Việc đăng bài vẫn do người phụ trách thực hiện bên ngoài MediaLab
   else Tạo video giải thích
     Trainer->>Operator: Bàn giao đề cương, lời giải, tài liệu và nguồn
-    Operator->>Explainer: Chuẩn bị lesson JSON
-    Explainer->>Explainer: Kiểm tra schema, nguồn, dữ kiện và biểu đồ
-    Explainer-->>Operator: Scene plan, phụ đề và báo cáo chuẩn bị
-    Operator->>Reviewer: Gửi lời giảng và scene plan
+    Operator->>Explainer: Chuẩn bị tệp bài học JSON
+    Explainer->>Explainer: Kiểm tra cấu trúc, nguồn, dữ kiện và biểu đồ
+    Explainer-->>Operator: Kế hoạch cảnh, phụ đề và báo cáo chuẩn bị
+    Operator->>Reviewer: Gửi lời giảng và kế hoạch cảnh
     Reviewer-->>Operator: Duyệt nội dung
-    Operator->>Explainer: Chạy render với script đã duyệt
-    Explainer->>Render: Gửi payload tới BHT Remotion composition
-    Render-->>Explainer: Video kết xuất
-    Explainer->>Explainer: Kiểm tra file, thời lượng và cue phụ đề
-    Explainer-->>Operator: Video và báo cáo QA
-    Operator->>Reviewer: Xem toàn bộ video và xác nhận bản cuối
+    Operator->>Explainer: Chạy kết xuất với lời giảng đã duyệt
+    Explainer->>Render: Gửi dữ liệu tới khuôn hình BHT trên Remotion
+    Render-->>Explainer: Video đã kết xuất
+    Explainer->>Explainer: Kiểm tra tệp, thời lượng và phụ đề
+    Explainer-->>Operator: Video và báo cáo kiểm tra
+    Operator->>Reviewer: Gửi toàn bộ video để xác nhận bản cuối
   end
 ```
 
 ## Bộ nhận diện BHT
 
-Tài sản đang được cấu hình trong `assets/branding/ban-hoc-tap-httt/`:
+Tài nguyên đang được cấu hình trong `assets/branding/ban-hoc-tap-httt/`:
 
 - `logo.png`: logo BHT.
-- `intro.mp4`: video nhận diện đang được cấu hình cho intro và cả outro.
-- `brand.yaml`: màu sắc, font, watermark, thời lượng và giọng đọc mặc định.
-- `glossary.yaml`: các thuật ngữ và alias dùng cho xử lý nội dung.
+- `intro.mp4`: video nhận diện đang được dùng cho cả đoạn mở đầu và đoạn kết.
+- `brand.yaml`: tên đơn vị, màu sắc, kiểu chữ, thời lượng và vị trí logo.
+- `glossary.yaml`: thuật ngữ và cách viết thống nhất.
 
-Hiện chưa có file outro riêng; profile dùng cùng `intro.mp4` cho cả đầu và cuối video. Nếu BHT muốn outro có lời cảm ơn hoặc chuyển động riêng, cần cung cấp asset outro và cập nhật brand profile sau khi duyệt.
+Chưa có tệp đoạn kết riêng. Nếu BHT muốn đoạn kết khác đoạn mở đầu, cần bổ sung video đã được duyệt rồi cập nhật cấu hình.
 
 ## Giới hạn cần nhớ
 
-- Beta/controlled pilot; chưa có xác nhận production-ready.
-- Chưa nghiệm thu đầy đủ trên máy Windows thực tế của các thành viên.
-- Mô hình Whisper và TTS local cần được cài trước; cấu hình model lớn có thể tốn tài nguyên.
-- Timestamp phụ đề do ASR hoặc ước lượng từ script cần người nghe/xem và sửa.
-- Đề xuất Shorts dựa trên heuristic, không hiểu đầy đủ ngữ cảnh học thuật.
-- Tính năng che thông tin là hỗ trợ rà soát, không bảo đảm ẩn danh.
-- Không tự đăng YouTube, TikTok, Facebook hoặc website BHT.
-- Website BHT và kho tài liệu trực tuyến là hệ thống riêng; chưa có tích hợp trong MediaLab.
+- MediaLab vẫn là bản thử nghiệm nội bộ; chưa được xác nhận sẵn sàng vận hành chính thức.
+- Chưa chạy thử đầy đủ trên máy Windows của các thành viên.
+- Mô hình Whisper và Piper cần được cài trước; mô hình lớn có thể tốn nhiều tài nguyên.
+- Mốc thời gian phụ đề do nhận dạng giọng nói hoặc ước lượng từ lời giảng cần được người xem kiểm tra và sửa.
+- Đề xuất video ngắn dựa trên từ khóa và mốc thời gian, chưa hiểu đầy đủ ngữ cảnh học thuật.
+- Tính năng che thông tin chỉ hỗ trợ rà soát, không bảo đảm đã ẩn danh.
+- MediaLab không tự đăng YouTube, TikTok, Facebook hoặc website BHT.
+- Website BHT và kho tài liệu trực tuyến là hệ thống riêng; chưa được kết nối với MediaLab.
 
-## Tài liệu cho thành viên và người phát triển
+## Tài liệu liên quan
 
-- [Hướng dẫn Trainer ghi hình và bàn giao](docs/TRAINER_QUICKSTART_BHT.md)
-- [Hướng dẫn Operator Ban Truyền thông](docs/MEDIALAB_OPERATOR_GUIDE.md)
+- [Hướng dẫn người giảng ghi hình và bàn giao](docs/TRAINER_QUICKSTART_BHT.md)
+- [Hướng dẫn người vận hành thuộc Ban Truyền thông](docs/MEDIALAB_OPERATOR_GUIDE.md)
 - [Hướng dẫn sử dụng](docs/USER_GUIDE_BHT.md)
-- [Checklist trước khi đăng](docs/CHECKLIST_TRUOC_KHI_DANG.md)
-- [Kế hoạch pilot nội bộ](docs/PILOT_NOI_BO.md)
-- [Kế hoạch video CK1 và các hoạt động sắp tới](docs/KE_HOACH_VIDEO_CK1_2026-2027.md)
-- [Context dành cho ChatGPT và thành viên mới](docs/BHT_CONTEXT.md)
-- [Báo cáo audit repository](docs/BAO_CAO_AUDIT_MEDIALAB.md)
+- [Danh sách kiểm tra trước khi đăng](docs/CHECKLIST_TRUOC_KHI_DANG.md)
+- [Kế hoạch thử nghiệm nội bộ](docs/PILOT_NOI_BO.md)
+- [Thông tin dự án dành cho ChatGPT và thành viên mới](docs/BHT_CONTEXT.md)
+- [Báo cáo kiểm tra repository](docs/BAO_CAO_AUDIT_MEDIALAB.md)
 - [Đánh giá mức độ sẵn sàng](docs/engineering/PRODUCTION_READINESS.md)
-- [Báo cáo kiểm thử mới nhất](docs/engineering/FINAL_TEST_REPORT.md)
+- [Báo cáo kiểm thử](docs/engineering/FINAL_TEST_REPORT.md)

@@ -1,144 +1,198 @@
-# Context dự án BHT MediaLab
+# Thông tin dự án BHT MediaLab
 
-**Ngày cập nhật:** 11/12/2026
-**Repository:** VietGamer-UIT/BHT-HTTT-MediaLab
-**Nhánh được đối chiếu:** main, commit d27a4836f636474b809e0579ef72dacdfac086f4
+**Cập nhật:** 12/12/2026
+**Mã nguồn:** VietGamer-UIT/BHT-HTTT-MediaLab
+**Nhánh chính được đối chiếu:** `main`, commit `d27a4836f636474b809e0579ef72dacdfac086f4`
 
-Tài liệu này dành cho thành viên BHT, người bàn giao công việc và trợ lý AI cần hiểu MediaLab trước khi sửa code hoặc soạn tài liệu. Khi thông tin trong tài liệu này khác với code, schema hoặc cấu hình đang chạy, phải kiểm tra file thực tế và cập nhật lại context.
+Tài liệu này giúp thành viên Ban Học tập, Ban Truyền thông và trợ lý AI hiểu MediaLab trước khi sử dụng hoặc sửa mã nguồn. Khi nội dung tài liệu khác với chương trình, cấu hình hoặc kiểm thử hiện tại, phải kiểm tra lại tệp thực tế.
 
 ## 1. MediaLab dùng để làm gì?
 
-MediaLab là bộ công cụ sản xuất video phục vụ Ban Học tập – Khoa Hệ thống Thông tin, UIT.
+MediaLab phục vụ công việc làm video của Ban Học tập – Khoa Hệ thống Thông tin, Trường Đại học Công nghệ Thông tin.
 
-Trong giai đoạn đầu, người dùng chính là thành viên Ban Truyền thông. Các bạn nhận video và tài liệu từ Trainer, duyệt nội dung, biên tập, kiểm tra và đóng gói video. Về sau, BHT muốn dùng MediaLab để dựng video giải thích lý thuyết, hướng dẫn giải bài tập và trình bày nguyên lý theo một bộ nhận diện thống nhất.
+Mục đích chính là tự động hóa việc hậu kỳ video mà Ban Truyền thông nhận từ người giảng: kiểm tra tư liệu, sắp xếp, biên tập, làm phụ đề, kết xuất, kiểm tra chất lượng và đóng gói.
 
-Hai mục tiêu này đã có hai workflow riêng:
+Mục tiêu phát triển tiếp theo là tạo video từ một đề bài hoặc yêu cầu bằng văn bản. Video có thể giải thích nguyên lý, giảng lý thuyết hoặc hướng dẫn giải bài tập. Thành phẩm cần mang nhận diện BHT HTTT, gồm logo, màu sắc, kiểu chữ, đoạn mở đầu và đoạn kết thống nhất.
 
-| Workflow | Đầu vào | Kết quả | Trạng thái |
+Hai quy trình hiện có:
+
+| Tên trong mã nguồn | Đầu vào | Kết quả | Tình trạng |
 |---|---|---|---|
-| lecture-edit | Video, ảnh, tài liệu và source của một bài/chương | Video đã biên tập, phụ đề, clip ngắn và package | Beta |
-| bht-explainer | Lesson JSON đã chuẩn bị, lời thuyết minh, dữ kiện và asset | Video giải thích dựng bằng Remotion | Beta |
+| `lecture-edit` | Video, ảnh và tài liệu của một bài hoặc một chương | Video đã biên tập, phụ đề, đoạn ngắn và gói bàn giao | Bản thử nghiệm |
+| `bht-explainer` | Tệp bài học JSON đã chuẩn bị, lời giảng, dữ kiện và tài nguyên | Video giải thích kết xuất bằng Remotion | Bản thử nghiệm |
 
-Không gộp hai workflow thành một bộ đầu vào chung nếu điều đó làm mất khác biệt về timeline, nguồn dữ kiện hoặc duyệt học thuật.
+Quy trình biên tập video có sẵn là ưu tiên trước mắt. Quy trình tạo video từ đề bài là hướng phát triển tiếp theo, chưa phải chức năng nhập một câu lệnh rồi nhận ngay video hoàn chỉnh.
 
-## 2. Người sử dụng và trách nhiệm
+## 2. Các môn học và đối tượng
 
-- **Trainer / người soạn bài:** chuẩn bị nội dung, ghi hình, cung cấp slide, tài liệu, thuật ngữ và xác nhận quyền sử dụng.
-- **Operator Ban Truyền thông:** nhận source, tạo project, kiểm tra file, duyệt đề xuất biên tập, render, soát phụ đề và đóng gói.
-- **Người duyệt học thuật:** kiểm tra tính đúng đắn của lời giảng, công thức, ví dụ, đáp án và thuật ngữ.
-- **Người phụ trách kỹ thuật:** cài đặt, kiểm tra môi trường, model, lỗi và cập nhật phần mềm.
-- **Người phụ trách đăng bài:** nhận bản cuối đã được duyệt và tự thực hiện thao tác đăng trên nền tảng.
+Danh sách môn cuối kỳ BHT đang cần hỗ trợ:
 
-MediaLab không tự quyết định bài giảng đã đúng về mặt học thuật. Người tạo nội dung cũng không nên tự duyệt bản cuối của mình nếu quy trình BHT yêu cầu người thứ hai kiểm tra.
+| Khóa | Năm tuyển sinh | Môn học |
+|---|---:|---|
+| K21 | 2026 | Đại số tuyến tính, Giải tích, Nhập môn lập trình |
+| K20 | 2025 | Cơ sở dữ liệu, Nhập môn mạng máy tính, Hệ điều hành |
 
-## 3. Phạm vi hệ thống
+BHT đã có mẫu slide. Khi làm video giải thích, dùng mẫu slide đã được cung cấp; không tự tạo thêm một bộ mẫu khác hoặc thay đổi nhận diện nếu chưa được thống nhất.
 
-### Đã có trong repository
+Lịch quay, đường dẫn bảng đăng ký, phân công từng người, lịch thi thử và lịch truyền thông được trao đổi trong nhóm nội bộ. Không đưa những thông tin điều hành theo từng đợt này vào tài liệu công khai của repository.
 
-- Nhận và kiểm tra video, audio, ảnh, một số định dạng tài liệu.
-- Đọc văn bản trong DOCX, PPTX và PDF có lớp văn bản; không tự OCR PDF scan.
-- Phân tích tiếng nói bằng workflow local đã cấu hình.
-- Tạo đề xuất biên tập, duyệt từng bước và lưu trạng thái project.
-- Render video ngang, dọc và vuông.
-- Phụ đề, logo, intro/outro theo cấu hình thương hiệu.
-- Kiểm tra stream, thời lượng, decode, hình đen, audio peak và package.
-- Gợi ý clip ngắn theo từ khóa/timeline; Operator phải duyệt ngữ cảnh.
-- Lesson JSON, kiểm tra nguồn dữ kiện, scene plan, phụ đề và render BHT bằng Remotion.
+## 3. Người sử dụng và trách nhiệm
+
+- **Người giảng:** chuẩn bị bài, ghi hình, cung cấp slide, tài liệu, đáp án và cách viết thuật ngữ.
+- **Người vận hành – Ban Truyền thông:** nhận tư liệu, tạo dự án, duyệt đề xuất biên tập, kết xuất video, kiểm tra phụ đề và đóng gói.
+- **Người duyệt học thuật:** kiểm tra lời giảng, công thức, ví dụ, đáp án và thuật ngữ.
+- **Người phụ trách kỹ thuật:** cài đặt, kiểm tra máy, mô hình và lỗi chương trình.
+- **Người phụ trách đăng bài:** nhận bản cuối đã được duyệt và đăng lên nền tảng của BHT.
+
+MediaLab không tự kết luận nội dung bài giảng đúng về mặt học thuật. Người soạn nội dung cần được người có trách nhiệm kiểm tra trước khi video được đăng.
+
+## 4. Phạm vi hiện có và phần chưa có
+
+### Đã có trong mã nguồn
+
+- Nhận và kiểm tra video, âm thanh, ảnh và một số định dạng tài liệu.
+- Đọc văn bản trong DOCX, PPTX và PDF có lớp văn bản; chưa tự nhận dạng chữ trong PDF chỉ có ảnh.
+- Phân tích lời nói bằng Whisper khi mô hình đã được cài.
+- Đề xuất biên tập, cho phép người vận hành duyệt từng bước và lưu trạng thái dự án.
+- Kết xuất video ngang, dọc và vuông.
+- Làm phụ đề, chèn logo, đoạn mở đầu và đoạn kết theo cấu hình thương hiệu.
+- Kiểm tra tệp video, thời lượng, hình đen, âm thanh và gói bàn giao.
+- Đề xuất các đoạn video ngắn theo từ khóa và mốc thời gian; người vận hành phải xem lại nội dung.
+- Kiểm tra tệp bài học JSON, nguồn dữ kiện, biểu đồ, thứ tự cảnh và kết xuất video giải thích bằng Remotion.
 
 ### Chưa có hoặc chưa tích hợp
 
-- Website BHT và hệ thống bài tập trực tuyến.
-- Hệ thống đăng ký thi thử TOEIC hoặc QR điểm danh.
-- Tự động tải video lên website hay mạng xã hội.
-- Tự đọc giáo trình bất kỳ rồi tạo bài giảng đã kiểm chứng.
-- RAG/Academic Assistant, tự crawl tài liệu học thuật hoặc tự xác minh đáp án.
-- Đồng bộ nhiều camera và đồng bộ audio rời với video.
-- Forced alignment để bảo đảm từng từ phụ đề khớp tuyệt đối với lời nói.
-- Adapter BHT Explainer cho HyperFrames hoặc FFmpeg.
+- Nhập một đề bài bất kỳ rồi tự tạo toàn bộ kịch bản, hình minh họa, lời đọc, phụ đề và video cuối mà không cần chuẩn bị tệp bài học.
+- Tự đọc giáo trình bất kỳ rồi tạo bài giảng đã được kiểm chứng.
+- Tự xác minh đáp án hoặc tính đúng đắn của kiến thức.
+- Trợ lý học tập dùng RAG để tra cứu tài liệu.
+- Tự đăng video lên website hoặc mạng xã hội.
+- Website bài tập, đăng ký thi thử, mã QR điểm danh và quản lý danh mục sách.
+- Đồng bộ nhiều camera hoặc tự ghép âm thanh rời với video.
+- Adapter BHT cho HyperFrames hoặc FFmpeg trong quy trình tạo video giải thích.
 
-Các đầu việc website và TOEIC trong [kế hoạch hoạt động](KE_HOACH_VIDEO_CK1_2026-2027.md) là yêu cầu phối hợp của BHT; không được hiểu là tính năng đã có trong MediaLab.
+## 5. Mục tiêu: từ một đề bài đến video mang nhận diện BHT
 
-## 4. Kiến trúc và đường dẫn cần đọc
+Đích đến của quy trình tạo video là để người dùng nhập đề bài bằng ngôn ngữ tự nhiên, sau đó hệ thống tạo một video hoàn chỉnh theo cách trình bày của BHT HTTT.
+
+Ví dụ đề bài dùng để kiểm tra trong tương lai:
+
+> Một gói tin có chiều dài L được truyền trên đường liên kết giữa 2 router có tốc độ truyền R = 20 Mbps, khoảng cách giữa 2 Router d = 300 km và tốc độ lan truyền là s = 3 × 10^8 m/s. Biết tổng thời gian trễ là 5 ms, hỏi gói tin có kích thước là bao nhiêu? Giả sử bỏ qua độ trễ xử lý và độ trễ xếp hàng.
+
+Kết quả tính toán dùng để đối chiếu nội dung video:
+
+- Độ trễ lan truyền: (300.000 / (3 × 10^8) = 0,001) giây = 1 ms.
+- Độ trễ truyền: (5 - 1 = 4) ms.
+- Kích thước gói tin: (20.000.000 × 0,004 = 80.000) bit = 10.000 byte, tức 10 kB theo hệ thập phân.
+
+Một video đạt yêu cầu không chỉ đọc lại đề và đưa ra đáp số. Cần giải thích ý nghĩa các đại lượng, phân biệt độ trễ truyền với độ trễ lan truyền, trình bày công thức, thay số có đơn vị, nêu đáp án và kiểm tra lại kết quả.
+
+Quy trình tương lai cần xử lý được các việc sau:
+
+1. Hiểu đề bài và xác định kiến thức cần giải thích.
+2. Lập lời giảng theo từng bước; kiểm tra phép tính và đơn vị.
+3. Chọn sơ đồ, biểu đồ hoặc hoạt cảnh phù hợp với nội dung.
+4. Chia cảnh và xác định lời đọc, phụ đề, thời lượng.
+5. Áp dụng logo, màu sắc, kiểu chữ và đoạn mở đầu/kết thúc của BHT.
+6. Kết xuất video và kiểm tra hình, tiếng, phụ đề.
+7. Đưa bản xem trước cho người duyệt học thuật và người phụ trách truyền thông.
+
+Đây là mục tiêu cần phát triển và kiểm thử, không phải mô tả khả năng hiện tại. Bản hiện tại vẫn cần tệp bài học JSON có cấu trúc và người duyệt nội dung.
+
+## 6. Quy ước hashtag của BHT
+
+Khi soạn nội dung đăng trên mạng xã hội, luôn có đủ ba hashtag:
+
+`#BHTHTTT #UIT #HTTT`
+
+Thêm hashtag theo loại nội dung:
+
+| Loại nội dung | Hashtag cần thêm |
+|---|---|
+| Tuyển cộng tác viên | `#BHTHTTT_CTV #BHTHTTT_GEN{số thứ tự gen}` |
+| Training | `#BHTHTTT_TRAINING` |
+| Thi thử | `#BHTHTTT_THITHU` |
+| Training hoặc thi thử giữa kỳ | `#BHTHTTT_GK #{viết_tắt_môn}` |
+| Training hoặc thi thử cuối kỳ | `#BHTHTTT_CK #{viết_tắt_môn}` |
+
+Thêm `#K21` hoặc `#K20` khi nội dung dành cho khóa tương ứng. Không tự đặt cách viết tắt môn nếu BHT chưa thống nhất.
+
+Ví dụ một bài training cuối kỳ cho K21 có thể dùng:
+
+`#BHTHTTT #UIT #HTTT #BHTHTTT_TRAINING #BHTHTTT_CK #{viết_tắt_môn} #K21`
+
+## 7. Kiến trúc và các tệp cần đọc
 
 | Thành phần | Đường dẫn | Vai trò |
 |---|---|---|
-| Workflow biên tập | lecture/ | Ingest, phân tích, cắt, render, QA và package |
-| Giao diện review | lecture/review.html, lecture/server.py | Duyệt project local |
-| Khởi chạy | setup.cmd, setup.ps1, edit.cmd | Cài và mở ứng dụng trên Windows |
-| Manifest biên tập | pipeline_defs/lecture-edit.yaml | Khai báo các bước và checkpoint |
-| Workflow video giải thích | pipeline_defs/bht-explainer.yaml | Khai báo pipeline theo lesson |
-| Lesson adapter | tools/video/bht_lesson.py | Chuyển lesson JSON thành render input |
-| Explainer pipeline | tools/video/bht_explainer_pipeline.py | Kiểm tra nguồn, dữ kiện, scene và artifact |
-| Schema lesson | schemas/artifacts/bht-lesson.schema.json | Hợp đồng đầu vào |
-| BHT brand | assets/branding/ban-hoc-tap-httt/ | Logo, intro, brand profile, glossary |
-| BHT visual playbook | styles/bht-educational-motion.yaml | Quy tắc màu và thành phần đồ họa |
-| Kiểm thử | tests/lecture/, tests/video/ | Unit, regression và contract tests |
+| Quy trình biên tập | `lecture/` | Nhận tư liệu, phân tích, cắt, kết xuất và kiểm tra |
+| Giao diện duyệt | `lecture/review.html`, `lecture/server.py` | Duyệt dự án trên máy vận hành |
+| Tệp khởi chạy | `setup.cmd`, `setup.ps1`, `edit.cmd` | Cài đặt và mở MediaLab trên Windows |
+| Mô tả quy trình biên tập | `pipeline_defs/lecture-edit.yaml` | Các bước và điểm dừng chờ duyệt |
+| Mô tả quy trình giải thích | `pipeline_defs/bht-explainer.yaml` | Các bước tạo video giải thích |
+| Bộ chuyển dữ liệu bài học | `tools/video/bht_lesson.py` | Chuyển tệp bài học thành dữ liệu cho Remotion |
+| Chương trình tạo video giải thích | `tools/video/bht_explainer_pipeline.py` | Kiểm tra nguồn, dữ kiện, cảnh và tệp kết quả |
+| Khuôn dạng bài học | `schemas/artifacts/bht-lesson.schema.json` | Quy định cấu trúc dữ liệu đầu vào |
+| Nhận diện BHT | `assets/branding/ban-hoc-tap-httt/` | Logo, đoạn mở đầu, màu sắc và thuật ngữ |
+| Quy tắc đồ họa | `styles/bht-educational-motion.yaml` | Màu và thành phần hình ảnh |
+| Kiểm thử | `tests/lecture/`, `tests/video/` | Kiểm thử chức năng và lỗi đã được sửa |
 
-### Hai kiểu thực thi
+## 8. Quy tắc vận hành
 
-1. **lecture-edit:** Python và FFmpeg xử lý media theo các bước xác định. Giao diện review mở checkpoint để người vận hành quyết định.
-2. **bht-explainer:** agent chuẩn bị và kiểm tra artifact theo manifest/skill; runner xác thực lesson JSON rồi chuyển sang adapter Remotion. Nội dung vẫn phải được người duyệt.
+- Ưu tiên xử lý tại máy. Ngân sách cho dịch vụ bên ngoài mặc định là 0 USD; không tự chuyển sang dịch vụ trả phí khi thiếu mô hình cài trên máy.
+- Không đổi giọng đọc tiếng Việt sang tiếng Anh để né lỗi. Quy trình tạo video giải thích chỉ dùng âm thanh được cung cấp, Piper tiếng Việt cài trên máy hoặc bản xem trước không lời.
+- Không sửa tư liệu gốc. Không đưa video, âm thanh, bản chép lời hoặc dữ liệu cá nhân lên GitHub.
+- Không ghi khóa truy cập, mã bí mật hoặc nội dung riêng tư vào tệp bài học, tệp theo dõi, nhật ký hoặc commit.
+- Che mặt và tên chỉ hỗ trợ rà soát, không bảo đảm đã ẩn danh.
+- Không tự đăng bài. Người có trách nhiệm phải duyệt bản cuối trước khi đăng.
 
-Không coi Python là một bộ điều phối sáng tạo dùng chung cho mọi workflow.
+## 9. Tình trạng kỹ thuật
 
-## 5. Quy tắc vận hành
+- Phase 2, 3A, 3B, 4A, 4B và Phase 5 đã được tích hợp vào `main`.
+- Commit main được đối chiếu: `d27a4836f636474b809e0579ef72dacdfac086f4`.
+- Lượt CI trên commit này: 3.190 kiểm thử thành công, 17 kiểm thử bỏ qua và 14 kiểm tra phụ thành công.
+- MediaLab vẫn là bản thử nghiệm nội bộ có kiểm soát.
+- Chưa có bộ bài giảng thật được BHT cho phép sử dụng để chạy thử. Máy tính của người phụ trách cũng chưa được chạy thử; hiệu năng, bộ nhớ, chất lượng nhận dạng tiếng Việt và khả năng phát trên điện thoại đều chưa được đo.
 
-- Mặc định chạy local. Ngân sách cho dịch vụ ngoài là 0 USD; không tự chuyển sang API trả phí hoặc cloud khi thiếu model local.
-- Không đổi giọng tiếng Việt sang tiếng Anh để né lỗi TTS. Workflow BHT Explainer chỉ dùng audio được cung cấp, Piper tiếng Việt local hoặc silent preview.
-- Không sửa source gốc. Giữ dữ liệu project và media cá nhân ngoài GitHub.
-- Không ghi token, API key hoặc nội dung riêng tư vào lesson JSON, manifest, log hay commit.
-- Không dùng tính năng che mặt/tên như cam kết ẩn danh. Phải xem lại cả video.
-- Không tự đăng bài. Việc xuất bản luôn do người có trách nhiệm thực hiện sau khi duyệt.
+## 10. Bộ nhận diện BHT
 
-## 6. Tình trạng hiện tại
+Tài nguyên hiện có:
 
-- Phase 2, 3A, 3B, 4A, 4B và Phase 5 đã có trên main.
-- Commit main được đối chiếu: d27a4836f636474b809e0579ef72dacdfac086f4.
-- CI mới nhất trên commit này: run 48826207197, thành công; 3.190 test pass, 17 skip và 14 subtests pass.
-- Dự án vẫn ở Beta / pilot nội bộ có kiểm soát.
-- Chưa nghiệm thu đầy đủ trên máy Windows thật với source bài giảng của BHT; hiệu năng, RAM/VRAM, transcript tiếng Việt và playback điện thoại chưa có số đo pilot.
+- `logo.png`
+- `intro.mp4`
+- `brand.yaml`
+- `glossary.yaml`
 
-Xem [Báo cáo audit](BAO_CAO_AUDIT_MEDIALAB.md), [Báo cáo kiểm thử](engineering/FINAL_TEST_REPORT.md) và [Kế hoạch pilot](engineering/PHASE_5_PILOT_ACCEPTANCE.md).
+Cấu hình hiện tại dùng cùng `intro.mp4` cho đoạn mở đầu và đoạn kết. Chưa có tệp outro riêng. Vị trí logo mặc định nằm ở vùng giữa phía trên. Kiểu chữ khai báo gồm Segoe UI, Be Vietnam Pro và Noto Sans.
 
-## 7. Bộ nhận diện BHT
+Khi làm video mới, giữ logo, màu sắc, kiểu chữ và vùng an toàn thống nhất. Không tự vẽ logo thay thế. Nếu BHT muốn đoạn kết khác đoạn mở đầu, cần cung cấp tài nguyên đã duyệt rồi mới cập nhật cấu hình.
 
-Asset đang có:
+## 11. Cách cung cấp ngữ cảnh cho ChatGPT
 
-- logo.png
-- intro.mp4
-- brand.yaml
-- glossary.yaml
+Không cần đưa toàn bộ repository vào mỗi cuộc trò chuyện. Với mỗi nhiệm vụ:
 
-Cấu hình hiện tại trỏ cả intro và outro tới cùng file intro.mp4. Chưa có outro riêng. Logo watermark mặc định nằm ở vùng giữa phía trên. Font khai báo có Segoe UI, Be Vietnam Pro và Noto Sans.
-
-Khi làm video mới, cần giữ cách dùng logo, màu, font, vùng an toàn và nhịp intro/outro nhất quán. Không tự tạo logo thay thế. Nếu muốn outro có chuyển động hoặc lời cảm ơn riêng, BHT cần cung cấp file outro đã được duyệt.
-
-## 8. Cách đưa context cho ChatGPT
-
-Không cần dán toàn bộ 1.000+ tài liệu của repo vào một cuộc trò chuyện. Với mỗi nhiệm vụ:
-
-1. Gửi repository link hoặc cung cấp các file liên quan.
-2. Đưa file này làm context chung.
-3. Gửi đúng tài liệu nghiệp vụ hoặc code cần làm trong nhiệm vụ hiện tại.
-4. Nêu kết quả mong muốn, điều không được sửa và ai là người duyệt.
-5. Yêu cầu trợ lý kiểm tra file thật trước khi kết luận; không đoán nội dung từ tên file.
+1. Gửi đường dẫn repository.
+2. Đưa `README.md` và tài liệu này làm ngữ cảnh chung.
+3. Gửi thêm đúng tài liệu, mã nguồn hoặc tư liệu liên quan đến việc đang làm.
+4. Nêu rõ kết quả cần có, phần không được sửa và người duyệt.
+5. Yêu cầu đọc tệp thực tế trước khi kết luận; không suy đoán từ tên tệp.
 
 Prompt mẫu:
 
-> Bạn đang hỗ trợ dự án BHT MediaLab của Ban Học tập – Khoa Hệ thống Thông tin, UIT. Hãy đọc README.md và docs/BHT_CONTEXT.md trước. Nhiệm vụ lần này là: [mô tả nhiệm vụ]. Đọc thêm các file source/test liên quan trước khi sửa. Giữ nguyên tài liệu và skill thuộc OpenMontage; không tự dùng dịch vụ trả phí, không upload media và không publish. Phân biệt rõ tính năng đã có, đề xuất và phần cần BHT xác nhận. Viết tài liệu bằng tiếng Việt tự nhiên, có thông tin cụ thể; không thêm câu quảng cáo hoặc nguồn không kiểm chứng. Sau khi làm, chạy kiểm tra phù hợp và báo đúng file đã đổi cùng giới hạn còn lại.
+> Bạn đang hỗ trợ dự án BHT MediaLab của Ban Học tập – Khoa Hệ thống Thông tin, UIT. Hãy đọc README.md và docs/BHT_CONTEXT.md trước. Nhiệm vụ lần này là: [mô tả nhiệm vụ]. Đọc các mã nguồn và bài kiểm thử liên quan trước khi sửa. Giữ nguyên tài liệu và kỹ năng thuộc OpenMontage; không tự dùng dịch vụ trả phí, không tải tư liệu riêng tư lên mạng và không tự đăng video. Phân biệt rõ tính năng đã có, đề xuất và phần cần BHT xác nhận. Viết tài liệu bằng tiếng Việt tự nhiên, dùng từ ngữ cụ thể, không thêm câu quảng cáo hoặc nguồn không kiểm chứng. Sau khi làm, chạy kiểm tra phù hợp và báo rõ tệp đã đổi cùng những giới hạn còn lại.
 
-Với một video cụ thể, gửi thêm đề bài, slide/tài liệu, đáp án đã được người phụ trách duyệt, thời lượng, tỷ lệ khung hình, voice và quyền sử dụng asset. Chỉ gửi dữ liệu được phép chia sẻ.
+Với một video cụ thể, gửi thêm đề bài, tài liệu, đáp án đã được duyệt, thời lượng mong muốn, tỷ lệ khung hình, giọng đọc và quyền sử dụng hình ảnh/âm thanh. Chỉ gửi dữ liệu được phép chia sẻ.
 
-## 9. Cách viết tài liệu BHT
+## 12. Quy ước viết tài liệu
 
 Tài liệu nên giống cách một thành viên giải thích công việc cho thành viên khác:
 
-- Viết thẳng việc cần làm, ai làm và khi nào.
+- Nói rõ việc cần làm, người phụ trách và điều kiện hoàn thành.
 - Dùng tên chức năng, đường dẫn, số liệu và ví dụ cụ thể.
-- Dùng câu ngắn vừa phải; không biến mọi đoạn thành khẩu hiệu.
-- Tránh lời khen chung chung, câu kết luận khuôn mẫu và các cụm như “đóng vai trò then chốt”, “mở ra bức tranh toàn diện” nếu không có thông tin cụ thể đi kèm.
-- Không dùng quá nhiều chữ in đậm, danh sách ba ý lặp lại hoặc các tiêu đề kiểu marketing.
-- Không tạo cảm giác chắc chắn khi thông tin chỉ là dự kiến.
-- Nếu thiếu dữ liệu, ghi đúng phần chưa chốt và người cần quyết định.
+- Viết tiếng Việt nhất quán. Giữ nguyên tên phần mềm, tên mô hình, lệnh, đường dẫn và định danh trong mã nguồn khi cần.
+- Tránh lời khen chung chung, câu kết luận khuôn mẫu và khẩu hiệu không có thông tin cụ thể.
+- Không lặp một ý bằng nhiều gạch đầu dòng chỉ để làm đoạn văn dài hơn.
+- Không biến thông tin dự kiến thành lịch đã chốt.
+- Nếu chưa có dữ liệu, ghi rõ chưa xác nhận thay vì tự điền.
 
-Mục tiêu là giúp người đọc làm đúng việc. Không có cách viết nào bảo đảm qua được một công cụ nhận diện AI; vì vậy cần ưu tiên tính chính xác, giọng văn thật và việc người phụ trách đọc duyệt.
+Mục tiêu là để người đọc hiểu và làm đúng việc. Người phụ trách vẫn cần đọc duyệt trước khi phát hành; không có cách viết nào bảo đảm kết quả của một công cụ nhận diện AI.
