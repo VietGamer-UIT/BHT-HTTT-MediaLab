@@ -12,6 +12,7 @@ import base64
 import hashlib
 import json
 import mimetypes
+import os
 import re
 import shutil
 import subprocess
@@ -75,7 +76,7 @@ def resolve_font_family(brand: Optional[dict[str, Any]] = None) -> str:
                 return family
         return "DejaVu Sans"
     if os.name == "nt":
-        windows_fonts = Path(os.environ.get("WINDIR", r"C:\\Windows")) / "Fonts"
+        windows_fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
         for candidate, filename in (
             ("Segoe UI", "segoeui.ttf"),
             ("Be Vietnam Pro", "BeVietnamPro-Regular.ttf"),
