@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any
 
 from lecture.job_manifest import new_manifest, safe_artifact_path, save_manifest
-from lecture.media_inspection import inspect_input
 
 LOGGER = logging.getLogger(__name__)
 
@@ -154,7 +153,10 @@ def run_media_job(
     script_context_parts: list[str] = []
 
     for index, raw in enumerate(inputs):
-        # Resolve once so the subprocess worker uses the same source path even though\n        # its working directory is the repository root.\n        path = Path(raw).expanduser().resolve()\n        result = inspect_input(path, timeout=ffprobe_timeout)
+        # Resolve once so the subprocess worker uses the same source path even though
+        # its working directory is the repository root.
+        path = Path(raw).expanduser().resolve()
+        result = inspect_input(path, timeout=ffprobe_timeout)
         document_text = result.pop("document_text", None)
         manifest["inspection"]["results"].append(result)
         manifest["input_files"][index]["status"] = result["status"]
