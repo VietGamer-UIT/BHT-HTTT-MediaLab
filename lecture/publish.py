@@ -199,7 +199,7 @@ def render_clips(project: Project, log: Log) -> None:
             decode_ok = decoded.returncode == 0 and not re.search(
                 r"error while decoding|corrupt|invalid data", decoded.stderr, re.IGNORECASE
             )
-            black = re.findall(r"black_start:([\\d.]+)", decoded.stderr)
+            black = re.findall(r"black_start:([\d.]+)", decoded.stderr)
             qa_checks.append({
                 "clip_id": clip["id"], "check": "decode", "ok": decode_ok,
                 "text": f"{clip['id']}: full decode {'passed' if decode_ok else 'failed'}",
