@@ -61,6 +61,8 @@ def probe(path: Path) -> dict[str, Any]:
         raise ValueError("File cần có cả hình và tiếng.")
     return {
         "duration": float(info["format"]["duration"]),
+        "video_duration": float(video.get("duration") or info["format"]["duration"]),
+        "audio_duration": float(audio.get("duration") or info["format"]["duration"]),
         "width": int(video["width"]),
         "height": int(video["height"]),
         "video_codec": video["codec_name"],
