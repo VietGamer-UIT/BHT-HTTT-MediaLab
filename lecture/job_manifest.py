@@ -35,14 +35,29 @@ def new_manifest(inputs: list[str]) -> dict[str, Any]:
     }
 
 
-def safe_artifact_path(job_dir: Path, relative_path: str) -> Path:
-    """Resolve a relative artifact path and reject traversal and absolute paths."""
+def _validate_relative_artifact_path(relative_path: str) -> Path:
+    """Validate path syntax without depending on the process working directory."""
+    if not isinstance(relative_path, str) or not relative_path.strip():
+        raise ValueError("Artifact path must be a non-empty relative path.")
     candidate = Path(relative_path)
     windows_candidate = PureWindowsPath(relative_path)
-    if (candidate.is_absolute() or candidate.drive or windows_candidate.is_absolute()
-            or windows_candidate.drive or any(part == ".." for part in candidate.parts)
-            or any(part == ".." for part in windows_candidate.parts)):
+    if (
+        candidate.is_absolute()
+        or candidate.drive
+        or windows_candidate.is_absolute()
+        or windows_candidate.drive
+        or any(part == ".." for part in candidate.parts)
+        or any(part == ".." for part in windows_candidate.parts)
+    ):
         raise ValueError("Artifact path must be relative and cannot contain '..'.")
+    if candidate == Path(".") or windows_candidate == PureWindowsPath("."):
+        raise ValueError("Artifact path must identify an artifact, not the job directory.")
+    return candidate
+
+
+def safe_artifact_path(job_dir: Path, relative_path: str) -> Path:
+    """Resolve a relative artifact path and reject traversal and symlink escapes."""
+    candidate = _validate_relative_artifact_path(relative_path)
     root = Path(job_dir).resolve()
     resolved = (root / candidate).resolve()
     if resolved != root and root not in resolved.parents:
@@ -58,7 +73,9 @@ def validate_manifest(data: dict[str, Any]) -> None:
     if data.get("status") not in {"created", "running", "completed", "partial", "failed"}:
         raise ValueError("Invalid job status.")
     for artifact in data.get("artifacts", []):
-        safe_artifact_path(Path("."), artifact["path"])
+        if not isinstance(artifact, dict) or "path" not in artifact:
+            raise ValueError("Each artifact requires a relative path.")
+        _validate_relative_artifact_path(artifact["path"])
     for item in data.get("input_files", []):
         if not isinstance(item.get("path"), str):
             raise ValueError("Each input file requires a path string.")
