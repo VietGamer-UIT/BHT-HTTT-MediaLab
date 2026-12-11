@@ -263,10 +263,12 @@ def build_delivery_manifest(project: Project, package_folder: Path) -> dict[str,
     cuts_artifact = project.load("cuts", {"cuts": []}) or {"cuts": []}
     publish = project.load("publish", {}) or {}
     job_id, created_at = _job_id(project)
+    package_stage_status = project.status("package")
+    package_job_status = "approved" if package_stage_status == "completed" else "awaiting_human"
     job_state = update_job_manifest(
         project,
         active_stage="package",
-        status="awaiting_human",
+        status=package_job_status,
     )
 
     selected_audio = None
@@ -291,6 +293,10 @@ def build_delivery_manifest(project: Project, package_folder: Path) -> dict[str,
     quality_ready = bool(checks) and all(item.get("ok") is True for item in checks) and not problems
 
     stage_rows = list(job_state.get("stages", []))
+    for row in stage_rows:
+        if row["name"] == "package" and job_state.get("status") == "awaiting_human":
+            row["status"] = "awaiting_human"
+            row["human_approval_status"] = "pending"
     required_gates = [row["name"] for row in stage_rows if row["human_approval_required"]]
     pending_gates = [row["name"] for row in stage_rows if row["human_approval_status"] == "pending"]
 
