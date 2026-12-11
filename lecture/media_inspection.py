@@ -10,7 +10,7 @@ import math
 import mimetypes
 import shutil
 import subprocess
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 VIDEO = {".mp4", ".mov", ".mkv", ".webm"}
@@ -164,6 +164,17 @@ def inspect_input(value: str | Path, *, timeout: float = 20.0) -> dict[str, Any]
                     record["warnings"].append("pypdf is unavailable; PDF text inspection was skipped.")
             else:
                 record["metadata"] = {"document_type": path.suffix.casefold()}
+            try:
+                from lecture.ingest import extract_script_text
+                extracted = extract_script_text(path)
+                record["metadata"]["text_characters"] = len(extracted)
+                record["document_text"] = extracted
+            except ValueError as exc:
+                if path.suffix.casefold() == ".pdf" and "Không tìm thấy văn bản" in str(exc):
+                    record["metadata"]["has_text_layer"] = False
+                    record["warnings"].append("PDF is image-only or has no text layer; OCR is not enabled.")
+                else:
+                    raise
         record["status"] = "ok" if not record["errors"] else "error"
     except subprocess.TimeoutExpired:
         record["errors"].append(f"ffprobe timed out after {timeout:g} seconds.")
