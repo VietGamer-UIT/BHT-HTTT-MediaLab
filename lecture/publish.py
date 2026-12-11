@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import shutil
 import subprocess
 import textwrap
-from statistics import median
 from pathlib import Path
+from statistics import median
 from typing import Any
 
 from PIL import Image
