@@ -217,4 +217,3 @@ Hiện chưa có file outro riêng; profile dùng cùng `intro.mp4` cho cả đ�
 - [Báo cáo audit repository](docs/BAO_CAO_AUDIT_MEDIALAB.md)
 - [Đánh giá mức độ sẵn sàng](docs/engineering/PRODUCTION_READINESS.md)
 - [Báo cáo kiểm thử mới nhất](docs/engineering/FINAL_TEST_REPORT.md)
-

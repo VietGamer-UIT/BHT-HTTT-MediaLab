@@ -1,8 +1,8 @@
 # Báo cáo kiểm thử và nghiệm thu MediaLab
 
-**Ngày báo cáo:** 11/12/2026  
-**Phân loại:** Beta / pilot nội bộ có kiểm soát — chưa sẵn sàng production.  
-**Commit main được kiểm tra:** `d27a4836f636474b809e0579ef72dacdfac086f4`.  
+**Ngày báo cáo:** 11/12/2026
+**Phân loại:** Beta / pilot nội bộ có kiểm soát — chưa sẵn sàng production.
+**Commit main được kiểm tra:** `d27a4836f636474b809e0579ef72dacdfac086f4`.
 **CI mới nhất:** [run 48826207197](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48826207197) — thành công.
 
 ## 1. Kết quả CI trên main
@@ -81,4 +81,3 @@ Dùng [Kế hoạch nghiệm thu pilot Phase 5](PHASE_5_PILOT_ACCEPTANCE.md) cho
 - MediaLab không tự upload hoặc đăng bài.
 
 Giữ trạng thái **Beta / pilot nội bộ có kiểm soát** cho đến khi chạy xong A–F và có người phụ trách ký duyệt.
-

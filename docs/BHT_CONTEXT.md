@@ -1,7 +1,7 @@
 # Context dự án BHT MediaLab
 
-**Ngày cập nhật:** 11/12/2026  
-**Repository:** VietGamer-UIT/BHT-HTTT-MediaLab  
+**Ngày cập nhật:** 11/12/2026
+**Repository:** VietGamer-UIT/BHT-HTTT-MediaLab
 **Nhánh được đối chiếu:** main, commit d27a4836f636474b809e0579ef72dacdfac086f4
 
 Tài liệu này dành cho thành viên BHT, người bàn giao công việc và trợ lý AI cần hiểu MediaLab trước khi sửa code hoặc soạn tài liệu. Khi thông tin trong tài liệu này khác với code, schema hoặc cấu hình đang chạy, phải kiểm tra file thực tế và cập nhật lại context.

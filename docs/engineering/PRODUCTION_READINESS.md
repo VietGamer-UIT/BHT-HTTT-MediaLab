@@ -4,7 +4,7 @@
 
 **Quyết định:** CHƯA SẴN SÀNG PRODUCTION. CI xanh là bằng chứng test tự động, không phải xác nhận Windows, chất lượng học thuật hoặc người vận hành đã ký duyệt.
 
-**Main:** `d27a4836f636474b809e0579ef72dacdfac086f4`.  
+**Main:** `d27a4836f636474b809e0579ef72dacdfac086f4`.
 **CI:** [run 48826207197](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48826207197) — 3.190 passed, 17 skipped, 14 subtests passed.
 
 ## 1. Bảng đánh giá

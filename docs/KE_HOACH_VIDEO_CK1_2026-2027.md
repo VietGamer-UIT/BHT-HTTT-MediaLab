@@ -4,7 +4,7 @@
 
 ## 1. Chuỗi training CK1
 
-**Thời gian dự kiến:** từ 20/12/2026 đến 03/01/2027.  
+**Thời gian dự kiến:** từ 20/12/2026 đến 03/01/2027.
 **Hình thức:** chuyển sang online.
 
 Bộ phận Học tập cần thống nhất danh sách môn học, hình thức tổ chức, thời gian, nhân sự phụ trách từng môn và timeline triển khai.

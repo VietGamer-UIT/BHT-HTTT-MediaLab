@@ -1,6 +1,6 @@
 # Hướng dẫn Trainer ghi hình và bàn giao
 
-**Đối tượng:** thành viên Ban Học tập phụ trách nội dung, giảng viên hoặc người trình bày.  
+**Đối tượng:** thành viên Ban Học tập phụ trách nội dung, giảng viên hoặc người trình bày.
 **Mục tiêu:** bàn giao đủ video và tài liệu để Ban Truyền thông hậu kỳ mà không làm mất phần kiến thức cần thiết.
 
 Phase 5 đã được tích hợp vào `main`. Các hướng dẫn dưới đây mô tả workflow hiện tại ở trạng thái Beta; trước khi dùng cho video công khai, nhóm vẫn cần chạy pilot và duyệt bản xuất.

@@ -2,7 +2,7 @@
 
 **Trạng thái:** Phase 4B và Phase 5 đã tích hợp vào main. Toàn bộ sản phẩm vẫn Beta / pilot nội bộ có kiểm soát.
 
-**Main được kiểm tra:** `d27a4836f636474b809e0579ef72dacdfac086f4`.  
+**Main được kiểm tra:** `d27a4836f636474b809e0579ef72dacdfac086f4`.
 **CI mới nhất:** [run 48826207197](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48826207197).
 
 ## 1. Nguyên tắc tích hợp

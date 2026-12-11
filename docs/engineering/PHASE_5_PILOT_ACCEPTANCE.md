@@ -1,6 +1,6 @@
 # Phase 5 — Kế hoạch nghiệm thu pilot trên máy thật
 
-**Phân loại:** Beta / pilot nội bộ có kiểm soát.  
+**Phân loại:** Beta / pilot nội bộ có kiểm soát.
 **Đây là kế hoạch test, không phải báo cáo rằng các tình huống đã hoàn thành.**
 
 ## 1. Điều kiện pilot

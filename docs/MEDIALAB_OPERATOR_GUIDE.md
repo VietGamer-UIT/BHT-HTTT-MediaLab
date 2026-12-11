@@ -1,6 +1,6 @@
 # Hướng dẫn Operator Ban Truyền thông
 
-**Đối tượng:** thành viên Ban Truyền thông nhận video từ Trainer và hậu kỳ bằng giao diện MediaLab.  
+**Đối tượng:** thành viên Ban Truyền thông nhận video từ Trainer và hậu kỳ bằng giao diện MediaLab.
 **Không yêu cầu:** biết Git, Python, terminal hoặc tự viết lệnh.
 
 **Trạng thái:** Beta / pilot nội bộ có kiểm soát. Phase 5 đã có trên `main`; chưa có sign-off cho phát hành đại trà.

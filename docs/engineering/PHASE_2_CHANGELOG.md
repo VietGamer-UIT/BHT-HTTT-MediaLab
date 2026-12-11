@@ -1,7 +1,7 @@
 # Phase 2 — Nhật ký gia cố chất lượng
 
-**Ngày ghi nhận:** 11/12/2026  
-**Nhánh phát triển tại thời điểm đó:** `fix/phase-2-ci-quality-hardening`  
+**Ngày ghi nhận:** 11/12/2026
+**Nhánh phát triển tại thời điểm đó:** `fix/phase-2-ci-quality-hardening`
 **Base lịch sử:** PR #6, head `e23356798c1bd82f3d440214c15c2387160a36cb`.
 
 Tài liệu này lưu lại giai đoạn xử lý lỗi và chuẩn hóa test của Phase 2. PR #6 sau đó đã đóng nhưng không merge vì branch lệch nhiều so với main. Không được hiểu toàn bộ nội dung trên branch đó là code đang có trong main.

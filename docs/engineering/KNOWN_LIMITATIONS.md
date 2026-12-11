@@ -1,7 +1,7 @@
 # Những giới hạn hiện tại của MediaLab
 
-**Ngày rà soát:** 11/12/2026  
-**Main:** `d27a4836f636474b809e0579ef72dacdfac086f4`  
+**Ngày rà soát:** 11/12/2026
+**Main:** `d27a4836f636474b809e0579ef72dacdfac086f4`
 **CI:** [run 48826207197](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48826207197) — thành công, 3.190 pass, 17 skip, 14 subtests pass.
 
 ## 1. Trạng thái phát hành
