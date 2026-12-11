@@ -142,6 +142,18 @@ def record_stage(
         ]
 
     if stage == "package":
+        report = project.load("report", {}) or {}
+        checks = report.get("checks", [])
+        problems = report.get("problems", [])
+        manifest["qa"] = {
+            "status": (
+                "passed" if checks and all(check.get("ok") is True for check in checks) and not problems
+                else "needs_review" if checks or problems else "not_run"
+            ),
+            "checks": checks,
+            "problems": problems,
+            "checked_at": now,
+        }
         for relative, kind in (
             ("renders/package/video.mp4", "package_video"),
             ("renders/package/video.srt", "package_subtitles"),
