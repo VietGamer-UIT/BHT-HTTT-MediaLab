@@ -1,18 +1,17 @@
 # MediaLab — Known Limitations
 
 **Last reviewed:** 2026-12-11.
-**Main inspected:** `60c8e480aa332a1da2081b22a94adfcfc95b766b`.
-**Baseline CI:** run [48791816098](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48791816098), Success.
-**Phase 5 candidate:** PRs #13–#17 are stacked and remain unmerged. Handover/docs PR #20 is stacked on #17; its exact head CI passed (3,190 passed, 17 skipped, 14 subtests). See [Final Test Report](FINAL_TEST_REPORT.md).
+**Current main:** `8a1e37026d9be316122faf83e54052ff1388aa0d`.
+**Final integrated-main CI:** [run 48822190677](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48822190677) — Success, 3,190 passed, 17 skipped, 14 subtests passed.
+**Phase 5 integration:** PRs #13–#17 and #20 are merged into `main`. See [Final Test Report](FINAL_TEST_REPORT.md).
 
 ## Release status
 
 - Phase 2, 3A, 3B, 4A and 4B are present on `main`; Phase 4B PR #11 is merged.
-- Phase 5A (#13) and 5B (#14) have successful CI on their candidate heads.
-- Phase 5C (#15) and 5D (#16) have successful CI on their candidate heads.
-- Phase 5E (#17) has successful CI on its exact candidate head.
-- Trainer/Operator handover and A–F pilot documentation are included in PR #20: `docs/TRAINER_QUICKSTART_BHT.md`, `docs/MEDIALAB_OPERATOR_GUIDE.md` and `docs/engineering/PHASE_5_PILOT_ACCEPTANCE.md`. PR #20 exact-head CI passed (3,190 passed, 17 skipped, 14 subtests); repository-owner review/approval remains pending and CI does not constitute production sign-off.
-- No Phase 5 PR has been merged into `main`. A passing branch CI does not mean the branch is approved or deployed.
+- Phase 5A–5E implementation (PRs #13–#17) and Phase 5F–5H handover (PR #20) are merged into `main`; final integrated-main CI passed on `8a1e37026d9be316122faf83e54052ff1388aa0d` with 3,190 passed, 17 skipped and 14 subtests.
+- Trainer/Operator handover and A–F pilot documentation are present on `main`: `docs/TRAINER_QUICKSTART_BHT.md`, `docs/MEDIALAB_OPERATOR_GUIDE.md` and `docs/engineering/PHASE_5_PILOT_ACCEPTANCE.md`.
+- Green CI is automated evidence only; it does not constitute Windows/real-footage acceptance, field usability or production sign-off.
+- PR #6 was closed unmerged because its branch is heavily diverged. Its unique candidate-only sidecar-audio and resource-profile work remains outside the integrated scope.
 
 ## Runtime and platform
 
@@ -27,17 +26,17 @@
 
 - PDF support is text-layer extraction/inspection, not OCR. Scan-only PDFs need manual text or a separately approved OCR workflow.
 - Transcription is local faster-whisper. Word timestamps are ASR estimates; they are not forced-aligned, calibrated truth or human-verified captions.
-- The long-form candidate records codec, frame rate, audio codec/sample rate/channel count and missing-audio state. The lecture workflow blocks selected video sources without an audio stream; it does not synchronize detached audio.
+- The long-form workflow records codec, frame rate, audio codec/sample rate/channel count and missing-audio state. It blocks selected video sources without an audio stream; it does not synchronize detached audio.
 - Multiple video sources are concatenated in the operator-selected order, not synchronized as multicamera footage. Candidate code requires explicit confirmation that selected videos belong to the same lesson/chapter; unrelated sessions must not be joined.
 - Original source files are preserved. Project artifacts/manifests are local; workspace backup/restore and general interrupted-job recovery are not fully automated.
 - Transcription chunks are checkpointed, but this is not a universal resumable transaction for every stage. A failed render may need to be rerun from a valid artifact checkpoint.
-- Mixed-orientation Auto selection, duration weighting and no-crop fit/pad metadata are in Phase 5A candidate PR #13, not yet on `main`.
+- Mixed-orientation Auto selection, duration weighting and no-crop fit/pad metadata from Phase 5A are integrated on `main`.
 
 ## Editing and educational slide preservation
 
 - Talking-head, lecture and Clip Factory remain Beta; hybrid event remains Prototype/Beta pending real multi-source acceptance.
 - Silence detection/edit proposals are deterministic heuristics; confidence is not calibrated probability. Human review is mandatory.
-- In slide mode, static slide reading time and visual animation are kept by default. The Phase 5C candidate sends long silent spans to review with timeline action `keep`; a suspected Teams disconnect still needs a human decision.
+- In slide mode, static slide reading time and visual animation are kept by default. Phase 5C sends long silent spans to review with timeline action `keep`; a suspected Teams disconnect still needs a human decision.
 - Synthetic media fixtures cannot prove a human can read every formula, chart, code block or small label in a real lesson.
 - Speeding up a segment retains picture but **does not retain audio from the accelerated segment** under the current renderer behavior.
 - Privacy masking is assistive, not guaranteed anonymization. Review the full output for names, chats, faces, student IDs and notifications.
@@ -45,15 +44,15 @@
 ## Audio and subtitles
 
 - Existing cleanup uses filtering/compression/normalization and has an FFmpeg fallback. These operations can reduce moderate noise; they cannot restore severely clipped, distorted, distant or missing speech.
-- Phase 5D candidate QA checks decoded PCM near-full-scale samples and stream start/duration metadata. These are warning signals, not a perceptual lip-sync measurement or proof the microphone sounds natural.
+- Phase 5D QA on `main` checks decoded PCM near-full-scale samples and stream start/duration metadata. These are warning signals, not a perceptual lip-sync measurement or proof the microphone sounds natural.
 - Subtitle glossary uses exact configured aliases. Uncertain words are not safely inferable from glossary rules.
-- Caption timestamps originate from Whisper word timestamps and are labelled estimated/not human-verified in the candidate artifacts. A forced aligner has not been added because its resource/performance benefit has not been established for weak machines.
+- Caption timestamps originate from Whisper word timestamps and are labelled estimated/not human-verified in the artifacts. A forced aligner has not been added because its resource/performance benefit has not been established for weak machines.
 - Vietnamese names, numbers, diacritics, punctuation, formula notation and technical English terms still require human review.
 
 ## Short-form workflow
 
 - Clip Factory keeps its existing rule-based keyword and timeline-continuity proposals. It is not semantic understanding and cannot guarantee a clip has independent meaning.
-- The Phase 5E candidate skips automated proposals when transcript confidence evidence is insufficient; the Operator must choose clip points manually.
+- Phase 5E skips automated proposals when transcript confidence evidence is insufficient; the Operator must choose clip points manually.
 - Candidate 9:16 rendering uses a contained source frame with reserved title/subtitle safe zones and no crop. Actual smartphone readability remains a human acceptance test.
 - Per-clip automated checks cover duration, resolution, stream-duration delta, subtitle source, decode, black intervals and sentence boundary hints when transcript data is available. They cannot determine whether a formula or conclusion is conceptually complete.
 

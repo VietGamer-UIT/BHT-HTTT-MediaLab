@@ -2,9 +2,9 @@
 
 **Decision: NOT PRODUCTION-READY.** The evidence supports a controlled internal Beta pilot only. A green Ubuntu CI run is not Windows acceptance, academic validation or operator sign-off.
 
-**Main inspected:** `60c8e480aa332a1da2081b22a94adfcfc95b766b`.
-**Main CI:** [run 48791816098](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48791816098) — Success, 3,169 passed, 17 skipped, 14 subtests passed.
-**Phase 5 candidate PRs:** #13–#17 are stacked and unmerged; all five have successful CI on their exact candidate heads. Documentation/handover PR #20 is stacked on #17 and its exact head passed [CI run 48810828402](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48810828402): 3,190 passed, 17 skipped, 14 subtests passed. All PRs remain unmerged pending repository-owner review/approval.
+**Current main:** `8a1e37026d9be316122faf83e54052ff1388aa0d`.
+**Final integrated-main CI:** [run 48822190677](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48822190677) — Success, 3,190 passed, 17 skipped, 14 subtests passed in 198.61 seconds.
+**Phase 5 integration:** PRs #13–#17 and #20 are merged into `main`. PR #6 was closed unmerged because its branch is heavily diverged; its unmerged candidate-only ideas remain outside this scope.
 
 ## Readiness scorecard
 
@@ -13,20 +13,20 @@
 | Architecture | Existing `lecture/`, `lecture-edit`, stages, manifest, FFmpeg, Remotion and approval gates retained | No replacement pipeline introduced | Beta |
 | Installation | `setup.cmd` creates managed Python 3.12 environment, installs Python requirements and FFmpeg if absent | Clean install/recovery still needs multiple Windows machines | Beta |
 | Models/resources | Whisper model and CUDA downloads are opt-in; encoder selection probes actual hardware and falls back to x264 | Peak RAM/VRAM, model loading and CPU/GPU throughput not benchmarked on BHT workstation | Not verified |
-| Auto orientation | Phase 5A duration-weighted portrait/landscape/square profile, explicit override, per-source fit/pad metadata and UI preview | PR #13 CI passed; not merged to main; real readability still untested | Candidate |
-| Long-form ingest | Phase 5B stream metadata, same-lesson confirmation, missing-audio guard and source order review | PR #14 CI passed; no real 20–30 minute or multi-trainer pilot | Candidate |
-| Slide preservation | Phase 5C long silent slide periods are review-only/keep by default; synthetic FFmpeg fixture added | PR #15 CI passed; human review of formulas/animation/Teams disconnect still needed | Candidate |
-| Audio/subtitle QA | Phase 5D stream timing metadata, decoded sample-peak check and estimated/unverified subtitle provenance | PR #16 CI passed; perceptual A/V sync, microphone naturalness and Vietnamese accuracy need pilot | Candidate |
-| Shorts | Phase 5E contained 9:16 no-crop layout, per-clip QA and low-confidence manual fallback | PR #17 CI passed; phone readability and semantic context need pilot | Candidate |
+| Auto orientation | Phase 5A duration-weighted portrait/landscape/square profile, explicit override, per-source fit/pad metadata and UI preview | Integrated on main; real readability still untested | Beta |
+| Long-form ingest | Phase 5B stream metadata, same-lesson confirmation, missing-audio guard and source order review | Integrated on main; no real 20–30 minute or multi-trainer pilot | Beta |
+| Slide preservation | Phase 5C long silent slide periods are review-only/keep by default; synthetic FFmpeg fixture added | Integrated on main; human review of formulas/animation/Teams disconnect still needed | Beta |
+| Audio/subtitle QA | Phase 5D stream timing metadata, decoded sample-peak check and estimated/unverified subtitle provenance | Integrated on main; perceptual A/V sync, microphone naturalness and Vietnamese accuracy need pilot | Beta |
+| Shorts | Phase 5E contained 9:16 no-crop layout, per-clip QA and low-confidence manual fallback | Integrated on main; phone readability and semantic context need pilot | Beta |
 | Privacy/security | Local review server loopback/host checks; path-safe artifacts; consent gate and no auto-publish | Formal threat model, signed builds, dependency audit and backup/restore incomplete | Beta |
 | Error handling | Per-input errors, timeouts, partial-file cleanup and manifest; transcription chunk checkpoints | General interrupted-job resume across all stages not implemented | Beta |
-| Documentation | Trainer/Operator guides and pilot acceptance plan authored on docs branch; PR #20 exact-head CI passed (3,190 passed, 17 skipped, 14 subtests) | Not merged; pilot usability not field-tested | Candidate |
+| Documentation | Trainer/Operator guides and pilot acceptance plan merged via PR #20; final main CI is green | Pilot usability not field-tested | Beta |
 | Windows/mobile | Setup scripts and local UI exist | No real Windows/multiple-device/mobile playback acceptance | Not verified |
 | Human approval | Stage gates, consent check, per-clip QA and package manifest | Trainer/academic/media sign-off still required for every release | Required |
 
 ## Release gates
 
-1. Merge Phase 5 changes only after the stacked PR chain has green CI on exact heads and the repository owner reviews/approves it.
+1. Phase 5 changes are integrated on main and the final main CI is green. Do not treat this as production approval; continue through the real-machine pilot and sign-off gates below.
 2. Run clean Windows 10/11 install and re-run `setup.cmd`; verify setup interruption handling and local review UI.
 3. Confirm configured model/device using the approved technical preflight; do not silently download large models.
 4. Execute pilot scenarios A–F in [PHASE_5_PILOT_ACCEPTANCE.md](PHASE_5_PILOT_ACCEPTANCE.md), including both orientations, multi-trainer source groups, formula/animation, fan-noise audio and CPU/x264.
