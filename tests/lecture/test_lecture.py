@@ -317,6 +317,7 @@ def test_render_uses_the_real_bht_brand_profile_once(recording, monkeypatch):
         "thumbnail_candidates": [],
     })
     folder = publish.build_package(recording, print)
+    import json
     manifest_path = folder / "media-manifest.json"
     manifest_text = manifest_path.read_text(encoding="utf-8")
     manifest = json.loads(manifest_text)
