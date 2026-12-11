@@ -173,6 +173,9 @@ class Project:
         for name in reversed(names[names.index(stage):]):
             if self.status(name):
                 self.mark(name, "in_progress")
+        if (self.artifacts / "job.json").is_file():
+            from lecture.manifest import update_job_manifest
+            update_job_manifest(self, active_stage=stage, status="reopened")
 
     # --- timeline ----------------------------------------------------------
 
