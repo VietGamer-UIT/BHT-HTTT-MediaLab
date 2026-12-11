@@ -188,9 +188,12 @@ class Project:
     def reopen(self, stage: str) -> None:
         """Go back to `stage`; it and everything after it must be approved again."""
         names = stages()
+        from lecture.media_manifest import record_stage
+
         for name in reversed(names[names.index(stage):]):
             if self.status(name):
                 self.mark(name, "in_progress")
+                record_stage(self, name, "in_progress", details={"reopened": True})
 
     # --- timeline ----------------------------------------------------------
 
