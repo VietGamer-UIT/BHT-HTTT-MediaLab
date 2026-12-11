@@ -1,7 +1,7 @@
 # MediaLab — Hướng dẫn sử dụng BHT
 
-**Phạm vi:** Windows 10/11, sử dụng thông qua script `setup.cmd` / `edit.cmd` và giao diện review local.  
-**Người dùng:** Trainer Ban Học tập và Operator Ban Truyền thông.  
+**Phạm vi:** Windows 10/11, sử dụng thông qua script `setup.cmd` / `edit.cmd` và giao diện review local.
+**Người dùng:** Trainer Ban Học tập và Operator Ban Truyền thông.
 **Trạng thái:** Beta / controlled pilot; không phải xác nhận production-ready.
 
 ## Chọn hướng dẫn
