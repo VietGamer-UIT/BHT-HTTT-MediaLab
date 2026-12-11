@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import shutil
 import subprocess
 import sys
 import time
@@ -26,7 +27,7 @@ def _timestamp(seconds: float, separator: str) -> str:
 def write_subtitles(segments: list[dict[str, Any]], path: Path, *, fmt: str) -> None:
     if fmt not in {"srt", "vtt"}:
         raise ValueError("Subtitle format must be 'srt' or 'vtt'.")
-    lines = ["WEBVTT"] if fmt == "vtt" else []
+    lines = ["WEBVTT", ""] if fmt == "vtt" else []
     for index, segment in enumerate(segments, 1):
         try:
             start, end = float(segment["start"]), float(segment["end"])
@@ -45,20 +46,25 @@ def write_subtitles(segments: list[dict[str, Any]], path: Path, *, fmt: str) -> 
     path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8-sig" if fmt == "srt" else "utf-8")
 
 
-def _transcribe_child(source: Path, output_dir: Path, timeout: float, language: str) -> dict[str, Any]:
+def _transcribe_child(source: Path, output_dir: Path, timeout: float, language: str, script_text: str = "") -> dict[str, Any]:
     """Run the existing provider in a killable child process to enforce timeout."""
     code = (
         "import json,sys; "
         "from pathlib import Path; "
         "from tools.analysis.transcriber import Transcriber; "
+        "from lecture.glossary import glossary_hotwords; "
         "p=json.load(sys.stdin); "
+        "h=glossary_hotwords(script_text=p.get('script_text','')); "
         "r=Transcriber().execute({'input_path':p['source'],'output_dir':p['output_dir'],"
-        "'language':p['language'],'model_size':'base','diarize':False}); "
+        "'language':p['language'],'model_size':'base','diarize':False,'hotwords':h}); "
         "print(json.dumps({'success':r.success,'data':r.data,'error':r.error},ensure_ascii=False,default=str))"
     )
     proc = subprocess.run(
         [sys.executable, "-c", code],
-        input=json.dumps({"source": str(source), "output_dir": str(output_dir), "language": language}),
+        input=json.dumps({
+            "source": str(source), "output_dir": str(output_dir),
+            "language": language, "script_text": script_text,
+        }, ensure_ascii=False),
         text=True, encoding="utf-8", errors="replace", capture_output=True,
         timeout=timeout, cwd=Path(__file__).resolve().parents[1],
         check=False,
@@ -93,11 +99,23 @@ def run_media_job(
     manifest["status"] = "running"
     manifest["ingestion"]["status"] = "completed"
     manifest["stages"]["ingest"] = {"status": "completed"}
+    manifest["tool_versions"]["python"] = sys.version.split()[0]
+    ffprobe = shutil.which("ffprobe")
+    if ffprobe:
+        try:
+            version = subprocess.run(
+                [ffprobe, "-version"], capture_output=True, text=True,
+                encoding="utf-8", errors="replace", timeout=5, check=False,
+            )
+            manifest["tool_versions"]["ffprobe"] = (version.stdout.splitlines() or [""])[0]
+        except (OSError, subprocess.TimeoutExpired):
+            manifest["warnings"].append({"message": "Could not determine ffprobe version."})
     manifest["inspection"]["status"] = "running"
     save_manifest(root, manifest)
     transcript_dir = safe_artifact_path(root, "transcripts")
     transcript_dir.mkdir(parents=True, exist_ok=True)
     any_ok = False
+    script_context_parts: list[str] = []
     for index, raw in enumerate(inputs):
         path = Path(raw).expanduser()
         result = inspect_input(path, timeout=ffprobe_timeout)
@@ -114,6 +132,7 @@ def run_media_job(
             {"input": str(path), "message": warning} for warning in result["warnings"]
         )
         if document_text is not None:
+            script_context_parts.append(document_text)
             doc_path = safe_artifact_path(root, f"documents/{index:03d}-{path.stem}.txt")
             doc_path.parent.mkdir(parents=True, exist_ok=True)
             doc_path.write_text(document_text, encoding="utf-8")
@@ -125,7 +144,8 @@ def run_media_job(
     manifest["stages"]["inspect"] = {"status": manifest["inspection"]["status"]}
     if transcribe:
         manifest["transcription"]["status"] = "running"
-        for result in manifest["inspection"]["results"]:
+        script_context = "\n".join(script_context_parts)
+        for index, result in enumerate(manifest["inspection"]["results"]):
             if result["status"] != "ok" or result["kind"] not in {"audio", "video"}:
                 continue
             if not result["metadata"].get("audio_streams"):
@@ -135,9 +155,13 @@ def run_media_job(
                 continue
             try:
                 started = time.monotonic()
-                data = _transcribe_child(Path(result["path"]), transcript_dir,
-                                         transcription_timeout, language)
-                stem = Path(result["path"]).stem
+                worker_dir = safe_artifact_path(root, f"transcripts/.worker-{index:03d}")
+                worker_dir.mkdir(parents=True, exist_ok=True)
+                data = _transcribe_child(
+                    Path(result["path"]), worker_dir, transcription_timeout,
+                    language, script_context,
+                )
+                stem = f"{index:03d}-" + Path(result["path"]).stem
                 json_path = safe_artifact_path(root, f"transcripts/{stem}.json")
                 json_path.write_text(json.dumps({
                     **data,
