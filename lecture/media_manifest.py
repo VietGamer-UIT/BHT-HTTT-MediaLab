@@ -140,6 +140,14 @@ def record_stage(
             item for item in manifest["artifacts"]
             if item["type"] in {"rendered_video", "subtitle_srt", "render_report", "subtitle_cues"}
         ]
+        rendering["subtitle_timing"] = [
+            {
+                "start": cue.get("start"),
+                "end": cue.get("end"),
+                "timestamp_status": cue.get("timestamp_status", "asr_estimated"),
+            }
+            for cue in project.load("cues", {}).get("cues", [])
+        ]
 
     if stage == "package":
         report = project.load("report", {}) or {}
