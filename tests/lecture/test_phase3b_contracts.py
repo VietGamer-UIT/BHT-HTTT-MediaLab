@@ -336,3 +336,17 @@ def test_long_static_silent_footage_is_flagged_for_review_not_auto_cut():
     assert candidate["proposal_action"] == "review"
     assert candidate["enabled"] is False
     assert candidate["review_status"] == "pending"
+
+
+
+def test_academic_formula_and_section_transition_are_preserved():
+    levels = np.full(400, -20.0)
+    words = [
+        {"w": "Theo công thức ta suy ra kết quả của biểu đồ.", "s": 0.0, "e": 4.0},
+        {"w": "Tiếp theo chúng ta chuyển sang phần ví dụ.", "s": 6.0, "e": 9.0},
+    ]
+    proposals = cuts.propose(levels, words, [0.0] * 400, 0.05)
+    preserved = [item for item in proposals if item["proposal_action"] == "preserve_explanation"]
+    assert {item["kind"] for item in preserved} == {"explanation", "section"}
+    assert all(item["action"] == "keep" for item in preserved)
+    assert all(item["review_status"] == "pending" for item in preserved)
