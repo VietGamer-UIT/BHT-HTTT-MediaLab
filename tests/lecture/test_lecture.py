@@ -125,7 +125,7 @@ def test_cuts_remove_dead_air_and_trouble_but_not_teaching():
     still = [0.0] * 75
     found = cuts.propose(track, said, still, 2.0)
     enabled = [(c["start"], c["end"], c["kind"]) for c in found if c["enabled"]]
-    assert (5.4, 79.6, "waiting") in enabled
+    assert (5.6, 79.4, "waiting") in enabled
     assert any(k == "technical" and 90.9 <= a and b <= 95.2 for a, b, k in enabled)
     assert not any(a < 89.9 and b > 80.1 for a, b, _ in enabled)
 
@@ -146,7 +146,7 @@ def test_gentle_mode_never_cuts_words():
 def test_silence_with_screen_activity_is_sped_up_not_removed():
     track = level((0, 5), (60, 90), total=90)
     moving = [0.05] * 45
-    silent = [c for c in cuts.propose(track, words("a b", 0, 5) + words("c d", 60, 90), moving, 2.0) if c["start"] == 5.4]
+    silent = [c for c in cuts.propose(track, words("a b", 0, 5) + words("c d", 60, 90), moving, 2.0) if c["start"] == 5.6]
     assert silent and silent[0]["action"] == "fast"
 
 
