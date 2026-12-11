@@ -133,7 +133,7 @@ def test_nvenc_preference_falls_back_to_cpu_encoder(monkeypatch):
             raise RuntimeError("encoder unavailable")
 
     monkeypatch.setattr(render, "ffmpeg", fake_ffmpeg)
-    assert render.encoder() == ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20"]
+    assert render.encoder() == ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21"]
     assert any("h264_nvenc" in args for args in attempts)
     assert any("h264_amf" in args for args in attempts)
     assert any("libx264" in args for args in attempts)
