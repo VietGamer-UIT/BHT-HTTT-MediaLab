@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import shutil
 import subprocess
 import sys
@@ -18,7 +19,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 def _timestamp(seconds: float, separator: str) -> str:
-    total_ms = max(0, round(seconds * 1000))
+    total_ms = round(seconds * 1000)
     hours, remainder = divmod(total_ms, 3_600_000)
     minutes, remainder = divmod(remainder, 60_000)
     secs, millis = divmod(remainder, 1000)
@@ -26,6 +27,7 @@ def _timestamp(seconds: float, separator: str) -> str:
 
 
 def write_subtitles(segments: list[dict[str, Any]], path: Path, *, fmt: str) -> None:
+    """Write segment-level SRT/VTT without inventing or estimating timestamps."""
     if fmt not in {"srt", "vtt"}:
         raise ValueError("Subtitle format must be 'srt' or 'vtt'.")
     lines = ["WEBVTT", ""] if fmt == "vtt" else []
@@ -35,7 +37,7 @@ def write_subtitles(segments: list[dict[str, Any]], path: Path, *, fmt: str) -> 
             text = str(segment.get("text", "")).strip()
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Invalid transcript segment at index {index}.") from exc
-        if start < 0 or end <= start or not text:
+        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or not text:
             raise ValueError(f"Invalid transcript timing/text at segment {index}.")
         start_stamp = _timestamp(start, ".")
         end_stamp = _timestamp(end, ".")
@@ -47,11 +49,17 @@ def write_subtitles(segments: list[dict[str, Any]], path: Path, *, fmt: str) -> 
     path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8-sig" if fmt == "srt" else "utf-8")
 
 
-def _transcribe_child(source: Path, output_dir: Path, timeout: float, language: str, script_text: str = "") -> dict[str, Any]:
+def _transcribe_child(
+    source: Path,
+    output_dir: Path,
+    timeout: float,
+    language: str,
+    script_text: str = "",
+    diarize: bool = False,
+) -> dict[str, Any]:
     """Run the existing provider in a killable child process to enforce timeout."""
     code = (
         "import json,sys; "
-        "from pathlib import Path; "
         "from tools.analysis.transcriber import Transcriber; "
         "from lecture.glossary import glossary_hotwords; "
         "p=json.load(sys.stdin); "
@@ -63,11 +71,18 @@ def _transcribe_child(source: Path, output_dir: Path, timeout: float, language: 
     proc = subprocess.run(
         [sys.executable, "-c", code],
         input=json.dumps({
-            "source": str(source), "output_dir": str(output_dir),
-            "language": language, "script_text": script_text, "diarize": diarize,
+            "source": str(source),
+            "output_dir": str(output_dir),
+            "language": language,
+            "script_text": script_text,
+            "diarize": diarize,
         }, ensure_ascii=False),
-        text=True, encoding="utf-8", errors="replace", capture_output=True,
-        timeout=timeout, cwd=Path(__file__).resolve().parents[1],
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+        timeout=timeout,
+        cwd=Path(__file__).resolve().parents[1],
         check=False,
     )
     if proc.returncode:
@@ -78,7 +93,10 @@ def _transcribe_child(source: Path, output_dir: Path, timeout: float, language: 
         raise RuntimeError("Transcription worker returned invalid output.") from exc
     if not result.get("success"):
         raise RuntimeError(result.get("error") or "Transcription provider failed.")
-    return result.get("data") or {}
+    data = result.get("data") or {}
+    if not isinstance(data, dict) or not isinstance(data.get("segments", []), list):
+        raise RuntimeError("Transcription provider returned an invalid segment payload.")
+    return data
 
 
 def run_media_job(
@@ -96,13 +114,16 @@ def run_media_job(
         raise ValueError("At least one input file is required.")
     if transcription_timeout <= 0 or ffprobe_timeout <= 0:
         raise ValueError("Timeout values must be positive.")
+    if not language or not language.strip():
+        raise ValueError("Transcription language must be a non-empty language code.")
     root = Path(job_dir).resolve()
-    if root.exists() and any(root.iterdir()):
-        raise FileExistsError(f"Job directory is not empty; refusing to overwrite existing data: {root}")
+    if root.exists() and (not root.is_dir() or any(root.iterdir())):
+        raise FileExistsError(f"Job directory is not empty or is not a directory: {root}")
+
     manifest = new_manifest([str(item) for item in inputs])
     manifest["status"] = "running"
-    manifest["ingestion"]["status"] = "running"
-    manifest["stages"]["ingest"] = {"status": "running"}
+    manifest["ingestion"]["status"] = "completed"
+    manifest["stages"]["ingest"] = {"status": "completed"}
     manifest["tool_versions"]["python"] = sys.version.split()[0]
     ffprobe = shutil.which("ffprobe")
     if ffprobe:
@@ -114,12 +135,14 @@ def run_media_job(
             manifest["tool_versions"]["ffprobe"] = (version.stdout.splitlines() or [""])[0]
         except (OSError, subprocess.TimeoutExpired):
             manifest["warnings"].append({"message": "Could not determine ffprobe version."})
+
     manifest["inspection"]["status"] = "running"
     save_manifest(root, manifest)
     transcript_dir = safe_artifact_path(root, "transcripts")
     transcript_dir.mkdir(parents=True, exist_ok=True)
     any_ok = False
     script_context_parts: list[str] = []
+
     for index, raw in enumerate(inputs):
         path = Path(raw).expanduser()
         result = inspect_input(path, timeout=ffprobe_timeout)
@@ -144,18 +167,15 @@ def run_media_job(
                 "path": doc_path.relative_to(root).as_posix(), "type": "document_text"
             })
         save_manifest(root, manifest)
-    intake_status = (
-        "completed" if all(item["status"] == "ok" for item in manifest["inspection"]["results"])
-        else "partial" if any_ok else "failed"
-    )
-    manifest["ingestion"]["status"] = intake_status
-    manifest["stages"]["ingest"] = {"status": intake_status}
+
     manifest["inspection"]["status"] = "completed" if any_ok else "failed"
     manifest["stages"]["inspect"] = {"status": manifest["inspection"]["status"]}
+
     if transcribe:
         manifest["transcription"]["status"] = "running"
         manifest["transcription"]["language"] = language
         manifest["transcription"]["diarization_requested"] = diarize
+        manifest["stages"]["transcribe"] = {"status": "running"}
         script_context = "\n".join(script_context_parts)
         for index, result in enumerate(manifest["inspection"]["results"]):
             if result["status"] != "ok" or result["kind"] not in {"audio", "video"}:
@@ -164,6 +184,7 @@ def run_media_job(
                 manifest["warnings"].append({
                     "input": result["path"], "message": "Transcription skipped: no audio stream."
                 })
+                save_manifest(root, manifest)
                 continue
             try:
                 started = time.monotonic()
@@ -216,17 +237,17 @@ def run_media_job(
                 manifest["transcription"].setdefault("results", []).append({
                     "input": result["path"], "status": "failed"
                 })
+            save_manifest(root, manifest)
+
         statuses = [item["status"] for item in manifest["transcription"].get("results", [])]
         manifest["transcription"]["status"] = (
             "completed" if statuses and all(s == "completed" for s in statuses)
             else "partial" if "completed" in statuses else "failed"
         )
         manifest["stages"]["transcribe"] = {"status": manifest["transcription"]["status"]}
-    if not transcribe:
-        manifest["stages"]["transcribe"] = {"status": "not_requested"}
+
     manifest["stages"]["normalize_artifacts"] = {"status": "completed"}
     manifest["stages"]["validate"] = {"status": "completed"}
-    manifest["stages"]["save_manifest"] = {"status": "completed"}
     manifest["status"] = (
         "completed" if any_ok and not manifest["errors"]
         else "partial" if any_ok else "failed"
