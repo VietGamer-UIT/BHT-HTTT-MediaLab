@@ -1,0 +1,458 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MediaLab Lecture Edit Delivery Manifest",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "product",
+    "job",
+    "source",
+    "selection",
+    "timeline",
+    "transcription",
+    "subtitles",
+    "audio",
+    "branding",
+    "render",
+    "tools",
+    "quality",
+    "thumbnail",
+    "assets",
+    "approval",
+    "warnings"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "product": {
+      "const": "MediaLab"
+    },
+    "job": {
+      "type": "object",
+      "required": [
+        "job_id",
+        "project_id",
+        "pipeline",
+        "pipeline_version",
+        "created_at",
+        "run_id",
+        "stages",
+        "status"
+      ],
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "minLength": 8
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "pipeline": {
+          "const": "lecture-edit"
+        },
+        "pipeline_version": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "run_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "status",
+              "human_approval_required",
+              "human_approval_status"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "human_approval_required": {
+                "type": "boolean"
+              },
+              "human_approval_status": {
+                "enum": [
+                  "approved",
+                  "pending",
+                  "not_required"
+                ]
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "visual_assets",
+        "audio_assets",
+        "documents",
+        "skipped"
+      ],
+      "properties": {
+        "inventory_signature": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "duration_seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "size_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "visual_assets": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "audio_assets": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "documents": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "selection": {
+      "type": "object",
+      "required": [
+        "media_type",
+        "output_profile",
+        "pace",
+        "privacy_masking",
+        "consent_confirmed"
+      ],
+      "properties": {
+        "media_type": {
+          "type": "string"
+        },
+        "visual_order": {
+          "type": "array"
+        },
+        "output_profile": {
+          "type": "string"
+        },
+        "pace": {
+          "type": "string"
+        },
+        "privacy_masking": {
+          "type": "boolean"
+        },
+        "consent_confirmed": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "timeline": {
+      "type": "object",
+      "required": [
+        "cuts",
+        "kept_segments"
+      ],
+      "properties": {
+        "source_duration_seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cuts": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "kept_segments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "source_start_frame",
+              "source_end_frame",
+              "speed",
+              "output_frames"
+            ]
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcription": {
+      "type": "object",
+      "required": [
+        "language",
+        "backend",
+        "timing",
+        "review"
+      ],
+      "properties": {
+        "language": {
+          "type": "string"
+        },
+        "backend": {
+          "type": "string"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resource_profile": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requested_device": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effective_devices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "compute_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cpu_threads": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "gpu_fallback_error_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "word_count": {
+          "type": "integer"
+        },
+        "timing": {
+          "type": "object",
+          "required": [
+            "source",
+            "status",
+            "human_aligned"
+          ],
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "model_estimated",
+                "transcription_timestamp",
+                "human_aligned",
+                "unknown"
+              ]
+            },
+            "human_aligned": {
+              "type": "boolean"
+            }
+          }
+        },
+        "review": {
+          "type": "object",
+          "required": [
+            "low_confidence_threshold",
+            "low_confidence_count",
+            "human_proofread"
+          ],
+          "properties": {
+            "low_confidence_threshold": {
+              "type": "number"
+            },
+            "low_confidence_count": {
+              "type": "integer"
+            },
+            "human_proofread": {
+              "type": "boolean"
+            },
+            "omitted_items": {
+              "type": "integer"
+            }
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "subtitles": {
+      "type": "object",
+      "required": [
+        "file",
+        "language",
+        "timing_status",
+        "human_aligned"
+      ],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "timing_status": {
+          "type": "string"
+        },
+        "human_aligned": {
+          "type": "boolean"
+        }
+      }
+    },
+    "audio": {
+      "type": "object"
+    },
+    "branding": {
+      "type": "object"
+    },
+    "render": {
+      "type": "object",
+      "required": [
+        "fps_target",
+        "profile_requested"
+      ]
+    },
+    "tools": {
+      "type": "object",
+      "required": [
+        "python",
+        "platform",
+        "ffmpeg",
+        "ffprobe"
+      ]
+    },
+    "quality": {
+      "type": "object",
+      "required": [
+        "ready_for_human_approval",
+        "checks",
+        "problems"
+      ],
+      "properties": {
+        "ready_for_human_approval": {
+          "type": "boolean"
+        },
+        "checks": {
+          "type": "array"
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "thumbnail": {
+      "type": "object"
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "size_bytes",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "required": [
+        "human_review_required",
+        "required_gates",
+        "pending_gates",
+        "publication_status",
+        "external_publication_performed"
+      ],
+      "properties": {
+        "human_review_required": {
+          "const": true
+        },
+        "required_gates": {
+          "type": "array"
+        },
+        "pending_gates": {
+          "type": "array"
+        },
+        "publication_status": {
+          "const": "not_published_human_review_required"
+        },
+        "external_publication_performed": {
+          "const": false
+        }
+      }
+    },
+    "warnings": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}
