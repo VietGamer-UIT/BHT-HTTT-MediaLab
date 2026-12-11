@@ -93,5 +93,5 @@ Use [Phase 5 Pilot Acceptance Plan](PHASE_5_PILOT_ACCEPTANCE.md) for scenarios A
 
 - Main has not been modified directly.
 - Phase 5 is split into PRs #13–#17 on stacked branches; do not merge a dependent PR ahead of its base.
-- Documentation changes are authored on `docs/phase-5-bht-handover` and require their own CI/review.
+- Handover documents included in PR #20: `docs/TRAINER_QUICKSTART_BHT.md`, `docs/MEDIALAB_OPERATOR_GUIDE.md` and `docs/engineering/PHASE_5_PILOT_ACCEPTANCE.md`; this documentation PR requires its own CI/review.
 - No Phase 5 PR should merge without successful CI on the final exact head and repository-owner approval.
