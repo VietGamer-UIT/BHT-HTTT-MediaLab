@@ -1,6 +1,6 @@
 # Phase 4B — System Integration & Handoff
 
-**Status:** integration review on `feat/phase-4b-system-integration`; no merge, deploy or publish.  
+**Status:** integration review on `feat/phase-4b-system-integration`; no merge, deploy or publish.
 **Baseline:** Phase 4A commit `55583a3b2e6308f4408807cac1a2432d673c6609`; CI run `48749534886` succeeded. Phase 4B delta awaits its own CI.
 
 ## Repository audit
