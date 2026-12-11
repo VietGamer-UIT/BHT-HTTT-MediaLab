@@ -488,6 +488,7 @@ def prepare_pipeline(
     root.mkdir(parents=True, exist_ok=True)
     output = Path(output_path).resolve()
     subtitle_output = Path(srt_path).resolve() if srt_path else root / "subtitles.vi.srt"
+    subtitle_output.parent.mkdir(parents=True, exist_ok=True)
     payload = build_render_inputs(
         lesson,
         lesson_dir,
@@ -691,8 +692,17 @@ def _probe_render(path: Path) -> dict[str, Any]:
     duration = float((data.get("format") or {}).get("duration") or 0)
     if not math.isfinite(duration) or duration <= 0:
         raise RuntimeError("Thời lượng video đầu ra không hợp lệ.")
+    def stream_duration(stream: dict[str, Any], fallback: float) -> float:
+        try:
+            value = float(stream.get("duration"))
+        except (TypeError, ValueError):
+            return fallback
+        return value if math.isfinite(value) and value > 0 else fallback
+
     return {
         "duration_seconds": duration,
+        "video_duration_seconds": stream_duration(videos[0], duration),
+        "audio_duration_seconds": stream_duration(audios[0], duration) if audios else None,
         "width": int(videos[0].get("width") or 0),
         "height": int(videos[0].get("height") or 0),
         "video_codec": videos[0].get("codec_name"),
@@ -724,6 +734,18 @@ def run_render_qa(prepared: dict[str, Any]) -> dict[str, Any]:
     info = _probe_render(output)
     _decode_render(output)
     expected_size = PROFILE_DIMS[lesson["output_profile"]]
+    expected_duration = float(
+        prepared["payload"]["edit_decisions"]["metadata"]["estimated_duration_seconds"]
+    )
+    duration_tolerance = max(2.0, expected_duration * 0.10)
+    duration_delta = abs(info["duration_seconds"] - expected_duration)
+    audio_required = lesson.get("voice_mode", "supplied_audio") != "silent"
+    audio_duration = info["audio_duration_seconds"]
+    audio_video_delta = (
+        abs(float(audio_duration) - info["video_duration_seconds"])
+        if audio_required and audio_duration is not None
+        else None
+    )
     checks = [
         {"name": "file_exists_nonzero", "status": "passed", "bytes": output.stat().st_size},
         {"name": "ffprobe_video_stream", "status": "passed", "video_codec": info["video_codec"]},
@@ -733,26 +755,46 @@ def run_render_qa(prepared: dict[str, Any]) -> dict[str, Any]:
             "expected": f"{expected_size[0]}x{expected_size[1]}",
             "actual": f"{info['width']}x{info['height']}",
         },
+        {
+            "name": "rendered_duration",
+            "status": "passed" if duration_delta <= duration_tolerance else "needs_review",
+            "expected_seconds": expected_duration,
+            "actual_seconds": info["duration_seconds"],
+            "tolerance_seconds": duration_tolerance,
+        },
         {"name": "full_decode", "status": "passed"},
         {
             "name": "audio_stream",
-            "status": (
-                "passed"
-                if lesson.get("voice_mode", "supplied_audio") == "silent" or info["audio_present"]
-                else "failed"
-            ),
-            "required": lesson.get("voice_mode", "supplied_audio") != "silent",
+            "status": "passed" if not audio_required or info["audio_present"] else "failed",
+            "required": audio_required,
             "present": info["audio_present"],
         },
     ]
+    if audio_required and audio_video_delta is not None:
+        checks.append(
+            {
+                "name": "audio_video_duration_delta",
+                "status": "passed" if audio_video_delta <= 1.0 else "needs_review",
+                "delta_seconds": round(audio_video_delta, 4),
+            }
+        )
     subtitle_cues = validate_srt(Path(prepared["subtitle_path"]))
-    checks.append(
-        {
-            "name": "subtitle_structure",
-            "status": "passed",
-            "cue_count": len(subtitle_cues),
-            "timing_provenance": prepared["payload"]["edit_decisions"]["subtitles"]["timing_quality"],
-        }
+    subtitle_in_bounds = subtitle_cues[-1]["end"] <= info["duration_seconds"] + 0.05
+    checks.extend(
+        [
+            {
+                "name": "subtitle_structure",
+                "status": "passed",
+                "cue_count": len(subtitle_cues),
+                "timing_provenance": prepared["payload"]["edit_decisions"]["subtitles"]["timing_quality"],
+            },
+            {
+                "name": "subtitle_video_bounds",
+                "status": "passed" if subtitle_in_bounds else "failed",
+                "last_caption_end_seconds": subtitle_cues[-1]["end"],
+                "video_duration_seconds": info["duration_seconds"],
+            },
+        ]
     )
     machine_failed = any(check["status"] == "failed" for check in checks)
     human_review = {
