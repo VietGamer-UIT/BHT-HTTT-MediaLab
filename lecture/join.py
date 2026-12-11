@@ -246,12 +246,13 @@ def resolve_output_profile(
             selected = "landscape"
             reason = "Không có thời lượng/tỷ lệ nguồn hợp lệ; dùng mặc định 16:9."
         else:
-            selected = max(weights, key=lambda value: (weights[value], priority[value]))
+            selected_orientation = max(weights, key=lambda value: (weights[value], priority[value]))
+            selected = {"portrait": "vertical", "landscape": "landscape", "square": "square"}[selected_orientation]
             total = sum(weights.values())
-            share = weights[selected] / total if total else 0.0
+            share = weights[selected_orientation] / total if total else 0.0
             reason = (
-                f"Auto chọn {labels[selected]} vì nguồn {selected} chiếm "
-                f"{weights[selected]:.1f}s/{total:.1f}s ({share:.0%}) theo tổng thời lượng."
+                f"Auto chọn {labels[selected]} vì nguồn {selected_orientation} chiếm "
+                f"{weights[selected_orientation]:.1f}s/{total:.1f}s ({share:.0%}) theo tổng thời lượng."
             )
 
     width, height = profiles[selected]
