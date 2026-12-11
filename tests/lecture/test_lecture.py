@@ -257,14 +257,20 @@ def test_render_matches_the_cut_list_and_hides_the_mask(recording, monkeypatch, 
 def test_srt_validator_rejects_invalid_and_out_of_range_cues(tmp_path):
     subtitle = tmp_path / "bad.srt"
     subtitle.write_text(
-        "1\\n00:00:02,000 --> 00:00:01,000\\nSubtitle with reversed times\\n",
+        """1
+00:00:02,000 --> 00:00:01,000
+Subtitle with reversed times
+""",
         encoding="utf-8",
     )
     valid, message = render._validate_srt(subtitle, 10.0, expected_speech=True)
     assert not valid and "timestamp không hợp lệ" in message
 
     subtitle.write_text(
-        "1\\n00:00:09,000 --> 00:00:11,000\\nSubtitle beyond video\\n",
+        """1
+00:00:09,000 --> 00:00:11,000
+Subtitle beyond video
+""",
         encoding="utf-8",
     )
     valid, message = render._validate_srt(subtitle, 10.0, expected_speech=True)
