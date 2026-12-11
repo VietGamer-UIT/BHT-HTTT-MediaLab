@@ -38,7 +38,7 @@ Example workspace:
     <input-stem>.vtt
 ```
 
-Transcript JSON retains provider data and records `timestamp_provenance`, requested language and whether glossary normalization was applied. No uncertain ASR phrase is silently corrected. Human review remains required. The existing BHT glossary is available elsewhere in the lecture workflow; automatic glossary correction is intentionally not applied in this foundation until a safe, exact-alias integration is validated.
+Transcript JSON retains provider data and records `timestamp_provenance`, requested language and whether glossary normalization was applied. No uncertain ASR phrase is silently corrected. Human review remains required. The existing BHT glossary supplies restrained exact canonical-term hotwords when the batch includes extracted script/document text. It does not rewrite ASR output; uncertain phrases remain unchanged and require human review.
 
 ## Dependencies and execution
 
@@ -62,11 +62,11 @@ manifest = run_media_job(
 )
 ```
 
-Set `transcribe=True` to invoke local transcription. `transcription_timeout` and `ffprobe_timeout` bound external processes. Configure application logging at the caller; this module uses the standard `lecture` logger namespace.
+Set `transcribe=True` to invoke local transcription. `transcription_timeout` and `ffprobe_timeout` bound external processes. Configure application logging at the caller; this module uses the standard `lecture` logger namespace. Python and ffprobe versions are recorded when available.
 
 ## Error handling and recovery
 
-Each input is inspected independently. Missing files, empty files, corrupt media, missing streams, absent ffprobe and timeout are represented as per-input errors/warnings. The manifest is saved before and during batch inspection so a failed later item does not erase earlier results. Re-running creates a new job ID; callers can inspect the existing manifest before deciding to resume or start a new job. Source assets are never changed.
+Each input is inspected independently. Missing files, empty files, corrupt media, missing streams, absent ffprobe and timeout are represented as per-input errors/warnings. The manifest is saved before and during batch inspection so a failed later item does not erase earlier results. A process interruption leaves the last atomically saved manifest with the job marked `running`; automatic resume is not implemented yet. Re-running creates a new job ID; inspect the prior manifest before starting a replacement job. Source assets are never changed.
 
 ## Current limitations
 
