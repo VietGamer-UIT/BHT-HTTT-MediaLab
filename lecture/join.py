@@ -263,7 +263,17 @@ def join(project: Project, log: Log) -> None:
     project.work.mkdir(parents=True)
     if alone:
         path = items[0]["path"]
-        project.save("source", {**source, **probe(Path(path)), "width": size[0], "height": size[1], "output_ratio": profile, "path": path, "key": key, "joined": False, "still": []})
+        info = probe(Path(path))
+        duration = float(info["duration"])
+        timeline_sources = [{
+            "source_id": items[0]["id"], "source_path": path,
+            "source_start": 0.0, "source_end": duration,
+            "timeline_start": 0.0, "timeline_end": duration,
+            "kind": items[0]["kind"], "orientation": items[0].get("orientation", "unknown"),
+        }]
+        project.save("source", {**source, **info, "width": size[0], "height": size[1], "output_ratio": profile,
+                                "path": path, "key": key, "joined": False, "still": [],
+                                "timeline_sources": timeline_sources})
         return
     final.parent.mkdir(exist_ok=True)
     log("Đo màu và độ sáng")
@@ -271,12 +281,20 @@ def join(project: Project, log: Log) -> None:
     middles = [s["middle"] for s in stats.values() if s]
     target = float(np.median(middles)) if middles else 0.5
     codec, pieces, still, at = encoder(), [], [], 0
+    timeline_sources = []
     for n, item in enumerate(items, 1):
         log(f"Chuẩn hóa {n}/{len(items)}: {item['name']}")
         pieces.append(_piece(project, item, size, codec, correction(stats.get(item["id"]), target)))
+        frames = pieces[-1][2]
         if not item["sound"]:
-            still.append([at / FPS, (at + pieces[-1][2]) / FPS])
-        at += pieces[-1][2]
+            still.append([at / FPS, (at + frames) / FPS])
+        timeline_sources.append({
+            "source_id": item["id"], "source_path": item["path"],
+            "source_start": 0.0, "source_end": frames / FPS,
+            "timeline_start": at / FPS, "timeline_end": (at + frames) / FPS,
+            "kind": item["kind"], "orientation": item.get("orientation", "unknown"),
+        })
+        at += frames
     log("Ghép các file")
     listing, track = project.work / "join.txt", project.work / "join.wav"
     listing.write_text("".join(f"file '{p.as_posix()}'\n" for p, _, _ in pieces), encoding="utf-8")
@@ -287,14 +305,18 @@ def join(project: Project, log: Log) -> None:
             with wave.open(str(sound)) as part:
                 out.writeframes(part.readframes(length).ljust(length * 2, b"\0"))
     partial = final.with_suffix(".part.mp4")
-    ffmpeg("-f", "concat", "-safe", "0", "-i", listing, "-i", track, "-map", "0:v", "-map", "1:a",
-           "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", partial)
-    partial.replace(final)
-    track.unlink()
+    try:
+        ffmpeg("-f", "concat", "-safe", "0", "-i", listing, "-i", track, "-map", "0:v", "-map", "1:a",
+               "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", partial)
+        partial.replace(final)
+    finally:
+        partial.unlink(missing_ok=True)
+        track.unlink(missing_ok=True)
     info = probe(final)
     if abs(info["duration"] - at / FPS) > 0.1:
         raise RuntimeError(f"Bản ghép dài {info['duration']:.2f}s, cần {at / FPS:.2f}s.")
-    project.save("source", {**source, **info, "path": str(final), "key": key, "joined": True, "still": still})
+    project.save("source", {**source, **info, "path": str(final), "key": key, "joined": True,
+                            "still": still, "timeline_sources": timeline_sources})
 
 
 def spare(cuts: list[dict[str, Any]], ranges: list[list[float]]) -> list[dict[str, Any]]:
