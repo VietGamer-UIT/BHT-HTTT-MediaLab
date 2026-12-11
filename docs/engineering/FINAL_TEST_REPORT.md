@@ -2,10 +2,11 @@
 
 **Report date:** 2026-12-11
 **Classification:** Beta / controlled pilot — **not Production-ready**.
-**Main inspected:** `60c8e480aa332a1da2081b22a94adfcfc95b766b`.
-**Main CI:** [run 48791816098](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48791816098) — Success.
+**Pre-Phase 5 baseline:** `60c8e480aa332a1da2081b22a94adfcfc95b766b`.
+**Current main:** `8a1e37026d9be316122faf83e54052ff1388aa0d`.
+**Final integrated-main CI:** [run 48822190677](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48822190677) — Success, **3,190 passed, 17 skipped, 14 subtests passed** in 198.61 seconds.
 
-This report distinguishes the merged `main` baseline, Phase 5 candidate PR CI, synthetic media checks and real-world pilot evidence. Phase 5 PRs are stacked and have not been merged to `main`.
+This report distinguishes the pre-Phase 5 baseline, pre-merge PR checks, the final integrated `main` validation, synthetic media checks and real-world pilot evidence. Phase 5 PRs #13–#17 and #20 have since been merged into `main`.
 
 ## Main baseline — exact verified head
 
@@ -32,9 +33,9 @@ The 17 skips are not passes:
 - 1 live network/API test: disabled by default because it can incur cost.
 - 4 stock-source adapter cases: optional `bs4` is not installed.
 
-## Phase 5 candidate CI — not merged
+## Phase 5 pre-merge candidate CI — historical snapshot
 
-Each row is a real GitHub Actions run on the listed branch head. All PRs were open and unmerged at the time of this report snapshot.
+Each row records the pre-merge CI snapshot on the listed branch head. These rows are historical evidence; all six Phase 5 PRs have since been merged. PR #14 also received a final stale-confirmation fix at head `8b869baa2996` before merge.
 
 | Phase / PR | Candidate head | CI run | Full suite | Status |
 |---|---|---|---:|---|
@@ -49,7 +50,7 @@ For PRs #13–#16, all workflow stages completed successfully: Python compile, c
 
 PR #17 adds no-crop Shorts framing, transcript-confidence fallback and sentence-boundary QA. Run #48805791606 completed successfully on the exact head: 3,185 passed, 17 skipped and 14 subtests passed. This confirms the CI contracts, not semantic clip quality or mobile readability.
 
-PR #20 contains the Trainer/Operator handover, pilot acceptance documentation and the stacked-PR CI base filter. Its exact head `610c5640874e931a6789c9b40a3a137318956e45` passed [run #48810828402](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48810828402): **3,190 passed, 17 skipped and 14 subtests passed** in 169.91 seconds. The 17 skips remain the optional/missing-fixture cases listed above; no tests failed.
+PR #20 contains the Trainer/Operator handover, pilot acceptance documentation and the stacked-PR CI base filter. Its final PR head `3938618fdaf97ef569eae59372e91c10e070b761` passed [run #48817101496](${runPr20}) with **3,190 passed, 17 skipped and 14 subtests passed**. After all Phase 5 merges, integrated `main` at `${mainSha}` passed [run #48822190677](${runMain}) with the same full-suite result: **3,190 passed, 17 skipped, 14 subtests passed** in 198.61 seconds. The 17 skips remain the optional/missing-fixture cases listed above; no tests failed.
 
 ## Change coverage in the candidate
 
@@ -96,5 +97,6 @@ Use [Phase 5 Pilot Acceptance Plan](PHASE_5_PILOT_ACCEPTANCE.md) for scenarios A
 
 - Main has not been modified directly.
 - Phase 5 is split into PRs #13–#17 on stacked branches; do not merge a dependent PR ahead of its base.
-- Handover documents included in [PR #20](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/20): `docs/TRAINER_QUICKSTART_BHT.md`, `docs/MEDIALAB_OPERATOR_GUIDE.md` and `docs/engineering/PHASE_5_PILOT_ACCEPTANCE.md`; its exact-head CI passed on [run #48810828402](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48810828402). Repository-owner review/approval and merge are still pending.
-- No Phase 5 PR should merge without successful CI on the final exact head and repository-owner approval.
+- Handover documents in [PR #20](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/20)—`docs/TRAINER_QUICKSTART_BHT.md`, `docs/MEDIALAB_OPERATOR_GUIDE.md` and `docs/engineering/PHASE_5_PILOT_ACCEPTANCE.md`—are now on `main`.
+- PRs #13–#17 and #20 are merged into `main`; the final integrated-main CI run #48822190677 passed on exact commit `${mainSha}`.
+- Older PR #6 was closed unmerged because its branch is heavily diverged; its branch is preserved for selective follow-up. Do not treat its remaining sidecar-audio/resource-profile work as part of the merged Phase 5 scope.
