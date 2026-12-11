@@ -154,6 +154,15 @@ def validate_lesson_contract(lesson: dict[str, Any]) -> dict[str, dict[str, Any]
                     )
                 if not math.isfinite(float(value)):
                     raise ValueError(f"Chart {chart_id} chứa NaN hoặc Infinity.")
+        if chart["type"] in {"bar", "line"} and any(
+            value is not None and value < 0
+            for item in series
+            for value in item["values"]
+        ):
+            raise ValueError(
+                f"Chart {chart_id} hiện không hỗ trợ giá trị âm; "
+                "renderer BHT đang dùng trục y bắt đầu từ 0."
+            )
         if chart["type"] == "bar":
             if not any(value is not None for item in series for value in item["values"]):
                 raise ValueError(f"Bar chart {chart_id} không có dữ liệu.")

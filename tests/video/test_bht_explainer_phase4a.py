@@ -356,3 +356,80 @@ def test_source_provenance_is_not_misrepresented_as_machine_verified(tmp_path):
     )
     assert unverified["review_status"] == "unverified_review"
     assert first_scene["content_review_status"] == "needs_review"
+
+
+@pytest.mark.parametrize("chart_type", ["bar", "line"])
+def test_current_bar_and_line_renderer_reject_negative_values(chart_type):
+    lesson = lesson_fixture()
+    lesson["charts"][0].update(
+        {"type": chart_type, "series": [{"name": "Series", "values": [4, -1]}]}
+    )
+    with pytest.raises(ValueError, match="không hỗ trợ giá trị âm"):
+        pipeline.validate_lesson_contract(lesson)
+
+
+def test_render_qa_checks_duration_audio_and_subtitle_bounds(monkeypatch, tmp_path):
+    lesson_path = write_lesson(tmp_path, lesson_fixture())
+    prepared = pipeline.prepare_pipeline(
+        lesson_path,
+        tmp_path / "out.mp4",
+        tmp_path / "artifacts",
+        render_runtime="remotion",
+    )
+    prepared["output_path"].parent.mkdir(parents=True, exist_ok=True)
+    prepared["output_path"].write_bytes(b"mock mp4")
+    monkeypatch.setattr(
+        pipeline,
+        "_probe_render",
+        lambda _: {
+            "duration_seconds": 30.5,
+            "video_duration_seconds": 30.5,
+            "audio_duration_seconds": 30.5,
+            "width": 1080,
+            "height": 1920,
+            "video_codec": "h264",
+            "audio_present": True,
+            "audio_codec": "aac",
+        },
+    )
+    monkeypatch.setattr(pipeline, "_decode_render", lambda _: None)
+    prepared["lesson"]["voice_mode"] = "supplied_audio"
+
+    report = pipeline.run_render_qa(prepared)
+    checks = {item["name"]: item for item in report["checks"]}
+    assert report["status"] == "needs_human_review"
+    assert checks["rendered_duration"]["status"] == "passed"
+    assert checks["audio_video_duration_delta"]["status"] == "passed"
+    assert checks["subtitle_video_bounds"]["status"] == "passed"
+
+
+def test_render_qa_fails_when_subtitles_extend_past_video(monkeypatch, tmp_path):
+    lesson_path = write_lesson(tmp_path, lesson_fixture())
+    prepared = pipeline.prepare_pipeline(
+        lesson_path,
+        tmp_path / "out.mp4",
+        tmp_path / "artifacts",
+        render_runtime="remotion",
+    )
+    prepared["output_path"].parent.mkdir(parents=True, exist_ok=True)
+    prepared["output_path"].write_bytes(b"mock mp4")
+    monkeypatch.setattr(
+        pipeline,
+        "_probe_render",
+        lambda _: {
+            "duration_seconds": 15.0,
+            "video_duration_seconds": 15.0,
+            "audio_duration_seconds": None,
+            "width": 1080,
+            "height": 1920,
+            "video_codec": "h264",
+            "audio_present": False,
+            "audio_codec": None,
+        },
+    )
+    monkeypatch.setattr(pipeline, "_decode_render", lambda _: None)
+    report = pipeline.run_render_qa(prepared)
+    checks = {item["name"]: item for item in report["checks"]}
+    assert report["status"] == "failed"
+    assert checks["rendered_duration"]["status"] == "needs_review"
+    assert checks["subtitle_video_bounds"]["status"] == "failed"

@@ -168,8 +168,8 @@ In this release, cue durations are distributed evenly inside each section. This 
 
 Charts are data-driven:
 
-- bar: maps category/value pairs directly into the Remotion bar chart.
-- line: maps each supplied series into ordered points. The current renderer's horizontal axis uses numeric point positions; it does not yet format arbitrary date/category labels.
+- bar: maps category/value pairs directly into the Remotion bar chart. Negative values are rejected because the current component's y-axis begins at zero.
+- line: maps each supplied series into ordered points. Negative values are rejected because the current component's y-axis begins at zero. The horizontal axis uses numeric point positions; arbitrary date/category labels are not formatted yet.
 - pie: supports one series and requires a positive sum with no negative values.
 - table and flow: currently use the existing text-card fallback, not a specialized table/flow renderer.
 
