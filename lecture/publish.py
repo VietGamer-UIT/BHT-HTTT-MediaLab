@@ -285,6 +285,17 @@ def build_package(project: Project, log: Log) -> Path:
                 "path": path.relative_to(folder).as_posix(),
                 "size_bytes": path.stat().st_size,
             })
+    selected_thumbnail_status = (
+        "approved" if text.get("thumbnail_review_status") == "approved" else "pending_human_approval"
+    )
+    thumbnail_candidates = []
+    for candidate in text.get("thumbnail_candidates", []):
+        row = dict(candidate)
+        if abs(float(row.get("time", -1)) - float(text["thumbnail_time"])) < 0.01:
+            row["review_status"] = "approved" if selected_thumbnail_status == "approved" else "pending"
+            row["approved"] = selected_thumbnail_status == "approved"
+        thumbnail_candidates.append(row)
+
     manifest = {
         "product": "MediaLab",
         "publication_status": "ready_for_human_approval" if ready else "needs_review",
@@ -303,10 +314,10 @@ def build_package(project: Project, log: Log) -> Path:
         },
         "thumbnail": {
             "selected_time_seconds": text["thumbnail_time"],
-            "selected_status": "pending_human_approval",
+            "selected_status": selected_thumbnail_status,
             "selected_is_fallback": bool(next((item.get("fallback") for item in text.get("thumbnail_candidates", [])
                                                if abs(float(item.get("time", -1)) - float(text["thumbnail_time"])) < 0.01), False)),
-            "candidates": text.get("thumbnail_candidates", []),
+            "candidates": thumbnail_candidates,
             "strategy": "clean_still_scored_by_sharpness_contrast_and_exposure",
             "file": "thumbnail.jpg",
             "size_bytes": thumbnail_path.stat().st_size,
