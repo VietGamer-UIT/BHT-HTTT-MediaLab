@@ -15,6 +15,7 @@ import numpy as np
 
 from lecture.project import Project, ffmpeg, run
 from lecture.glossary import apply_glossary, glossary_hotwords
+from lecture.resource_profile import resolve_profile
 from lib.models import face_model, whisper_model
 from lib.paths import REPO_ROOT
 
@@ -99,14 +100,17 @@ def drop_invented(words: list[dict[str, Any]], level: np.ndarray, window: float 
     return kept
 
 
-def _chunk_bounds(level: np.ndarray, window: float = 0.05) -> list[float]:
-    """Chunk edges near every CHUNK_SECONDS, moved to the quietest half second."""
+def _chunk_bounds(
+    level: np.ndarray, window: float = 0.05, target_seconds: int = CHUNK_SECONDS,
+) -> list[float]:
+    """Chunk edges near the selected target, moved to the quietest half second."""
     total = len(level) * window
+    target_seconds = max(60, int(target_seconds))
     edges = [0.0]
     smooth = np.convolve(level, np.ones(10) / 10, mode="same")
-    while total - edges[-1] > CHUNK_SECONDS * 1.3:
-        a = int((edges[-1] + CHUNK_SECONDS - 30) / window)
-        b = int((edges[-1] + CHUNK_SECONDS + 30) / window)
+    while total - edges[-1] > target_seconds * 1.3:
+        a = int((edges[-1] + target_seconds - 30) / window)
+        b = int((edges[-1] + target_seconds + 30) / window)
         edges.append((a + int(np.argmin(smooth[a:b]))) * window)
     return [*edges, total]
 
@@ -116,10 +120,16 @@ def transcribe_chunks(project: Project, language: str) -> None:
     from tools.analysis.transcriber import Transcriber
 
     audio = speech_wav(project)
-    edges = _chunk_bounds(loudness(audio))
+    profile = resolve_profile()
+    edges = _chunk_bounds(loudness(audio), target_seconds=profile.chunk_seconds)
     folder = project.work / "transcript"
     folder.mkdir(parents=True, exist_ok=True)
-    model = whisper_model(os.environ.get("LECTURE_WHISPER_SIZE") or WHISPER_SIZE)
+    model = whisper_model(profile.whisper_size)
+    runtime_path = folder / "run-metadata.json"
+    runtime = json.loads(runtime_path.read_text(encoding="utf-8")) if runtime_path.is_file() else {
+        "profile": profile.name, "model": profile.whisper_size, "device_mode": profile.device,
+        "cpu_threads": profile.cpu_threads, "effective_devices": [], "compute_types": [],
+    }
     terms = glossary_hotwords(
         project.load("options", {}).get("terms", ""),
         project.load("script", {}).get("text", ""),
@@ -133,11 +143,18 @@ def transcribe_chunks(project: Project, language: str) -> None:
         result = Transcriber().execute({
             "input_path": str(clip), "model_size": model, "language": language, "output_dir": str(folder),
             "hotwords": terms,
+            "device": profile.device,
+            "cpu_threads": profile.cpu_threads,
             # Each window on its own: over hours, carried-over mistakes spread.
             "condition_on_previous_text": False,
         })
         if not result.success:
             raise RuntimeError(result.error)
+        result_data = result.data or {}
+        runtime["effective_devices"] = sorted(set(runtime.get("effective_devices", [])) | {str(result_data.get("device", "unknown"))})
+        runtime["compute_types"] = sorted(set(runtime.get("compute_types", [])) | {str(result_data.get("compute_type", "unknown"))})
+        if result_data.get("gpu_fallback_reason"):
+            runtime["gpu_fallback_error_type"] = str(result_data["gpu_fallback_reason"]).split(":", 1)[0][:120]
         words = [
             {"w": w["word"], "s": round(w["start"] + start, 2), "e": round(w["end"] + start, 2),
              "p": w["probability"]}
@@ -146,6 +163,9 @@ def transcribe_chunks(project: Project, language: str) -> None:
         partial = done.with_suffix(".part")
         partial.write_text(json.dumps(words, ensure_ascii=False), encoding="utf-8")
         partial.replace(done)
+        meta_part = runtime_path.with_suffix(".part")
+        meta_part.write_text(json.dumps(runtime, ensure_ascii=False, indent=2), encoding="utf-8")
+        meta_part.replace(runtime_path)
         clip.unlink()
         (folder / f"{i:04d}_transcript.json").unlink(missing_ok=True)
         print(f"Phiên âm {i + 1}/{len(edges) - 1}", flush=True)
@@ -174,7 +194,26 @@ def transcribe(project: Project, log: Log, language: str = "vi") -> None:
         words += json.loads(part.read_text(encoding="utf-8"))
     words = drop_invented(words, loudness(speech_wav(project)))
     words = apply_glossary(words)
-    project.save("transcript", {"language": language, "words": words})
+    profile = resolve_profile()
+    low_confidence = [
+        {"word": str(word.get("w", "")).strip(), "start": float(word["s"]), "end": float(word["e"]),
+         "probability": float(word.get("p", 1.0))}
+        for word in words if float(word.get("p", 1.0)) < 0.55
+    ]
+    runtime_path = project.work / "transcript" / "run-metadata.json"
+    runtime = json.loads(runtime_path.read_text(encoding="utf-8")) if runtime_path.is_file() else {}
+    project.save("transcript", {
+        "language": language,
+        "words": words,
+        "timing": {"source": "faster-whisper-word-timestamps", "status": "model_estimated", "human_aligned": False},
+        "asr": {"backend": "faster-whisper", "model": profile.whisper_size, **runtime},
+        "review": {"threshold": 0.55, "low_confidence_count": len(low_confidence), "human_proofread": False},
+    })
+    project.save("transcript_review", {
+        "language": language, "timing_status": "model_estimated", "human_proofread": False,
+        "low_confidence_threshold": 0.55, "items": low_confidence[:500],
+        "omitted_items": max(0, len(low_confidence) - 500),
+    })
 
 
 def sentences(words: list[dict[str, Any]], gap: float = 0.9, limit: float = 15.0) -> list[dict[str, Any]]:
