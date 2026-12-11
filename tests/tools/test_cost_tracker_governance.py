@@ -117,12 +117,6 @@ class CostTrackerGovernanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Cannot reserve.*reserved"):
             tracker.reserve(entry_id)
 
-
-if __name__ == "__main__":
-    unittest.main()
-
-
-
     def test_cost_inputs_reject_negative_and_non_finite_values(self) -> None:
         import math
 
@@ -153,3 +147,8 @@ if __name__ == "__main__":
             with self.subTest(kwargs=kwargs):
                 with self.assertRaises(ValueError):
                     CostTracker(**kwargs)
+
+
+
+if __name__ == "__main__":
+    unittest.main()

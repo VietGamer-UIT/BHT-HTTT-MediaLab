@@ -147,13 +147,23 @@
         },
         "renderer_family": {
           "type": "string",
-          "enum": ["explainer-data", "explainer-teacher", "cinematic-trailer", "documentary-montage", "product-reveal", "screen-demo", "presenter", "animation-first"],
+          "enum": ["explainer-data", "explainer-teacher", "cinematic-trailer", "documentary-montage", "product-reveal", "screen-demo", "presenter", "animation-first", "bht-explainer-vertical", "bht-explainer-landscape", "bht-explainer-square"],
           "description": "Locked at proposal stage — compose cannot change without logging a decision. This is the creative grammar, NOT the technical engine."
         },
         "render_runtime": {
           "type": "string",
           "enum": ["remotion", "hyperframes", "ffmpeg"],
           "description": "Locked at proposal stage — the technical runtime that realizes renderer_family. remotion=React scene components, hyperframes=HTML/CSS/GSAP, ffmpeg=simple concat/trim. Must be explicit and auditable; silent swaps are forbidden."
+        },
+        "output_profile": {
+          "type": "string",
+          "enum": ["vertical_9_16", "landscape_16_9", "square_1_1"],
+          "description": "Locked output aspect-ratio profile; uses the same values as bht-lesson.schema.json."
+        },
+        "fps": {
+          "type": "integer",
+          "const": 30,
+          "description": "BHT explainer output frame rate. Use 30 fps unless a future schema explicitly allows another rate."
         },
         "composition_mode": {
           "type": "string",

@@ -46,15 +46,28 @@ an approved bespoke direction.
 
 ## Required proposal output
 
-Create a schema-valid `proposal_packet` with a `production_plan` that includes:
+Create a schema-valid `proposal_packet` with:
+- At least three genuinely distinct `concept_options`, each grounded in the
+  research brief and containing the fields required by the proposal schema.
+- A `selected_concept` with a clear rationale, explicitly marked as a
+  recommendation pending the user's approval rather than silently treating it
+  as human-approved.
+- A `cost_estimate` with line items and a total; the local-first default is
+  USD 0.00 and `budget_verdict` is `within_budget`.
+- `approval.status: pending` until the user explicitly approves.
+- A `production_plan` that includes:
 
 - `render_runtime`: exactly `remotion`, `hyperframes` or `ffmpeg`.
 - `renderer_family`: one of `bht-explainer-vertical`,
-  `bht-explainer-landscape`, or `bht-explainer-square`, matching the
-  proposed output profile.
+  `bht-explainer-landscape`, or `bht-explainer-square`. These are the
+  creative/composition families mapped by `video_compose.RENDERER_FAMILY_MAP`;
+  they are not aspect-ratio labels.
 - `composition_mode`: the approved templated or atelier mode.
-- `output_profile`: vertical 1080×1920, landscape 1920×1080 or square 1080×1080.
-- `fps`: 30 unless a documented source or delivery constraint requires otherwise.
+- `output_profile`: one of `vertical_9_16`, `landscape_16_9`, or
+  `square_1_1`, matching `bht-lesson.schema.json` and the rendered dimensions.
+- `fps`: exactly 30 for the current BHT explainer schema.
+- `delivery_promise`: include a valid `promise_type`, `motion_required`,
+  `tone_mode`, and `quality_floor`.
 - The local narration/TTS choice, branding assets, subtitle language and known
   audio-mix limitations.
 

@@ -99,3 +99,87 @@ def test_bht_lesson_schema_rejects_non_vietnamese_input():
 
     errors = list(jsonschema.Draft202012Validator(schema).iter_errors(lesson))
     assert any(error.path and error.path[0] == "language" for error in errors)
+
+
+
+def test_bht_proposal_and_edit_schemas_accept_all_locked_output_profiles():
+    proposal_schema = json.loads(
+        (ROOT / "schemas" / "artifacts" / "proposal_packet.schema.json").read_text(encoding="utf-8")
+    )
+    edit_schema = json.loads(
+        (ROOT / "schemas" / "artifacts" / "edit_decisions.schema.json").read_text(encoding="utf-8")
+    )
+    jsonschema.Draft202012Validator.check_schema(proposal_schema)
+    jsonschema.Draft202012Validator.check_schema(edit_schema)
+
+    profiles = {
+        "vertical_9_16": "bht-explainer-vertical",
+        "landscape_16_9": "bht-explainer-landscape",
+        "square_1_1": "bht-explainer-square",
+    }
+    for output_profile, renderer_family in profiles.items():
+        proposal = {
+            "version": "1.0",
+            "concept_options": [
+                {
+                    "id": f"c{index}",
+                    "title": f"Concept {index}",
+                    "hook": "Why does this principle matter?",
+                    "narrative_structure": "tutorial",
+                    "visual_approach": "A progressive, data-grounded diagram sequence.",
+                    "target_duration_seconds": 60,
+                    "why_this_works": "It explains the researched learning objective step by step.",
+                }
+                for index in range(1, 4)
+            ],
+            "selected_concept": {
+                "concept_id": "c1",
+                "rationale": "Recommended for user review; approval is still pending.",
+            },
+            "production_plan": {
+                "pipeline": "bht-explainer",
+                "stages": [
+                    {
+                        "stage": "proposal",
+                        "tools": [
+                            {
+                                "tool_name": "video_compose",
+                                "role": "Discover local rendering engines.",
+                                "available": True,
+                            }
+                        ],
+                        "approach": "Use the actual local runtime availability response.",
+                    }
+                ],
+                "delivery_promise": {
+                    "promise_type": "data_explainer",
+                    "motion_required": True,
+                    "tone_mode": "educational",
+                    "quality_floor": "presentable",
+                },
+                "renderer_family": renderer_family,
+                "render_runtime": "remotion",
+                "composition_mode": "templated",
+                "output_profile": output_profile,
+                "fps": 30,
+            },
+            "cost_estimate": {
+                "total_estimated_usd": 0.0,
+                "line_items": [],
+                "budget_cap_usd": 0.0,
+                "budget_verdict": "within_budget",
+            },
+            "approval": {"status": "pending"},
+        }
+        jsonschema.validate(proposal, proposal_schema)
+
+        edit_decisions = {
+            "version": "1.0",
+            "cuts": [],
+            "renderer_family": renderer_family,
+            "render_runtime": "remotion",
+            "composition_mode": "templated",
+            "output_profile": output_profile,
+            "fps": 30,
+        }
+        jsonschema.validate(edit_decisions, edit_schema)
