@@ -46,7 +46,7 @@ Each row is a real GitHub Actions run on the listed branch head. All PRs were op
 
 For PRs #13–#16, all workflow stages completed successfully: Python compile, configuration checks, JavaScript syntax, Remotion TypeScript, Ruff/Mypy, focused regressions and the full test suite. The same 17 optional/missing-fixture tests remain skipped in these CI runs. The passing counts increase because Phase 5 adds regression coverage; they are not separate counts to be added together.
 
-PR #17 adds no-crop Shorts framing, transcript-confidence fallback and sentence-boundary QA. Its result must be updated after run #48805791606 completes. Do not infer its result from PR #16.
+PR #17 adds no-crop Shorts framing, transcript-confidence fallback and sentence-boundary QA. Run #48805791606 completed successfully on the exact head: 3,185 passed, 17 skipped and 14 subtests passed. This confirms the CI contracts, not semantic clip quality or mobile readability.
 
 ## Change coverage in the candidate
 
