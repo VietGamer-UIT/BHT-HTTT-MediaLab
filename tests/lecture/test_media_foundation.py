@@ -164,3 +164,33 @@ def test_transcription_worker_timeout_propagates(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline.subprocess, "run", timeout_run)
     with pytest.raises(subprocess.TimeoutExpired):
         _transcribe_child(tmp_path / "audio.wav", tmp_path / "worker", 0.01, "vi")
+
+
+
+def test_relative_input_is_resolved_before_transcription(tmp_path, monkeypatch):
+    import lecture.media_pipeline as pipeline
+
+    monkeypatch.chdir(tmp_path)
+    audio = tmp_path / "relative.wav"
+    audio.write_bytes(b"audio placeholder")
+    seen = {}
+
+    def fake_inspect(path, timeout):
+        seen["inspected_path"] = path
+        return {
+            "path": str(path), "kind": "audio", "status": "ok",
+            "metadata": {"audio_streams": 1}, "warnings": [], "errors": [],
+        }
+
+    def fake_transcribe(source, output_dir, timeout, language, script_text="", diarize=False):
+        seen["worker_source"] = source
+        return {"segments": [{"start": 0.0, "end": 1.0, "text": "Xin chào"}]}
+
+    monkeypatch.setattr(pipeline, "inspect_input", fake_inspect)
+    monkeypatch.setattr(pipeline, "_transcribe_child", fake_transcribe)
+    manifest = run_media_job(["relative.wav"], tmp_path / "job", transcribe=True)
+
+    assert seen["inspected_path"] == audio.resolve()
+    assert seen["worker_source"] == audio.resolve()
+    assert manifest["transcription"]["status"] == "completed"
+    assert (tmp_path / "job" / "transcripts" / "000-relative.srt").is_file()
