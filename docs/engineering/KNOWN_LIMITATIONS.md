@@ -3,7 +3,7 @@
 **Last reviewed:** 2026-12-11.
 **Main inspected:** `60c8e480aa332a1da2081b22a94adfcfc95b766b`.
 **Baseline CI:** run [48791816098](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48791816098), Success.
-**Phase 5 candidate:** PRs #13–#17 are stacked and remain unmerged; see [Final Test Report](FINAL_TEST_REPORT.md).
+**Phase 5 candidate:** PRs #13–#17 are stacked and remain unmerged. Handover/docs PR #20 is stacked on #17; its exact head CI passed (3,190 passed, 17 skipped, 14 subtests). See [Final Test Report](FINAL_TEST_REPORT.md).
 
 ## Release status
 
@@ -11,7 +11,7 @@
 - Phase 5A (#13) and 5B (#14) have successful CI on their candidate heads.
 - Phase 5C (#15) and 5D (#16) have successful CI on their candidate heads.
 - Phase 5E (#17) has successful CI on its exact candidate head.
-- Trainer/Operator handover and A–F pilot documentation are included in PR #20: `docs/TRAINER_QUICKSTART_BHT.md`, `docs/MEDIALAB_OPERATOR_GUIDE.md` and `docs/engineering/PHASE_5_PILOT_ACCEPTANCE.md`; they remain staged for review and do not constitute production sign-off.
+- Trainer/Operator handover and A–F pilot documentation are included in PR #20: `docs/TRAINER_QUICKSTART_BHT.md`, `docs/MEDIALAB_OPERATOR_GUIDE.md` and `docs/engineering/PHASE_5_PILOT_ACCEPTANCE.md`. PR #20 exact-head CI passed (3,190 passed, 17 skipped, 14 subtests); repository-owner review/approval remains pending and CI does not constitute production sign-off.
 - No Phase 5 PR has been merged into `main`. A passing branch CI does not mean the branch is approved or deployed.
 
 ## Runtime and platform
