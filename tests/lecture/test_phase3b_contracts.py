@@ -527,3 +527,9 @@ def test_publish_review_keeps_thumbnail_fallback_reason_and_pending_state():
     assert candidate["reason"] == "Không có frame vượt ngưỡng."
     assert candidate["review_status"] == "pending"
     assert candidate["approved"] is False
+
+
+
+def test_auto_profile_uses_image_orientation_when_no_video_sources_exist():
+    images = [{"kind": "image", "orientation": "portrait", "seconds": 5.0}]
+    assert output_size(images, "auto") == (1080, 1920)
