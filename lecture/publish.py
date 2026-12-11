@@ -53,7 +53,7 @@ def propose_clips(project: Project, count: int = 4) -> None:
             value = float(word.get("p"))
         except (TypeError, ValueError):
             continue
-        if math.isfinite(value):
+        if math.isfinite(value) and 0.0 <= value <= 1.0:
             confidence.append(value)
     median_confidence = median(confidence) if confidence else None
     low_confidence = len(confidence) < 10 or median_confidence is None or median_confidence < 0.55
@@ -99,7 +99,7 @@ def propose_clips(project: Project, count: int = 4) -> None:
         "clips": clips,
         "proposal_status": "heuristic_suggestions" if clips else "no_candidates",
         "proposal_method": method,
-        "transcript_confidence_median": round(median_confidence, 3),
+        "transcript_confidence_median": round(float(median_confidence), 3),
         "proposal_warning": (
             "Đề xuất chỉ dựa trên từ khóa và tính liên tục theo timestamp, không hiểu ngữ nghĩa hoàn chỉnh. "
             "Duyệt lại ngữ cảnh độc lập, câu mở đầu/kết luận, công thức và lời giải; transcript yếu thì tự chọn clip."
