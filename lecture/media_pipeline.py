@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
-import shutil
 import subprocess
 import sys
 import time
@@ -62,7 +60,7 @@ def _transcribe_child(source: Path, output_dir: Path, timeout: float, language: 
         [sys.executable, "-c", code],
         input=json.dumps({"source": str(source), "output_dir": str(output_dir), "language": language}),
         text=True, encoding="utf-8", errors="replace", capture_output=True,
-        stdin=subprocess.PIPE, timeout=timeout, cwd=Path(__file__).resolve().parents[1],
+        timeout=timeout, cwd=Path(__file__).resolve().parents[1],
         check=False,
     )
     if proc.returncode:
@@ -96,13 +94,14 @@ def run_media_job(
     manifest["ingestion"]["status"] = "completed"
     manifest["stages"]["ingest"] = {"status": "completed"}
     manifest["inspection"]["status"] = "running"
-    manifest_path = save_manifest(root, manifest)
+    save_manifest(root, manifest)
     transcript_dir = safe_artifact_path(root, "transcripts")
     transcript_dir.mkdir(parents=True, exist_ok=True)
     any_ok = False
     for index, raw in enumerate(inputs):
         path = Path(raw).expanduser()
         result = inspect_input(path, timeout=ffprobe_timeout)
+        document_text = result.pop("document_text", None)
         manifest["inspection"]["results"].append(result)
         manifest["input_files"][index]["status"] = result["status"]
         if result["status"] == "ok":
@@ -114,6 +113,13 @@ def run_media_job(
         manifest["warnings"].extend(
             {"input": str(path), "message": warning} for warning in result["warnings"]
         )
+        if document_text is not None:
+            doc_path = safe_artifact_path(root, f"documents/{index:03d}-{path.stem}.txt")
+            doc_path.parent.mkdir(parents=True, exist_ok=True)
+            doc_path.write_text(document_text, encoding="utf-8")
+            manifest["artifacts"].append({
+                "path": doc_path.relative_to(root).as_posix(), "type": "document_text"
+            })
         save_manifest(root, manifest)
     manifest["inspection"]["status"] = "completed" if any_ok else "failed"
     manifest["stages"]["inspect"] = {"status": manifest["inspection"]["status"]}
