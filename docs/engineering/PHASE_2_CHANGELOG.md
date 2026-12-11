@@ -150,9 +150,9 @@ Potentially reusable interfaces are the edit-proposal/evidence contract, source-
 
 ### Changed
 - Clip Factory keeps the full source timeline and routes human review to clip timestamps instead of automatically applying full-video cuts.
-- Auto landscape profile now wins for slide/screen content; explicit user-selected profiles remain authoritative.
+- Auto profile is duration-weighted across oriented video and still-image sources; slide/screen content defaults to landscape and explicit user-selected profiles remain authoritative.
 - Invalid timeline/cut points are rejected instead of silently clamped.
-- Render and package QA failures are persisted in the manifest.
+- Render and package QA failures are persisted in the manifest; short-clip outputs use atomic partial files and per-clip QA.
 
 ### Verification and limitations
 - Added 28 Phase 3B test functions in `tests/lecture/test_phase3b_contracts.py`, including parametrized invalid-timeline cases.
