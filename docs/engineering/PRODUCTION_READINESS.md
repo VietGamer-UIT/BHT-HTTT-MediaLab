@@ -4,7 +4,7 @@
 
 **Main inspected:** `60c8e480aa332a1da2081b22a94adfcfc95b766b`.
 **Main CI:** [run 48791816098](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48791816098) — Success, 3,169 passed, 17 skipped, 14 subtests passed.
-**Phase 5 candidate PRs:** #13–#17, stacked and unmerged at this report snapshot. All five have successful CI on their exact candidate heads. Documentation/handover PR #20 is open; its own CI/review is pending.
+**Phase 5 candidate PRs:** #13–#17 are stacked and unmerged; all five have successful CI on their exact candidate heads. Documentation/handover PR #20 is stacked on #17 and its exact head passed [CI run 48810828402](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48810828402): 3,190 passed, 17 skipped, 14 subtests passed. All PRs remain unmerged pending repository-owner review/approval.
 
 ## Readiness scorecard
 
@@ -20,7 +20,7 @@
 | Shorts | Phase 5E contained 9:16 no-crop layout, per-clip QA and low-confidence manual fallback | PR #17 CI passed; phone readability and semantic context need pilot | Candidate |
 | Privacy/security | Local review server loopback/host checks; path-safe artifacts; consent gate and no auto-publish | Formal threat model, signed builds, dependency audit and backup/restore incomplete | Beta |
 | Error handling | Per-input errors, timeouts, partial-file cleanup and manifest; transcription chunk checkpoints | General interrupted-job resume across all stages not implemented | Beta |
-| Documentation | Trainer/Operator guides and pilot acceptance plan authored on docs branch | Documentation PR not merged at report snapshot; pilot usability not field-tested | Candidate |
+| Documentation | Trainer/Operator guides and pilot acceptance plan authored on docs branch; PR #20 exact-head CI passed (3,190 passed, 17 skipped, 14 subtests) | Not merged; pilot usability not field-tested | Candidate |
 | Windows/mobile | Setup scripts and local UI exist | No real Windows/multiple-device/mobile playback acceptance | Not verified |
 | Human approval | Stage gates, consent check, per-clip QA and package manifest | Trainer/academic/media sign-off still required for every release | Required |
 
