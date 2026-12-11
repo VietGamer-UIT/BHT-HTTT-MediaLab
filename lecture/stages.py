@@ -161,8 +161,37 @@ def approve(project: Project, stage: str, log: Log = print) -> None:
                 if proposal.get("review_status") == "pending":
                     proposal["review_status"] = "approved" if proposal.get("enabled", True) else "rejected"
         project.save(name, reviewed)
-    if stage == "ingest" and not project.load("options").get("consent"):
-        raise ValueError("Cần xác nhận người xuất hiện trong video đã đồng ý cho đăng.")
+    if stage == "ingest":
+        options = project.load("options", {})
+        if not options.get("consent"):
+            raise ValueError("Cần xác nhận người xuất hiện trong video đã đồng ý cho đăng.")
+
+        source_items = project.load("source").get("items", [])
+        order = options.get("order") or [
+            {"id": item["id"], "enabled": item.get("include_by_default", True)}
+            for item in source_items
+        ]
+        selected_ids = {row.get("id") for row in order if row.get("enabled", True)}
+        selected_videos = [
+            item for item in source_items
+            if item.get("id") in selected_ids and item.get("kind") == "video"
+        ]
+        if len(selected_videos) > 1 and not options.get("same_session_confirmed"):
+            raise ValueError(
+                "Có nhiều video nguồn. Hãy xác nhận chúng thuộc cùng một bài/chương "
+                "và đã kiểm tra thứ tự trước khi ghép; không tự nối nhiều buổi học."
+            )
+
+        if options.get("workflow") == "lecture":
+            silent = [item.get("name", item.get("id", "video"))
+                      for item in selected_videos if not item.get("sound")]
+            if silent:
+                names = ", ".join(silent[:4])
+                raise ValueError(
+                    f"Video bài giảng không có audio stream: {names}. "
+                    "MediaLab không tự đồng bộ file ghi âm rời. Hãy bỏ chọn file, "
+                    "ghi lại có micro hoặc xử lý đồng bộ thủ công trước khi ingest."
+                )
     if stage == "package":
         text = project.load("publish", {})
         text["thumbnail_review_status"] = "approved"
@@ -202,6 +231,7 @@ def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
         result = {"type": kind, "workflow": workflow, "logo": logo, "output_ratio": output_ratio, "cards": True,
                   "pace": "tight" if data.get("pace") == "tight" else "full",
                   "hide": data.get("hide") is True, "consent": data.get("consent") is True,
+                  "same_session_confirmed": data.get("same_session_confirmed") is True,
                   "terms": str(data.get("terms", ""))[:500]}
         items = {i["id"] for i in project.load("source").get("items", [])}
         if items:
