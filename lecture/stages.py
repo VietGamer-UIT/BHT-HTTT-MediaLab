@@ -164,6 +164,9 @@ def approve(project: Project, stage: str, log: Log = print) -> None:
     if stage == "ingest" and not project.load("options").get("consent"):
         raise ValueError("Cần xác nhận người xuất hiện trong video đã đồng ý cho đăng.")
     if stage == "package":
+        text = project.load("publish", {})
+        text["thumbnail_review_status"] = "approved"
+        project.save("publish", text)
         publish.build_package(project, log)  # the text may have changed during review
     project.mark(stage, "completed", approved=True)
     from lecture.media_manifest import record_stage
@@ -268,11 +271,21 @@ def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
                 at, score = float(item["time"]), float(item.get("score", 0))
             except (KeyError, TypeError, ValueError):
                 continue
+            if not math.isfinite(at) or not math.isfinite(score):
+                continue
             if 0 <= at < final and len(candidates) < 10:
-                candidates.append({"time": round(at, 2), "score": round(score, 3)})
+                candidates.append({
+                    "time": round(at, 2), "score": round(score, 3),
+                    "fallback": bool(item.get("fallback", False)),
+                    "reason": str(item.get("reason", ""))[:300],
+                    "review_status": "pending", "approved": False,
+                })
         return {"title": str(data["title"]).strip()[:100], "description": str(data["description"]),
                 "hashtags": [str(t).lstrip("#").strip() for t in data["hashtags"] if str(t).strip("# ")],
                 "chapters": chapters,
                 "thumbnail_time": min(final - 0.1, max(0.0, float(data["thumbnail_time"]))),
+                "thumbnail_review_status": (
+                    "approved" if data.get("thumbnail_review_status") == "approved" else "pending"
+                ),
                 "thumbnail_candidates": candidates}
     raise ValueError(name)
