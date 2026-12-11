@@ -300,6 +300,9 @@ def test_render_uses_the_real_bht_brand_profile_once(recording, monkeypatch):
     assert recording.load("cues")["cues"][0]["start"] == pytest.approx(10.0, abs=0.05)
     assert (recording.renders / "final.mp4").is_file()
     assert (recording.renders / "final.srt").is_file()
+    # Verify the generated subtitle file is UTF-8 and preserves Vietnamese diacritics.
+    subtitle_text = (recording.renders / "final.srt").read_text(encoding="utf-8")
+    assert "Bài học thử nghiệm." in subtitle_text
     assert report["resolution"] == "1920x1080"
     assert report["fps"] == pytest.approx(FPS, abs=0.01)
     assert not any("FPS không hợp lệ" in item for item in report["problems"])
@@ -597,3 +600,44 @@ def test_selected_background_music_is_mixed_at_fixed_gain_without_extending_time
         assert audio.getnframes() == 3 * render.AUDIO_RATE
         assert audio.getnchannels() == 1
         assert mixed.stat().st_size > 44
+
+
+def test_failed_stage_can_be_retried_without_resetting_project(recording, monkeypatch):
+    import json
+
+    # The ingest gate has already been reviewed; analyze is the next deterministic stage.
+    recording.mark("ingest", "completed", approved=True)
+    assert stages.current(recording) == "analyze"
+
+    attempts = {"analyze": 0}
+
+    def fail_once(project, stage, log):
+        if stage == "analyze":
+            attempts["analyze"] += 1
+            if attempts["analyze"] == 1:
+                raise RuntimeError("synthetic transient media dependency failure")
+
+    monkeypatch.setattr(stages, "_prepare", fail_once)
+
+    with pytest.raises(RuntimeError, match="synthetic transient"):
+        stages.advance(recording, lambda _: None)
+
+    assert recording.status("analyze") == "failed"
+    assert stages.current(recording) == "analyze"
+
+    event_path = recording.dir / "logs" / "medialab-events.jsonl"
+    failed_events = [json.loads(line) for line in event_path.read_text(encoding="utf-8").splitlines()]
+    assert any(
+        row.get("event") == "stage_failed"
+        and row.get("stage") == "analyze"
+        and row.get("status") == "failed"
+        and row.get("error_type") == "RuntimeError"
+        for row in failed_events
+    )
+
+    # The dependency is now available. Retry starts at analyze, not at ingest.
+    monkeypatch.setattr(stages, "_prepare", lambda project, stage, log: None)
+    assert stages.advance(recording, lambda _: None) == "cuts"
+    assert attempts["analyze"] == 1
+    assert recording.status("analyze") == "completed"
+    assert recording.status("cuts") == "awaiting_human"

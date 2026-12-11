@@ -1,6 +1,6 @@
 # MediaLab Phase 3 — Local Autonomous Video Editing
 
-**Status:** Implemented on the Phase 3 feature branch; CI and hardware acceptance are tracked separately.  
+**Status:** Core lecture-edit workflow implemented; workflow-specific coverage is uneven; CI and hardware acceptance are tracked separately.  
 **Pipeline:** lecture-edit  
 **Entry point:** python -m lecture  
 **Output:** projects/<project-id>/renders/package/
@@ -39,6 +39,18 @@ The product workflow is expressed as twelve logical activities. To preserve curr
 | Export | package | Manual delivery folder and schema-validated manifest; no external publishing |
 
 The persisted IDs stay ingest, analyze, cuts, privacy, render, clips and package. Existing projects can therefore resume without a migration to a second state machine.
+
+### 2.1 Workflow support and evidence boundaries
+
+| Workflow | Implementation present | Unit tests | Integration / render evidence | Remaining risks |
+|---|---|---|---|---|
+| Talking-head / presenter | The local `lecture-edit` path handles Vietnamese ASR, transcript-timed subtitles, silence/speech-aware cut proposals, audio normalization, branding and review gates. | Cut rules, timeline mapping, subtitle timing, glossary and resource-profile tests. | Full synthetic FFmpeg render, QA, package and manifest test. No BHT source footage was used. | Real presenter material still needs phrase-boundary, proper-name, pacing and audio review. |
+| Lecture / slide-based | Supports screen recordings and image-only slide decks; screen activity protects animation/teaching intervals; auto canvas is duration weighted. PPTX text is context only. | Aspect-ratio, slide-activity, timeline and ingestion tests. | Synthetic FFmpeg slideshow plus full synthetic lecture render/package. | Native PPTX transitions/animations are not reconstructed. Use screen recording or exported slide images; manually check reading time and formula/diagram explanations. |
+| Clip Factory | `pipeline_defs/clip-factory.yaml` and its skills describe a multi-stage guided workflow. The lecture editor also offers rule-based hook candidates and selected-clip rendering after review. | Candidate/rule tests and shared clip/render components. | No dedicated full end-to-end test proving a long source becomes a set of individually traceable, rendered and packaged clips. | Per-clip source-in/source-out provenance is not yet emitted as its own clip manifest; metadata is draft/editable, and publication remains manual. |
+| Hybrid event | `pipeline_defs/hybrid.yaml` and its skills describe the guided hybrid workflow. Shared local components can combine footage, stills, chosen voice/music and configured BHT intro/outro/watermark. | Shared ingestion, audio-rights/mix, branding and render tests. | Shared FFmpeg integration tests exist; no dedicated hybrid-event end-to-end render fixture. | Event-specific lower thirds, motion-graphics choreography and source/support balance need a dedicated integration fixture and human review. |
+
+Phase 3 acceptance is strongest for the reusable `lecture-edit` vertical slice. A pipeline definition or mocked tool test does not, by itself, prove an end-to-end render for Clip Factory or Hybrid.
+
 
 ## 3. Install and run
 
