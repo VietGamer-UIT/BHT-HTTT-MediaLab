@@ -129,7 +129,7 @@ def _normalise_text(text: str, source: str) -> str:
     text = re.sub(r"\n{3,}", "\n\n", text)
     text = text.strip()
     if not text:
-        raise ValueError(f"{source}: không tìm thấy văn bản (có thể tài liệu chỉ chứa hình ảnh).")
+        raise ValueError(f"{source}: Không tìm thấy văn bản (có thể tài liệu chỉ chứa hình ảnh).")
     if len(text) > MAX_DOCUMENT_TEXT_CHARS:
         raise ValueError(f"{source}: văn bản vượt giới hạn {MAX_DOCUMENT_TEXT_CHARS:,} ký tự.")
     return text

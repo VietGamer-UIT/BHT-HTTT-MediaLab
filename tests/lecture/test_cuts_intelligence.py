@@ -1,5 +1,6 @@
 import numpy as np
 
+from lecture.analyze import quiet_level
 from lecture.cuts import propose
 
 
@@ -51,3 +52,12 @@ def test_repeated_cta_is_suggested_but_not_auto_cut():
     cta = [c for c in cuts if c["kind"] == "cta"]
     assert len(cta) == 1
     assert cta[0]["enabled"] is False
+
+
+
+def test_quiet_level_detects_constant_digital_silence_without_marking_loud_audio_silent():
+    silence = np.full(300, -80.0, dtype=np.float32)
+    loud_room_tone = np.full(300, -30.0, dtype=np.float32)
+
+    assert quiet_level(silence) > float(silence.max())
+    assert quiet_level(loud_room_tone) < float(loud_room_tone.min())

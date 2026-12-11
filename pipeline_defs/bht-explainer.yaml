@@ -14,6 +14,7 @@ default_checkpoint_policy: guided
 required_skills:
   - pipelines/bht-explainer/executive-producer
   - pipelines/bht-explainer/research-director
+  - pipelines/bht-explainer/proposal-director
   - pipelines/bht-explainer/script-director
   - pipelines/bht-explainer/scene-director
   - pipelines/bht-explainer/asset-director
@@ -49,9 +50,27 @@ stages:
       - Lesson facts and source references are separated from illustrative examples
       - Missing or uncertain claims are listed, not invented
 
+  - name: proposal
+    skill: pipelines/bht-explainer/proposal-director
+    required_artifacts_in: [research_brief]
+    produces: [proposal_packet]
+    tools_available: [video_compose]
+    checkpoint_required: true
+    human_approval_default: true
+    review_focus:
+      - Actual local render runtimes are discovered through video_compose.get_info; availability is not assumed
+      - Remotion and HyperFrames are both presented with specific tradeoffs when both are available
+      - render_runtime is explicit, recorded in proposal_packet.production_plan and approved before script production
+      - Renderer family and composition mode are valid for the selected runtime and lesson profile
+      - No paid or cloud generation service is required or silently selected
+    success_criteria:
+      - Schema-valid proposal_packet contains production_plan.render_runtime and render_runtime_selection decision
+      - The selected runtime is carried unchanged into edit_decisions.render_runtime
+      - Human approval is recorded before the script stage
+
   - name: script
     skill: pipelines/bht-explainer/script-director
-    required_artifacts_in: [research_brief]
+    required_artifacts_in: [research_brief, proposal_packet]
     produces: [script]
     tools_available: []
     checkpoint_required: true
@@ -99,7 +118,7 @@ stages:
 
   - name: edit
     skill: pipelines/bht-explainer/edit-director
-    required_artifacts_in: [script, scene_plan, asset_manifest]
+    required_artifacts_in: [script, scene_plan, asset_manifest, proposal_packet]
     produces: [edit_decisions]
     tools_available: []
     checkpoint_required: true
@@ -113,7 +132,7 @@ stages:
 
   - name: compose
     skill: pipelines/bht-explainer/compose-director
-    required_artifacts_in: [edit_decisions, asset_manifest]
+    required_artifacts_in: [edit_decisions, asset_manifest, proposal_packet]
     produces: [render_report, final_review]
     tools_available: [hyperframes_compose, video_compose]
     checkpoint_required: true

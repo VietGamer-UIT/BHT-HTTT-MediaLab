@@ -24,7 +24,7 @@ def score_frame(frame: np.ndarray) -> float | None:
         return None
     image = Image.fromarray(rgb[:, :, :3], mode="RGB")
     width, height = image.size
-    scale = min(1.0, 320.0 / max(width, height))
+    scale = min(1.0, 640.0 / max(width, height))
     if scale < 1.0:
         image = image.resize(
             (max(1, round(width * scale)), max(1, round(height * scale))),
@@ -112,7 +112,7 @@ def choose_thumbnail_candidates(
     if sample_duration < 0.5:
         raise RuntimeError("Không còn cảnh đủ dài ngoài intro/outro để chọn thumbnail.")
 
-    scale_filter = "scale=w='min(320,iw)':h=-2:flags=lanczos"
+    scale_filter = "scale=w='min(640,iw)':h=-2:flags=lanczos"
     filters = f"fps=1/{sample_every},{scale_filter}"
     completed = subprocess.run(
         [

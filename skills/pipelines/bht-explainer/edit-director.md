@@ -13,6 +13,13 @@
 - Generate Vietnamese subtitles from the final approved narration and then normalize only exact aliases from the BHT glossary.
 - Keep subtitle timestamps synchronized and review acronyms, names, numbers and technical terms.
 
+## Approved runtime propagation
+- Read the approved `proposal_packet.production_plan` before building the timeline.
+- Copy its `render_runtime` unchanged into `edit_decisions.render_runtime`; never infer or select a replacement here.
+- Carry the approved `renderer_family` (one of `bht-explainer-vertical`, `bht-explainer-landscape`, or `bht-explainer-square` to match the output profile) and `composition_mode` unchanged.
+- Preserve the proposal runtime in `edit_decisions.metadata.proposal_render_runtime` and retain the proposal packet as a compose input.
+- If the approved runtime or profile is unavailable, stop and return the timeline with a blocker. Do not silently use another renderer.
+
 ## Edit decisions
 For each scene record:
 - source assets and provenance,

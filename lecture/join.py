@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import shutil
 import wave
@@ -185,7 +186,7 @@ def _piece(project: Project, item: dict[str, Any], size: tuple[int, int], codec:
 
 
 def output_size(items: list[dict[str, Any]], ratio: str = "auto") -> tuple[int, int]:
-    """Resolve a social/teaching canvas from an explicit profile or source orientation."""
+    """Resolve a canvas from the duration-weighted orientation of source videos."""
     profiles = {
         "vertical": (1080, 1920),
         "landscape": (1920, 1080),
@@ -193,15 +194,34 @@ def output_size(items: list[dict[str, Any]], ratio: str = "auto") -> tuple[int, 
     }
     if ratio in profiles:
         return profiles[ratio]
+
     videos = [item for item in items if item.get("kind") == "video"]
     if not videos:
-        return (1920, 1080)
+        return profiles["landscape"]
+
     weights = {"portrait": 0.0, "landscape": 0.0, "square": 0.0}
     for item in videos:
-        weights[item.get("orientation", "landscape")] += float(item.get("seconds", 1.0))
-    # Use duration-weighted majority so a single short outlier does not dictate the frame.
-    chosen = max(weights, key=weights.get)
-    return profiles.get(chosen, profiles["landscape"])
+        orientation = str(item.get("orientation") or "landscape").strip().casefold()
+        if orientation not in weights:
+            orientation = "landscape"
+        try:
+            seconds = float(item.get("seconds", 1.0))
+        except (TypeError, ValueError):
+            seconds = 0.0
+        if not math.isfinite(seconds) or seconds < 0:
+            seconds = 0.0
+        weights[orientation] += seconds
+
+    portrait_seconds = weights["portrait"]
+    landscape_seconds = weights["landscape"]
+    square_seconds = weights["square"]
+    if portrait_seconds <= 0 and landscape_seconds <= 0 and square_seconds <= 0:
+        return profiles["landscape"]
+    if portrait_seconds >= landscape_seconds and portrait_seconds >= square_seconds:
+        return profiles["vertical"]
+    if square_seconds > landscape_seconds:
+        return profiles["square"]
+    return profiles["landscape"]
 
 
 def join(project: Project, log: Log) -> None:

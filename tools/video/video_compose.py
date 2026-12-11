@@ -1338,7 +1338,7 @@ class VideoCompose(BaseTool):
         playbook: dict[str, Any] = {}
         if playbook_name:
             try:
-                from styles.playbook_loader import load_playbook
+                from styles.playbook_loader import load_playbook, validate_contrast
                 playbook = load_playbook(playbook_name)
             except Exception as exc:
                 logging.getLogger(__name__).warning(
@@ -1392,12 +1392,15 @@ class VideoCompose(BaseTool):
                 "transitionDuration": 0.4,
             }
 
-            # Derive caption colors from the palette
+            # Choose a caption surface by measured WCAG contrast, not by
+            # guessing whether the overall canvas background is white or dark.
+            # An opaque surface keeps the measured foreground/background pair
+            # stable even when a playbook uses a tinted or translucent canvas.
             theme["captionHighlightColor"] = primary
-            # Caption background: semi-transparent version of the bg color
-            theme["captionBackgroundColor"] = (
-                f"rgba(255, 255, 255, 0.85)" if bg.upper() in ("#FFFFFF", "#FAFAFA", "#F9FAFB")
-                else f"rgba(15, 23, 42, 0.75)"
+            caption_surfaces = ("#FFFFFF", "#0F172A")
+            theme["captionBackgroundColor"] = max(
+                caption_surfaces,
+                key=lambda surface_color: validate_contrast(text, surface_color)["ratio"],
             )
 
             # Motion style from playbook. `pace` is an identity field in the

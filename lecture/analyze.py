@@ -51,9 +51,20 @@ def loudness(path: Path, window: float = 0.05) -> np.ndarray:
 
 
 def quiet_level(level: np.ndarray) -> float:
-    """Below this many dB nobody is speaking, judged by the recording's own noise floor."""
+    """Estimate silence without collapsing low-dynamic-range recordings.
+
+    When the 10th and 90th percentiles are close, the ordinary speech ceiling
+    (speech - 15 dB) can fall below the noise floor. Digital silence at -80 dB
+    then looks non-silent. Use a conservative floor offset in that case, capped
+    at -40 dB so steady, audible room tone is not discarded.
+    """
+    if not len(level):
+        return -60.0
+
     floor, speech = np.percentile(level, 10), np.percentile(level, 90)
-    return float(min(max(floor + 8, -60), speech - 15))
+    if speech - floor < 15.0:
+        return float(min(floor + 8.0, -40.0))
+    return float(min(max(floor + 8.0, -60.0), speech - 15.0))
 
 
 # Sign-offs Whisper learned from YouTube and adds to silence in Vietnamese recordings.

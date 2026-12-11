@@ -1,3 +1,6 @@
+from pathlib import Path
+
+import lecture.join as join_module
 from lecture.join import output_size
 from lecture.render import _output_size
 
@@ -28,3 +31,9 @@ def test_square_footage_stays_square_in_auto_profile():
     items = [{"kind": "video", "orientation": "square", "seconds": 90}]
     assert output_size(items, "auto") == (1080, 1080)
     assert _output_size({"width": 1080, "height": 1080}) == (1080, 1080)
+
+
+
+def test_output_profile_uses_the_repository_lecture_package():
+    expected = Path(__file__).resolve().parents[2] / "lecture" / "join.py"
+    assert Path(join_module.__file__).resolve() == expected

@@ -13,7 +13,13 @@ Produce Vietnamese educational motion graphics for the Ban Học tập Khoa Hệ
 
 ## Stage orchestration
 Run serially:
-`research → script → scene_plan → assets → edit → compose → publish`.
+`research → proposal → script → scene_plan → assets → edit → compose → publish`.
+
+The proposal stage is a blocking decision gate: discover actual runtimes through
+`video_compose.get_info()`, present the relevant local render-runtime options,
+record `proposal_packet.production_plan.render_runtime`, and obtain the required
+human approval before the script stage. Carry that selection unchanged through
+the edit and compose stages.
 
 At each stage:
 1. Read that stage director skill.
