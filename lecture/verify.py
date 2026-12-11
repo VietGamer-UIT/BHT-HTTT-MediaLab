@@ -30,10 +30,15 @@ def verify(project: Project, keeps: list, cards: dict[str, int], log: Log) -> li
 
     log("Kiểm chứng: đọc lại toàn bộ video")
     expected = (sum(map(frames_of, keeps)) + sum(cards.values())) / FPS
-    proc = subprocess.run(
-        [shutil.which("ffmpeg") or "ffmpeg", "-v", "info", "-nostats", "-i", str(final),
-         "-vf", "scale=320:-2,blackdetect=d=1.5:pix_th=0.05", "-f", "null", "-"],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    try:
+        proc = subprocess.run(
+            [shutil.which("ffmpeg") or "ffmpeg", "-v", "info", "-nostats", "-i", str(final),
+             "-vf", "scale=320:-2,blackdetect=d=1.5:pix_th=0.05", "-f", "null", "-"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            stdin=subprocess.DEVNULL, timeout=4 * 60 * 60,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError("Media QA vượt timeout 4 giờ; FFmpeg process đã bị dừng.") from exc
     broken = proc.returncode or re.search(r"error while decoding|corrupt|invalid data", proc.stderr, re.IGNORECASE)
     result(not broken, "File có đoạn bị hỏng" if broken else "File đọc được từ đầu tới cuối")
     result(abs(info["duration"] - expected) < 0.15,
