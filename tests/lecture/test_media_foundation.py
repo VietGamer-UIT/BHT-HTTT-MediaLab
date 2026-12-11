@@ -237,3 +237,66 @@ def test_document_only_batch_skips_transcription_without_asr_dependency(tmp_path
     assert manifest["status"] == "completed"
     assert manifest["transcription"]["status"] == "skipped"
     assert not manifest["errors"]
+
+
+
+def test_missing_ffprobe_is_reported_per_input(tmp_path, monkeypatch):
+    import lecture.media_inspection as inspection
+
+    media = tmp_path / "camera.mp4"
+    media.write_bytes(b"not empty")
+    monkeypatch.setattr(inspection.shutil, "which", lambda name: None)
+    result = inspection.inspect_input(media)
+    assert result["status"] == "error"
+    assert any("ffprobe is not installed" in error for error in result["errors"])
+
+
+def test_pdf_without_pypdf_is_a_warning_not_a_crash(tmp_path, monkeypatch):
+    import builtins
+    import lecture.media_inspection as inspection
+
+    pdf = tmp_path / "scan.pdf"
+    pdf.write_bytes(b"%PDF-1.4 placeholder")
+    original_import = builtins.__import__
+
+    def import_without_pypdf(name, *args, **kwargs):
+        if name == "pypdf":
+            raise ImportError("pypdf intentionally unavailable in this test")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", import_without_pypdf)
+    result = inspection.inspect_input(pdf)
+    assert result["status"] == "ok"
+    assert result["metadata"]["has_text_layer"] is None
+    assert any("pypdf is unavailable" in warning for warning in result["warnings"])
+
+
+def test_scanned_pdf_reports_missing_text_layer_without_ocr(tmp_path):
+    pypdf = pytest.importorskip("pypdf")
+    from pypdf import PdfWriter
+    import lecture.media_inspection as inspection
+
+    pdf = tmp_path / "scan.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(width=300, height=400)
+    with pdf.open("wb") as handle:
+        writer.write(handle)
+
+    result = inspection.inspect_input(pdf)
+    assert result["status"] == "ok"
+    assert result["metadata"]["has_text_layer"] is False
+    assert any("OCR is not enabled" in warning for warning in result["warnings"])
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg") or not shutil.which("ffprobe"), reason="FFmpeg tools unavailable")
+def test_video_container_without_video_stream_is_reported(tmp_path):
+    audio_only = tmp_path / "audio-only.mp4"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+        "sine=frequency=440:duration=1", "-vn", "-c:a", "aac", str(audio_only)
+    ], check=True)
+    result = inspect_input(audio_only)
+    assert result["status"] == "ok"
+    assert result["metadata"]["video_streams"] == 0
+    assert result["metadata"]["audio_streams"] == 1
+    assert any("No video stream" in warning for warning in result["warnings"])
