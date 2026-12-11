@@ -6,6 +6,7 @@ import os
 import re
 import tempfile
 import uuid
+import jsonschema
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 from typing import Any
@@ -61,6 +62,9 @@ def validate_manifest(data: dict[str, Any]) -> None:
     for item in data.get("input_files", []):
         if not isinstance(item.get("path"), str):
             raise ValueError("Each input file requires a path string.")
+    schema_path = Path(__file__).resolve().parents[1] / "schemas" / "lecture" / "media_job_manifest.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    jsonschema.validate(instance=data, schema=schema)
 
 
 def save_manifest(job_dir: Path, data: dict[str, Any]) -> Path:
