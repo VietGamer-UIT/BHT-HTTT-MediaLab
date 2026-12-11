@@ -315,3 +315,20 @@ def test_artifact_path_rejects_symlink_escape(tmp_path):
         pytest.skip("symlink creation is unavailable on this platform")
     with pytest.raises(ValueError):
         safe_artifact_path(job, "linked/escape.txt")
+
+
+
+def test_manifest_path_validation_is_independent_of_current_directory(tmp_path, monkeypatch):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    try:
+        (workspace / "documents").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable on this platform")
+
+    manifest = new_manifest([])
+    manifest["artifacts"] = [{"path": "documents/transcript.txt", "type": "document_text"}]
+    monkeypatch.chdir(workspace)
+    validate_manifest(manifest)
