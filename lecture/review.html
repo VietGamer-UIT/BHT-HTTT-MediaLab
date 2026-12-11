@@ -187,6 +187,8 @@ const VIEWS={
      h("div",{className:"grow"},
       h("div",{},c.reason,h("span",{className:"soft num"},` (${span(c.end-c.start)})`)),
       c.text&&h("div",{className:"soft"},`“${c.text}”`),
+      h("div",{className:"soft num"},`Confidence heuristic: ${Math.round((c.confidence??0.5)*100)}% · ${c.proposal_action||"review"} · ${c.review_status||"pending"}`),
+      c.source_evidence&&h("details",{className:"soft"},h("summary",{},"Bằng chứng nguồn"),h("pre",{style:{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}},JSON.stringify(c.source_evidence,null,2))),
       h("div",{className:"bar",style:{margin:"4px 0 0"}},
        timeInput(c.start,v=>{c.start=v;save()},"Từ"),"đến",timeInput(c.end,v=>{c.end=v;save()},"Đến"),
        h("button",{onclick(){skip.checked=false;video.currentTime=Math.max(0,c.start-2);video.play()}},"Nghe đoạn này"),
