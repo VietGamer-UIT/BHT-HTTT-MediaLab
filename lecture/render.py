@@ -239,7 +239,7 @@ def _cut_audio(project: Project, keeps: list[tuple[int, int]], cards: dict[str, 
                            "-c:a", "pcm_s16le", clip)
                     with wave.open(str(clip)) as c:
                         data = c.readframes(c.getnframes())[: cards[kind] * per_frame * 2]
-                    out.writeframes(data.ljust(cards[kind] * per_frame * 2, b"\\0"))
+                    out.writeframes(data.ljust(cards[kind] * per_frame * 2, b"\0"))
 
             chime("intro")
             for keep in keeps:
