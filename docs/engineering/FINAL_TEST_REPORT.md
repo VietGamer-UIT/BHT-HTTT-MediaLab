@@ -42,7 +42,7 @@ Each row is a real GitHub Actions run on the listed branch head. All PRs were op
 | 5B / [#14](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/14) | `2a876e69ab21` | [48804423330](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48804423330) | 3,178 passed, 17 skipped, 14 subtests | PASS |
 | 5C / [#15](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/15) | `49fa2c331e8b` | [48804479697](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48804479697) | 3,181 passed, 17 skipped, 14 subtests | PASS |
 | 5D / [#16](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/16) | `d3b3067365fc` | [48804814287](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48804814287) | 3,182 passed, 17 skipped, 14 subtests | PASS |
-| 5E / [#17](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/17) | `09c660bbbc85` | [48805791606](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48805791606) | Pending at report snapshot | IN PROGRESS |
+| 5E / [#17](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/pull/17) | `09c660bbbc85` | [48805791606](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48805791606) | 3,185 passed, 17 skipped, 14 subtests | PASS |
 
 For PRs #13–#16, all workflow stages completed successfully: Python compile, configuration checks, JavaScript syntax, Remotion TypeScript, Ruff/Mypy, focused regressions and the full test suite. The same 17 optional/missing-fixture tests remain skipped in these CI runs. The passing counts increase because Phase 5 adds regression coverage; they are not separate counts to be added together.
 
