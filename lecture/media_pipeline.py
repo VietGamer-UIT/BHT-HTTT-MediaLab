@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from lecture.job_manifest import new_manifest, safe_artifact_path, save_manifest
+from lecture.media_inspection import inspect_input
 
 LOGGER = logging.getLogger(__name__)
 
