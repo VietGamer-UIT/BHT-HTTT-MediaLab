@@ -313,6 +313,7 @@ def test_a_messy_folder_becomes_one_recording(tmp_path, monkeypatch):
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color={color}:s={size}:r=25:d=3", *sound, *extra, str(raw / name)], check=True)
 
     clip("zz.mov", "red", 400, "-metadata", "creation_time=2026-12-20T01:00:00Z")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=523:d=8", "-c:a", "pcm_s16le", str(raw / "licensed-music.wav")], check=True)
     clip("VID_20261220_090000.mkv", "green", 0, size="360x640")
     clip("aa.avi", "blue", 500, "-af", "volume=-30dB")
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=white:s=900x900", "-frames:v", "1", str(raw / "anh.png")], check=True)
@@ -322,6 +323,9 @@ def test_a_messy_folder_becomes_one_recording(tmp_path, monkeypatch):
     project = Project.create(raw)
     source = project.load("source")
     assert len(source["items"]) == 4 and len(source["skipped"]) == 2
+    assert len(source["audio_assets"]) == 1
+    assert source["audio_assets"][0]["name"] == "licensed-music.wav"
+    assert source["audio_assets"][0]["codec"] == "pcm_s16le"
     ids = {Path(i["name"]).suffix: i["id"] for i in source["items"]}
     order = [{"id": ids[s], "enabled": s != ".avi"} for s in (".mov", ".png", ".mkv", ".avi")]
     project.save("options", stages.clean(project, "options", {"order": order}))
@@ -453,3 +457,92 @@ def test_cut_cleaner_rejects_invalid_confidence_and_unknown_proposal_actions(rec
     row["proposal_action"] = "publish"
     with pytest.raises(ValueError, match="proposal_action"):
         stages.clean(recording, "cuts", {"cuts": [row]})
+
+
+def test_image_only_folder_builds_a_real_ffmpeg_slideshow(tmp_path, monkeypatch):
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg is not installed")
+    monkeypatch.setattr(project_module, "PROJECTS_DIR", tmp_path / "projects")
+    monkeypatch.setenv("LECTURE_ENCODER", "x264")
+    raw = tmp_path / "image-only"
+    raw.mkdir()
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=blue:s=360x640",
+        "-frames:v", "1", str(raw / "portrait.png"),
+    ], check=True)
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=640x360",
+        "-frames:v", "1", str(raw / "landscape.png"),
+    ], check=True)
+
+    project = Project.create(raw)
+    source = project.load("source")
+    assert [item["kind"] for item in source["items"]] == ["image", "image"]
+    assert source["duration"] == pytest.approx(10.0, abs=0.1)
+    project.save("options", {
+        "type": "slides", "output_ratio": "auto", "order": [
+            {"id": item["id"], "enabled": True} for item in source["items"]
+        ],
+    })
+
+    join.join(project, print)
+
+    output = project.source
+    assert output.is_file()
+    info = render.probe(output)
+    assert (info["width"], info["height"]) == (1080, 1920)
+    assert info["duration"] == pytest.approx(10.0, abs=0.15)
+
+
+def test_background_music_requires_rights_confirmation_and_has_safe_gain(recording, tmp_path):
+    music = tmp_path / "licensed-bed.wav"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=440:d=5",
+        "-c:a", "pcm_s16le", str(music),
+    ], check=True)
+    source = recording.load("source")
+    source["audio_assets"] = [{
+        "id": "a1", "name": music.name, "path": str(music),
+        "seconds": 5.0, "bytes": music.stat().st_size, "codec": "pcm_s16le",
+    }]
+    recording.save("source", source)
+
+    with pytest.raises(ValueError, match="quyền sử dụng"):
+        stages.clean(recording, "options", {"music_track_id": "a1"})
+    with pytest.raises(ValueError, match="-36 đến -12 dB"):
+        stages.clean(recording, "options", {
+            "music_track_id": "a1", "music_rights_confirmed": True, "music_gain_db": -3,
+        })
+
+    options = stages.clean(recording, "options", {
+        "music_track_id": "a1", "music_rights_confirmed": True, "music_gain_db": -24,
+    })
+    assert options["music_track_id"] == "a1"
+    assert options["music_gain_db"] == -24.0
+    assert options["music_rights_confirmed"] is True
+
+
+def test_selected_background_music_is_mixed_at_fixed_gain_without_extending_timeline(recording, tmp_path):
+    music = tmp_path / "licensed-bed.wav"
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=523:d=8",
+        "-c:a", "pcm_s16le", str(music),
+    ], check=True)
+    source = recording.load("source")
+    source["audio_assets"] = [{
+        "id": "a1", "name": music.name, "path": str(music),
+        "seconds": 8.0, "bytes": music.stat().st_size, "codec": "pcm_s16le",
+    }]
+    recording.save("source", source)
+    recording.save("options", {
+        "music_track_id": "a1", "music_gain_db": -24, "music_rights_confirmed": True,
+    })
+    recording.work.mkdir(parents=True, exist_ok=True)
+
+    mixed = render._cut_audio(recording, [(0, 3 * FPS)], {})
+
+    with wave.open(str(mixed), "rb") as audio:
+        assert audio.getframerate() == render.AUDIO_RATE
+        assert audio.getnframes() == 3 * render.AUDIO_RATE
+        assert audio.getnchannels() == 1
+        assert mixed.stat().st_size > 44
