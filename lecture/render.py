@@ -245,13 +245,13 @@ def _cut_audio(project: Project, keeps: list[tuple[int, int]], cards: dict[str, 
             for keep in keeps:
                 a, b = keep[:2]
                 if speed_of(keep) > 1:
-                    out.writeframes(b"\\0" * (frames_of(keep) * per_frame * 2))
+                    out.writeframes(b"\0" * (frames_of(keep) * per_frame * 2))
                     continue
                 source.setpos(min(a * per_frame, source.getnframes()))
                 left, first = (b - a) * per_frame, True
                 while left:
                     want = min(left, AUDIO_RATE * 60)
-                    data = np.frombuffer(source.readframes(want).ljust(want * 2, b"\\0"), np.int16).astype(np.float32)
+                    data = np.frombuffer(source.readframes(want).ljust(want * 2, b"\0"), np.int16).astype(np.float32)
                     if first:
                         data[:fade] *= np.linspace(0, 1, fade)[: len(data)]
                     if want == left:
