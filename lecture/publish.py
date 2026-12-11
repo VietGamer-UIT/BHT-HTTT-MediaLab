@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import textwrap
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,7 @@ from lecture.analyze import Log, sentences
 from lecture.cuts import plain
 from lecture.project import Project, ffmpeg, to_output
 from lecture.render import encoder
-from lib.branding import load_brand
+from lib.branding import load_brand, resolve_font_family
 from lecture.thumbnail import choose_thumbnail_candidates, extract_thumbnail
 
 HOOKS = re.compile(
