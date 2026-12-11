@@ -78,7 +78,9 @@ const VIEWS={
   },
 
  async ingest(){
-  const d={workflow:"talking_head",type:"board",logo:"top-center",output_ratio:"auto",cards:true,pace:"full",hide:false,consent:false,...await api("/api/data/options")},i=S.source,set=()=>later("options",d);set();
+  const d={workflow:"talking_head",type:"board",logo:"top-center",output_ratio:"auto",cards:true,pace:"full",hide:false,consent:false,...await api("/api/data/options")},i=S.source;
+  let updateOutputPreview;
+  const set=()=>{later("options",d);updateOutputPreview&&updateOutputPreview()};set();
   const script=i.documents?.length?await api("/api/data/script"):{documents:[]};
   const scriptPanel=script.documents?.length?h("details",{className:"field"},
     h("summary",{},`Đã đọc ${script.documents.length} tài liệu kịch bản`),
@@ -103,8 +105,52 @@ const VIEWS={
   draw();
   const box={padding:"6px",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px"};
   const pick=(key,title,options,note,then)=>h("div",{className:"field"},h("label",{},title),note&&h("p",{className:"soft"},note),...options.map(([v,t,s])=>h("label",{className:"row"},h("input",{type:"radio",name:key,checked:d[key]===v,onchange(){d[key]=v;then&&then();set()}}),h("span",{},t,s&&h("br"),s&&h("span",{className:"soft"},s)))));
+  const outputPreview=h("div",{className:"field"});
+  updateOutputPreview=()=>{
+   const enabled=(d.order||[]).filter(o=>o.enabled).map(o=>items[o.id]).filter(Boolean);
+   const weights={portrait:0,landscape:0,square:0},seen=new Set();
+   for(const item of enabled){
+    let orientation=String(item.orientation||"").toLowerCase();
+    if(!weights.hasOwnProperty(orientation)&&item.width&&item.height)
+     orientation=item.width===item.height?"square":item.height>item.width?"portrait":"landscape";
+    if(!weights.hasOwnProperty(orientation))continue;
+    const seconds=Number(item.seconds||0);
+    weights[orientation]+=Number.isFinite(seconds)&&seconds>0?seconds:0;
+    seen.add(orientation);
+   }
+   const labels={vertical:"9:16",landscape:"16:9",square:"1:1"};
+   let selected=d.output_ratio;
+   if(selected==="auto"){
+    selected=["landscape","portrait","square"].reduce((best,value)=>weights[value]>weights[best]?value:best,"landscape");
+   }
+   if(!["vertical","landscape","square"].includes(selected))selected="landscape";
+   const canvas=selected==="vertical"?{width:1080,height:1920}:selected==="square"?{width:1080,height:1080}:{width:1920,height:1080};
+   const targetAspect=canvas.width/canvas.height;
+   const padded=enabled.filter(x=>x.width&&x.height&&Math.abs(x.width/x.height-targetAspect)>0.005);
+   const total=weights.portrait+weights.landscape+weights.square;
+   const seconds=weights[selected==="vertical"?"portrait":selected];
+   const reason=d.output_ratio==="auto"?(total>0
+    ?"Auto chọn "+labels[selected]+" vì nguồn "+(selected==="vertical"?"portrait":selected)+" chiếm "+seconds.toFixed(1)+"s/"+total.toFixed(1)+"s ("+Math.round(seconds/total*100)+"%) theo tổng thời lượng."
+    :"Không có thời lượng/tỷ lệ nguồn hợp lệ; dùng mặc định 16:9.")
+    :"Operator chọn thủ công tỷ lệ "+labels[selected]+".";
+   const first=enabled.find(x=>x.kind==="video")||enabled[0];
+   const canvasPreview=h("div",{className:"frame",style:{aspectRatio:canvas.width+"/"+canvas.height,maxWidth:"360px",background:"#111",display:"flex",alignItems:"center",justifyContent:"center",margin:"8px 0",cursor:"default"}},
+    first&&h("img",{src:"/api/item/"+first.id,alt:"Preview nội dung nguồn trong canvas đầu ra",style:{width:"100%",height:"100%",objectFit:"contain"}}));
+   const notes=[];
+   if(seen.size>1)notes.push(h("p",{className:"note"},"Nguồn có nhiều tỷ lệ. Auto tính theo tổng thời lượng; các nguồn khác tỷ lệ sẽ được fit và padding, không crop."));
+   if(padded.length)notes.push(h("p",{className:"note"},padded.length+" nguồn cần padding/letterbox để vừa canvas. Xem preview và kiểm tra độ đọc của chữ, công thức, biểu đồ."));
+   outputPreview.replaceChildren(
+    h("label",{},"Preview tỷ lệ đầu ra"),
+    h("p",{className:"soft num"},"Đầu ra dự kiến: "+labels[selected]+" · "+canvas.width+"×"+canvas.height),
+    h("p",{className:"soft"},reason),
+    canvasPreview,
+    h("p",{className:"soft"},"Ảnh được đặt trong canvas bằng chế độ contain; vùng trống là padding, không phải phần bị crop."),
+    ...notes
+   );
+  };
+
   const logo=h("select",{style:box,"aria-label":"Vị trí logo",onchange(e){d.logo=e.target.value;set()}},...Object.entries({"":"Không chèn logo","top-center":"Logo chính giữa phía trên","top-right":"Logo ở góc phải trên","top-left":"Logo ở góc trái trên","bottom-right":"Logo ở góc phải dưới","bottom-left":"Logo ở góc trái dưới"}).map(([v,t])=>h("option",{value:v},t)));
-  const brand=()=>{logo.value=d.logo};brand();
+  const brand=()=>{logo.value=d.logo};brand();updateOutputPreview();
   return[h("h2",{},"Bạn cần video như thế nào?"),
    pick("workflow","Workflow biên tập",[
     ["talking_head","Talking-head / Presenter","Video có người dẫn; phân tích lời nói và khoảng lặng."],
@@ -119,6 +165,7 @@ const VIEWS={
    }),
    pick("type","Đây là loại video nào?",[["board","Sinh viên đứng trình bày trước bảng"],["paper","Sinh viên viết lời giải trên giấy"],["slides","Ghi màn hình / trình chiếu slide","Không có webcam vẫn xử lý được; ưu tiên giữ chữ và biểu đồ rõ nét."],["talking_head","Người dẫn / talking-head"],["hybrid","Footage sự kiện kết hợp nhiều nguồn"],["other","Video đời thường, hoạt động CLB hoặc loại khác"]],"",()=>{d.logo=d.type==="slides"?"":"top-center";brand()}),
    pick("output_ratio","Tỷ lệ video đầu ra",[["auto","Tự nhận diện theo footage","Video dọc giữ dọc, video slide ngang giữ ngang."],["vertical","Dọc 9:16","TikTok, Reels, Shorts."],["landscape","Ngang 16:9","Bài giảng, YouTube và screen recording."],["square","Vuông 1:1","Bài đăng feed."]],"Logo được đặt trong safe zone phía trên; kiểm tra lại khi hình có nội dung sát mép."),
+   outputPreview,
    pick("pace","Muốn cắt tới mức nào?",[["full","Giữ trọn nội dung","Chỉ bỏ khoảng lặng từ 4 giây. Đoạn nào có lời nói cũng giữ."],["tight","Cắt gọn","Bỏ cả khoảng lặng ngắn và các câu như “nghe rõ không”, “đợi mình xíu”."]],"Lúc im lặng mà đang viết thì máy tua nhanh, không cắt."),
    h("div",{className:"field"},h("label",{},"Nhận diện Ban Học tập"),h("p",{className:"soft"},"Intro và outro chính thức luôn được thêm vào video. Logo góc video có thể chọn vị trí; slide mặc định không chèn thêm logo."),h("div",{className:"bar"},logo)),
    scriptPanel,
