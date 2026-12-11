@@ -1,0 +1,222 @@
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from lecture import render
+from lecture.editing_contracts import (
+    edit_proposal,
+    validate_cut_proposals,
+    validate_keep_timeline,
+    validate_timeline,
+)
+from lecture.join import output_size
+from lecture.media_manifest import record_stage
+from lecture.project import keeps_from_cuts, run
+from lecture.stages import clean
+from lecture.thumbnail import choose_thumbnail_candidates, extract_thumbnail
+
+
+def test_edit_proposal_has_evidence_and_human_review_state():
+    proposal = edit_proposal(
+        2.0, 4.5, "preserve_explanation", "Giữ thời gian giải thích biểu đồ.",
+        confidence=0.96,
+        evidence={"transcript_overlap": True, "visual_activity_ratio": 0.2},
+    )
+    assert proposal["action"] == "preserve_explanation"
+    assert proposal["review_status"] == "pending"
+    assert proposal["evidence"]["transcript_overlap"] is True
+    assert proposal["confidence"] == 0.96
+
+
+@pytest.mark.parametrize(
+    "start,end",
+    [(-1, 2), (2, 2), (3, 2), (0, float("inf")), (0, float("nan"))],
+)
+def test_edit_proposal_rejects_invalid_ranges(start, end):
+    with pytest.raises(ValueError):
+        edit_proposal(start, end, "cut_candidate", "reason", confidence=0.5)
+
+
+def test_cut_proposals_reject_negative_and_beyond_source_ranges():
+    for cut in (
+        {"start": -0.1, "end": 1.0},
+        {"start": 1.0, "end": 10.1},
+        {"start": 2.0, "end": 1.0},
+    ):
+        with pytest.raises(ValueError):
+            validate_cut_proposals([cut], 10.0)
+
+
+def test_timeline_validates_source_provenance_order_and_sync():
+    segments = [
+        {
+            "source_id": "cam-a", "source_start": 0, "source_end": 4,
+            "output_start": 0, "output_end": 4, "speed": 1,
+        },
+        {
+            "source_id": "slides", "source_start": 2, "source_end": 6,
+            "output_start": 4, "output_end": 6, "speed": 2,
+        },
+    ]
+    assert validate_timeline(segments, {"cam-a": 8, "slides": 10}) == segments
+
+
+@pytest.mark.parametrize(
+    "segments,durations",
+    [
+        ([{"source_id": "a", "source_start": -1, "source_end": 2, "output_start": 0, "output_end": 3}], {"a": 5}),
+        ([{"source_id": "a", "source_start": 0, "source_end": 6, "output_start": 0, "output_end": 6}], {"a": 5}),
+        ([
+            {"source_id": "a", "source_start": 0, "source_end": 3, "output_start": 0, "output_end": 3},
+            {"source_id": "a", "source_start": 3, "source_end": 5, "output_start": 2, "output_end": 4},
+        ], {"a": 5}),
+        ([
+            {"source_id": "a", "source_start": 3, "source_end": 5, "output_start": 0, "output_end": 2},
+            {"source_id": "a", "source_start": 0, "source_end": 2, "output_start": 2, "output_end": 4},
+        ], {"a": 5}),
+        ([{"source_id": "missing", "source_start": 0, "source_end": 1, "output_start": 0, "output_end": 1}], {"a": 5}),
+        ([{"source_id": "a", "source_start": 0, "source_end": 4, "output_start": 0, "output_end": 3, "speed": 1}], {"a": 5}),
+    ],
+)
+def test_timeline_rejects_invalid_bounds_overlap_reorder_and_sync(segments, durations):
+    with pytest.raises(ValueError):
+        validate_timeline(segments, durations)
+
+
+def test_keep_timeline_rejects_negative_out_of_bounds_and_overlap():
+    with pytest.raises(ValueError):
+        validate_keep_timeline([(-1, 10, 1)], 100)
+    with pytest.raises(ValueError):
+        validate_keep_timeline([(0, 101, 1)], 100)
+    with pytest.raises(ValueError):
+        validate_keep_timeline([(0, 20, 1), (19, 30, 1)], 100)
+
+
+def test_keeps_from_cuts_rejects_invalid_cut_points():
+    with pytest.raises(ValueError):
+        keeps_from_cuts(300, [{"start": -1, "end": 2, "enabled": True}])
+    with pytest.raises(ValueError):
+        keeps_from_cuts(300, [{"start": 2, "end": 12, "enabled": True}])
+
+
+def test_stage_clean_does_not_clamp_invalid_cut_points():
+    class Project:
+        def load(self, name, default=None):
+            return {"duration": 10.0} if name == "source" else default
+
+    with pytest.raises(ValueError, match="nằm ngoài nguồn"):
+        clean(Project(), "cuts", {"cuts": [{"start": -1, "end": 2, "enabled": True}]})
+    with pytest.raises(ValueError, match="nằm ngoài nguồn"):
+        clean(Project(), "cuts", {"cuts": [{"start": 1, "end": 11, "enabled": True}]})
+
+
+def test_slide_and_screen_content_stays_landscape_in_auto_profile():
+    portrait = [{"kind": "video", "orientation": "portrait", "seconds": 120}]
+    assert output_size(portrait, "auto", "slides") == (1920, 1080)
+    assert output_size(portrait, "vertical", "slides") == (1080, 1920)
+
+
+def test_nvenc_preference_falls_back_to_cpu_encoder(monkeypatch):
+    monkeypatch.setenv("LECTURE_ENCODER", "nvenc")
+    attempts = []
+
+    def fake_ffmpeg(*args, **kwargs):
+        attempts.append(args)
+        if "h264_nvenc" in args or "h264_amf" in args:
+            raise RuntimeError("encoder unavailable")
+
+    monkeypatch.setattr(render, "ffmpeg", fake_ffmpeg)
+    assert render.encoder() == ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20"]
+    assert any("h264_nvenc" in args for args in attempts)
+    assert any("h264_amf" in args for args in attempts)
+    assert any("libx264" in args for args in attempts)
+
+
+def test_ffmpeg_subprocess_timeout_is_reported_and_terminated(monkeypatch):
+    def timeout(*args, **kwargs):
+        raise subprocess.TimeoutExpired(args[0], kwargs.get("timeout", 1))
+
+    monkeypatch.setattr(subprocess, "run", timeout)
+    with pytest.raises(TimeoutError, match="process đã bị dừng"):
+        run(["ffmpeg", "-version"], timeout=1)
+
+
+def test_thumbnail_returns_reviewable_fallback_when_all_frames_are_rejected(monkeypatch, tmp_path):
+    video = tmp_path / "source.mp4"
+    video.write_bytes(b"placeholder")
+    monkeypatch.setattr("lecture.thumbnail._probe_duration", lambda _: 20.0)
+    monkeypatch.setattr(
+        "lecture.thumbnail.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(returncode=0, stdout=b"", stderr=b""),
+    )
+    monkeypatch.setattr("lecture.thumbnail._decode_mjpeg_frames", lambda _: [np.zeros((64, 64, 3), dtype=np.uint8)])
+    candidates = choose_thumbnail_candidates(video, intro_seconds=0, outro_seconds=0)
+    assert len(candidates) == 1
+    assert candidates[0]["fallback"] is True
+    assert candidates[0]["review_status"] == "pending"
+    assert candidates[0]["approved"] is False
+    assert candidates[0]["reason"]
+
+
+def test_thumbnail_extraction_verifies_image_and_rejects_bad_timestamp(monkeypatch, tmp_path):
+    video = tmp_path / "source.mp4"
+    video.write_bytes(b"placeholder")
+    output = tmp_path / "thumbnail.jpg"
+    monkeypatch.setattr("lecture.thumbnail._probe_duration", lambda _: 10.0)
+
+    def fake_run(*args, **kwargs):
+        Image.new("RGB", (32, 24), "white").save(output, format="JPEG")
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr("lecture.thumbnail.subprocess.run", fake_run)
+    assert extract_thumbnail(video, 2.0, output) == output
+    with pytest.raises(ValueError, match="non-negative"):
+        extract_thumbnail(video, -1.0, output)
+
+
+def test_project_manifest_records_edit_review_render_and_qa(tmp_path):
+    class Project:
+        def __init__(self):
+            self.dir = tmp_path
+            self.artifacts = tmp_path / "artifacts"
+            self.renders = tmp_path / "renders"
+            self.artifacts.mkdir()
+            self.renders.mkdir()
+            self.data = {
+                "source": {"duration": 3.0, "path": str(tmp_path / "source.mp4")},
+                "cuts": {"cuts": [{"start": 1.0, "end": 2.0, "enabled": True}]},
+                "report": {"checks": [{"ok": True, "text": "valid"}], "problems": []},
+            }
+
+        def load(self, name, default=None):
+            return self.data.get(name, default)
+
+        def keeps(self):
+            return [(0, 30, 1), (60, 90, 2)]
+
+    project = Project()
+    (project.artifacts / "cuts.json").write_text("{}", encoding="utf-8")
+    (project.artifacts / "source.json").write_text("{}", encoding="utf-8")
+    (project.renders / "final.mp4").write_bytes(b"video")
+    (project.renders / "final.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nXin chào\n", encoding="utf-8")
+    (project.artifacts / "report.json").write_text("{}", encoding="utf-8")
+
+    manifest_path = record_stage(project, "cuts", "awaiting_human")
+    import json
+
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["editing"]["status"] == "awaiting_human"
+    assert len(manifest["editing"]["proposals"]) == 1
+    assert len(manifest["editing"]["timeline"]) == 2
+
+    manifest_path = record_stage(project, "render", "awaiting_human")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["rendering"]["status"] == "awaiting_human"
+    assert manifest["qa"]["status"] == "passed"
+    assert {row["type"] for row in manifest["artifacts"]} >= {"edit_proposals", "rendered_video", "subtitle_srt"}
