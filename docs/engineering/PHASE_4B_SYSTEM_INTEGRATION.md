@@ -1,6 +1,6 @@
 # MediaLab — System Integration & Handoff (Phase 4B baseline, Phase 5 candidate)
 
-**Status:** Phase 4B is merged on main (PR #11). Phase 5 candidate code is separated into stacked PRs #13–#17; all have successful CI on their exact candidate heads but none has been merged to main at this report snapshot. Handover documentation is staged on docs/phase-5-bht-handover for its own review.
+**Status:** Phase 4B is merged on main (PR #11). Phase 5 implementation is separated into stacked PRs #13–#17, with successful exact-head CI before integration. Trainer/Operator handover and pilot acceptance docs are included in PR #20. Release classification remains Beta / controlled pilot; CI alone does not establish Production readiness.
 
 **Main inspected:** 60c8e480aa332a1da2081b22a94adfcfc95b766b.
 **Main CI:** run [48791816098](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48791816098) — Success.
