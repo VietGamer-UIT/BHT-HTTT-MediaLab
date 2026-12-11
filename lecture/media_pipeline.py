@@ -221,6 +221,7 @@ def run_media_job(
             "completed" if statuses and all(s == "completed" for s in statuses)
             else "partial" if "completed" in statuses else "failed"
         )
+        manifest["stages"]["transcribe"] = {"status": manifest["transcription"]["status"]}
     if not transcribe:
         manifest["stages"]["transcribe"] = {"status": "not_requested"}
     manifest["stages"]["normalize_artifacts"] = {"status": "completed"}
