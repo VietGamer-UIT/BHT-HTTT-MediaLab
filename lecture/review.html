@@ -111,7 +111,7 @@ const VIEWS={
      h("input",{type:"checkbox",checked:d.same_session_confirmed===true,onchange(e){d.same_session_confirmed=e.target.checked;set()}}),
      h("span",{},"Tôi đã xác nhận nhóm video này thuộc cùng một bài/chương và thứ tự ghép là có chủ đích."))
     )
-  ):null;
+  :null;
   const selectedSilentVideos=()=>{
    const selected=new Set((d.order||[]).filter(o=>o.enabled).map(o=>o.id));
    return (i.items||[]).filter(x=>selected.has(x.id)&&x.kind==="video"&&!x.sound);
