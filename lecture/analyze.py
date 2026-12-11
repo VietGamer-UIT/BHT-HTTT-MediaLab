@@ -124,7 +124,7 @@ def transcribe_chunks(project: Project, language: str) -> None:
     edges = _chunk_bounds(loudness(audio), target_seconds=profile.chunk_seconds)
     folder = project.work / "transcript"
     folder.mkdir(parents=True, exist_ok=True)
-    model = whisper_model(profile.whisper_size)
+    model_path = whisper_model(profile.whisper_size)
     runtime_path = folder / "run-metadata.json"
     runtime = json.loads(runtime_path.read_text(encoding="utf-8")) if runtime_path.is_file() else {
         "profile": profile.name, "model": profile.whisper_size, "device_mode": profile.device,
@@ -141,7 +141,7 @@ def transcribe_chunks(project: Project, language: str) -> None:
         clip = folder / f"{i:04d}.wav"
         ffmpeg("-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", audio, "-c", "copy", clip)
         result = Transcriber().execute({
-            "input_path": str(clip), "model_size": model, "language": language, "output_dir": str(folder),
+            "input_path": str(clip), "model_size": profile.whisper_size, "model_path": model_path, "language": language, "output_dir": str(folder),
             "hotwords": terms,
             "device": profile.device,
             "cpu_threads": profile.cpu_threads,
