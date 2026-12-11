@@ -57,7 +57,7 @@ jobs:
 
       - name: Validate YAML and JSON contracts
         run: |
-          python - <<'PY'
+          .venv/bin/python - <<'PY'
           import json
           import subprocess
           from pathlib import Path
