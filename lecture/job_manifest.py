@@ -7,7 +7,7 @@ import re
 import tempfile
 import uuid
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 MANIFEST_VERSION = "1.0"
@@ -37,7 +37,10 @@ def new_manifest(inputs: list[str]) -> dict[str, Any]:
 def safe_artifact_path(job_dir: Path, relative_path: str) -> Path:
     """Resolve a relative artifact path and reject traversal and absolute paths."""
     candidate = Path(relative_path)
-    if candidate.is_absolute() or candidate.drive or any(part == ".." for part in candidate.parts):
+    windows_candidate = PureWindowsPath(relative_path)
+    if (candidate.is_absolute() or candidate.drive or windows_candidate.is_absolute()
+            or windows_candidate.drive or any(part == ".." for part in candidate.parts)
+            or any(part == ".." for part in windows_candidate.parts)):
         raise ValueError("Artifact path must be relative and cannot contain '..'.")
     root = Path(job_dir).resolve()
     resolved = (root / candidate).resolve()
