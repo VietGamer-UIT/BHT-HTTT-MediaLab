@@ -37,3 +37,11 @@ def test_square_footage_stays_square_in_auto_profile():
 def test_output_profile_uses_the_repository_lecture_package():
     expected = Path(__file__).resolve().parents[2] / "lecture" / "join.py"
     assert Path(join_module.__file__).resolve() == expected
+
+
+def test_image_only_sources_can_select_a_duration_weighted_canvas():
+    images = [
+        {"kind": "image", "orientation": "portrait", "seconds": 5},
+        {"kind": "image", "orientation": "landscape", "seconds": 5},
+    ]
+    assert output_size(images, "auto") == (1080, 1920)
