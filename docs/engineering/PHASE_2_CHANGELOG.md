@@ -161,3 +161,26 @@ Potentially reusable interfaces are the edit-proposal/evidence contract, source-
 - No real footage render or Windows/NVIDIA RTX 4060 validation is claimed.
 - Talking-head, Lecture and Clip Factory remain Beta; Hybrid event remains Prototype/Beta pending real mixed-source render and human watch-through.
 - No merge, deploy, publish or Phase 4 implementation performed.
+
+
+## Phase 4A — BHT AI Explainer
+
+**Date:** 2026-12-11  
+**Working branch:** feat/phase-4a-bht-explainer  
+**Base:** Phase 3B integration head f4db8331ee11d25ff506c932c665da2fb6dd9041.
+
+### Implementation
+
+- Added the source registry, source references and explicit script-review metadata to the BHT lesson schema. Extended provenance types to distinguish user-supplied, verified, illustrative, AI-inferred and unverified claims.
+- Added tools/video/bht_explainer_pipeline.py for strict lesson/fact/source/chart validation, deterministic scene planning, source provenance propagation, Vietnamese SRT/caption artifacts, Piper preflight, review-gated render, machine QA and a Phase 3-compatible manifest.
+- Reused tools/video/bht_lesson.py, tools/video/video_compose.py, the three existing BHT Remotion compositions, Piper TTS, BHT branding, and lecture.job_manifest path-safe/atomic persistence.
+- Added Phase 4A unit/mock tests and wired the module/test into Makefile, mypy and GitHub Actions compile checks.
+- Added docs/engineering/PHASE_4A_BHT_EXPLAINER.md with input, operation, review, rendering, QA and handoff guidance.
+- Added an FFprobe timeout and finite-duration guard to the shared lesson adapter.
+
+### Verification boundary
+
+- This implementation session could inspect repository files through GitHub but could not clone the repository in its execution container because github.com name resolution was unavailable.
+- The new Phase 4A test suite, lint/type checks and post-change GitHub Actions have **not** been run in this session. The successful CI run 48740711017 belongs to the Phase 3B base commit only; it is baseline evidence, not Phase 4A verification.
+- No real Remotion render, real Piper synthesis, Windows/NVIDIA render or human watch-through is claimed.
+- No PR was opened; no merge, deploy, publish or Phase 4B work was performed.
