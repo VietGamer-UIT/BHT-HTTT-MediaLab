@@ -122,8 +122,9 @@ def _tool_versions() -> dict[str, Any]:
         versions[command] = None
         if executable:
             try:
+                flag = "--version" if command in {"node", "npm"} else "-version"
                 completed = subprocess.run(
-                    [executable, "-version"],
+                    [executable, flag],
                     capture_output=True, text=True, encoding="utf-8",
                     errors="replace", timeout=5, check=False,
                 )
@@ -134,7 +135,13 @@ def _tool_versions() -> dict[str, Any]:
     package_json = Path(__file__).resolve().parents[1] / "remotion-composer" / "package.json"
     try:
         package = json.loads(package_json.read_text(encoding="utf-8"))
-        versions["remotion"] = (package.get("dependencies") or {}).get("remotion")
+        lock_path = package_json.with_name("package-lock.json")
+        if lock_path.is_file():
+            lock = json.loads(lock_path.read_text(encoding="utf-8"))
+            installed = (lock.get("packages") or {}).get("node_modules/remotion") or {}
+            versions["remotion"] = installed.get("version") or (package.get("dependencies") or {}).get("remotion")
+        else:
+            versions["remotion"] = (package.get("dependencies") or {}).get("remotion")
     except (OSError, json.JSONDecodeError):
         versions["remotion"] = None
     return versions
