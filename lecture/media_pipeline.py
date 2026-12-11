@@ -6,6 +6,7 @@ import logging
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -155,12 +156,11 @@ def run_media_job(
                 continue
             try:
                 started = time.monotonic()
-                worker_dir = safe_artifact_path(root, f"transcripts/.worker-{index:03d}")
-                worker_dir.mkdir(parents=True, exist_ok=True)
-                data = _transcribe_child(
-                    Path(result["path"]), worker_dir, transcription_timeout,
-                    language, script_context,
-                )
+                with tempfile.TemporaryDirectory(prefix=f"worker-{index:03d}-", dir=transcript_dir) as worker:
+                    data = _transcribe_child(
+                        Path(result["path"]), Path(worker), transcription_timeout,
+                        language, script_context,
+                    )
                 stem = f"{index:03d}-" + Path(result["path"]).stem
                 json_path = safe_artifact_path(root, f"transcripts/{stem}.json")
                 json_path.write_text(json.dumps({
