@@ -271,6 +271,16 @@ def build_delivery_manifest(project: Project, package_folder: Path) -> dict[str,
         status=package_job_status,
     )
 
+    selected_voice = None
+    voice_id = options.get("voice_track_id")
+    if voice_id:
+        voice_asset = next((item for item in source.get("audio_assets", []) if item.get("id") == voice_id), None)
+        if voice_asset:
+            selected_voice = {
+                "id": voice_asset.get("id"),
+                "name": voice_asset.get("name"),
+                "rights_confirmed": options.get("voice_rights_confirmed") is True,
+            }
     selected_audio = None
     selected_id = options.get("music_track_id")
     for asset in source.get("audio_assets", []):
@@ -360,8 +370,10 @@ def build_delivery_manifest(project: Project, package_folder: Path) -> dict[str,
             "human_aligned": bool((transcript.get("timing") or {}).get("human_aligned", False)),
         },
         "audio": {
+            "voiceover": selected_voice,
+            "voiceover_rights_confirmed": bool(selected_voice and selected_voice["rights_confirmed"]),
             "background_music": selected_audio,
-            "rights_confirmed": bool(selected_audio and selected_audio["rights_confirmed"]),
+            "background_music_rights_confirmed": bool(selected_audio and selected_audio["rights_confirmed"]),
         },
         "branding": _branding_summary(),
         "render": {
