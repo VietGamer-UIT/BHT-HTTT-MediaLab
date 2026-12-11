@@ -190,8 +190,8 @@ Potentially reusable interfaces are the edit-proposal/evidence contract, source-
 
 ## Phase 4B — System integration & production readiness handoff
 
-**Branch:** `feat/phase-4b-system-integration`  
-**Base:** `feat/phase-4a-bht-explainer` at `55583a3b2e6308f4408807cac1a2432d673c6609`.  
+**Branch:** `feat/phase-4b-system-integration`
+**Base:** `feat/phase-4a-bht-explainer` at `55583a3b2e6308f4408807cac1a2432d673c6609`.
 **Status:** implementation and docs prepared; Phase 4B CI pending. No merge/deploy/publish.
 
 - Added system integration map, production-readiness assessment, known-limitations register, Vietnamese BHT user guide and final test report.
