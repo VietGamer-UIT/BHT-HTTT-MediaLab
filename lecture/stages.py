@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import shutil
 import time
 import uuid
@@ -145,9 +146,12 @@ def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
     length = project.load("source")["duration"]
 
     def span(item: dict[str, Any], limit: float) -> dict[str, Any]:
-        start, end = max(0.0, float(item["start"])), min(limit, float(item["end"]))
-        if not end > start:
-            raise ValueError(f"Mốc thời gian không hợp lệ: {item['start']} - {item['end']}")
+        try:
+            start, end = float(item["start"]), float(item["end"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Mốc thời gian phải là số hợp lệ.") from exc
+        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or end > limit + 1e-6:
+            raise ValueError(f"Mốc thời gian nằm ngoài nguồn hoặc không hợp lệ: {item.get('start')} - {item.get('end')}")
         return {"start": round(start, 2), "end": round(end, 2), "enabled": bool(item.get("enabled", True))}
 
     if name == "options":
@@ -180,6 +184,25 @@ def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
             row = {**span(item, length), "kind": str(item.get("kind", "manual")),
                    "reason": str(item.get("reason", "")), "text": str(item.get("text", "")),
                    "action": action}
+            if item.get("proposal_action") is not None:
+                from lecture.editing_contracts import PROPOSAL_ACTIONS, REVIEW_STATUSES
+
+                proposal_action = item["proposal_action"]
+                review_status = item.get("review_status", "pending")
+                confidence = float(item.get("confidence", 0.5))
+                if proposal_action not in PROPOSAL_ACTIONS or review_status not in REVIEW_STATUSES:
+                    raise ValueError("Edit proposal action or review status is invalid.")
+                if not math.isfinite(confidence) or not 0 <= confidence <= 1:
+                    raise ValueError("Proposal confidence must be between 0 and 1.")
+                evidence = item.get("evidence", {})
+                if not isinstance(evidence, dict):
+                    raise ValueError("Proposal evidence must be an object.")
+                row.update({
+                    "proposal_action": proposal_action,
+                    "confidence": round(confidence, 3),
+                    "evidence": evidence,
+                    "review_status": review_status,
+                })
             if action == "fast":
                 speed = item.get("speed", FAST)  # legacy action="fast" remains x8
                 if type(speed) is not int or speed not in SPEEDS:
