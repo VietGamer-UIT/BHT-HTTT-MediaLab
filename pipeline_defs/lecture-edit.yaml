@@ -1,15 +1,11 @@
 name: lecture-edit
 version: "1.0"
 description: >
-  Edits student-led teaching, academic sessions and online training from video
-  footage or screen recordings. Reads optional scripts in TXT, Markdown, PDF
-  with a text layer, DOCX, PPTX, ODT, RTF and other supported formats. Keeps
-  teaching content intact, removes or speeds up reviewed dead air, preserves
-  changing slide animations, and suggests repeated sentences or CTAs for human
-  review without cutting them automatically. Supports vertical 9:16, landscape
-  16:9 and square 1:1 output, BHT branding, subtitles, scored clean thumbnails,
-  optional short clips and a local QA manifest. Runs on the member's computer
-  through `python -m lecture`; publication still requires human approval.
+  Local-first editing for presenter footage, long lectures, screen recordings,
+  image-only slide decks with optional voiceover/BGM, and hybrid event folders.
+  Uses Vietnamese faster-whisper, evidence-backed edit proposals, FFmpeg render,
+  centralized BHT branding, subtitles, QA and a SHA-256 delivery manifest.
+  Output is a manual handoff package; publication is never automatic.
 category: talking_head
 stability: beta
 default_checkpoint_policy: guided
@@ -23,41 +19,75 @@ stages:
     skill: pipelines/lecture-edit/director
     checkpoint_required: true
     human_approval_default: true
+    produces:
+      - source.json
+      - script.json
+      - options.json
     success_criteria:
-      - The presenter and identifiable people agreed to publication, the recording type is set, and source media/order are reviewed
+      - Video, image, audio sidecar and supported script formats are inventoried separately
+      - Image-only folders are accepted as slideshow sources
+      - Voiceover and BGM selections are independent, rights-attested and stored in options
+      - The presenter and identifiable people consent to publication; ordering and output profile are reviewed
   - name: analyze
     skill: pipelines/lecture-edit/director
     checkpoint_required: true
     human_approval_default: false
+    produces:
+      - transcript.json
+      - transcript_review.json
+      - screen.json
+      - masks.json
+      - cuts.json
     success_criteria:
-      - Transcript, script context, screen activity and face tiles cover the whole recording
+      - Source streams are inspected with FFprobe and visual/source orientation is duration-aware
+      - Vietnamese ASR records model, device, compute type and word-level confidence
+      - Model-estimated timing is distinguished from human-aligned timing
+      - Glossary uses exact aliases only and screen activity is retained as edit evidence
+      - Low-resource CPU profile runs without requiring an NVIDIA GPU
   - name: cuts
     skill: pipelines/lecture-edit/director
     checkpoint_required: true
     human_approval_default: true
     review_focus:
-      - Enabled cuts do not remove teaching or slide animation; duplicate/CTA proposals stay disabled until reviewed
+      - Each proposal has source interval, action, reason, confidence, evidence and pending/approved/rejected status
+      - Slide animation, writing and explanation are not cut solely because audio is silent
+      - Repeated sentences and CTAs stay disabled until a human review
   - name: privacy
     skill: pipelines/lecture-edit/director
     checkpoint_required: true
     human_approval_default: true
     review_focus:
-      - Every requested participant face/name label is covered; the student presenter and slide content are not
+      - Every requested participant face/name label is covered; presenter and slide content are not obscured
   - name: render
     skill: pipelines/lecture-edit/director
     checkpoint_required: true
     human_approval_default: true
+    produces:
+      - final.mp4
+      - final.srt
+      - report.json
     success_criteria:
-      - Measured duration matches the cut list and the human watched the result
+      - Approved profile, BHT brand profile and timeline are used without a renderer/provider fallback
+      - Voiceover and optional BGM are aligned/mixed only from local rights-attested audio
+      - Duration, streams, audio, resolution, FPS, subtitles and visual corruption checks are recorded
+      - Human reviewer watches representative/critical sections before approval
   - name: clips
     skill: pipelines/lecture-edit/director
     checkpoint_required: true
     human_approval_default: true
     review_focus:
-      - Each clip is a complete thought that makes sense without the lecture
+      - Each proposed clip is a complete thought with source timestamp traceability and approved title
   - name: package
     skill: pipelines/lecture-edit/director
     checkpoint_required: true
     human_approval_default: true
+    produces:
+      - renders/package/video.mp4
+      - renders/package/video.srt
+      - renders/package/thumbnail.jpg
+      - renders/package/media-manifest.json
     success_criteria:
-      - Video, subtitles, clean scored thumbnail, post copy, QA manifest and optional clips are in renders/package
+      - Delivery manifest validates against schemas/lecture/media_manifest.schema.json
+      - Every packaged asset includes byte size and SHA-256 checksum
+      - Source provenance, model/tool versions, timeline, QA, warnings and human approval state are traceable
+      - Publication state remains not_published_human_review_required; no external publishing tool is invoked
