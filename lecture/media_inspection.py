@@ -10,7 +10,7 @@ import math
 import mimetypes
 import shutil
 import subprocess
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from typing import Any
 
 VIDEO = {".mp4", ".mov", ".mkv", ".webm"}
