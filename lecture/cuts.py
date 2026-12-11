@@ -15,7 +15,8 @@ from lecture.join import spare
 from lecture.project import Project
 
 MIN_SILENCE = 2.5   # shorter pauses are part of teaching
-KEEP_EDGE = 0.4     # preserve speech boundary and breath on each side of a removed silence
+KEEP_EDGE = 0.6     # preserve speech boundary and breath on each side of a removed silence
+WORD_BOUNDARY_GUARD = 0.4  # additional margin around transcript timestamps
 WINDOW = 0.05
 GENTLE_SILENCE = 4  # when the person asked to keep the natural rhythm
 WRITING_PIXELS = 300
@@ -138,8 +139,8 @@ def propose(
             if b - a < minimum_silence:
                 continue
             # Keep an additional margin at both speech boundaries.
-            start = a + edge if a > 0 else 0.0
-            end = b - edge if b < duration - WINDOW else duration
+            start = max(silence_start + edge, a + WORD_BOUNDARY_GUARD) if a > silence_start else (a + edge if a > 0 else 0.0)
+            end = min(silence_end - edge, b - WORD_BOUNDARY_GUARD) if b < silence_end else (b - edge if b < duration - WINDOW else duration)
             active = [v for v in changed[int(a / step) + 1: int(b / step)] if v > 0.015]
             active_ratio = len(active) / max(1.0, (b - a) / step)
             if preserve_motion and active_ratio >= 0.08:
