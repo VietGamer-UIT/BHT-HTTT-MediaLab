@@ -83,6 +83,16 @@ def advance(project: Project, log: Log) -> str | None:
     from lecture.media_manifest import record_stage
 
     while stage := current(project):
+        if stage == "cuts" and project.load("options", {}).get("workflow") == "clip_factory":
+            project.save("cuts", {"cuts": []})
+            project.mark(stage, "completed", approved=True)
+            record_stage(project, stage, "completed", details={
+                "skipped": True, "reason": "Clip Factory preserves the full source timeline; clip timestamps are reviewed at the clips gate.",
+            })
+            event("stage_completed", stage, status="completed", skipped=True,
+                  next_action="Review proposed clip timestamps at the clips stage.")
+            continue
+
         if project.status(stage) == "awaiting_human":
             record_stage(project, stage, "awaiting_human")
             event("stage_awaiting_approval", stage, status="awaiting_human",
@@ -171,7 +181,10 @@ def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
         return {"start": round(start, 2), "end": round(end, 2), "enabled": bool(item.get("enabled", True))}
 
     if name == "options":
-        kind = data.get("type") if data.get("type") in ("board", "paper", "slides", "other") else "board"
+        kind = data.get("type") if data.get("type") in ("board", "paper", "slides", "other", "talking_head", "hybrid") else "board"
+        workflow = data.get("workflow", "talking_head")
+        if workflow not in ("talking_head", "lecture", "clip_factory", "hybrid_event"):
+            raise ValueError("Workflow không hợp lệ.")
         # The club's slides already carry the logo.
         logo = data.get("logo", "" if kind == "slides" else "top-center")
         if logo not in ("", "top-left", "top-center", "top-right", "bottom-left", "bottom-right"):
@@ -179,7 +192,7 @@ def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
         output_ratio = data.get("output_ratio", "auto")
         if output_ratio not in ("auto", "vertical", "landscape", "square"):
             raise ValueError("Tỷ lệ video chỉ được chọn tự động, dọc 9:16, ngang 16:9 hoặc vuông 1:1.")
-        result = {"type": kind, "logo": logo, "output_ratio": output_ratio, "cards": True,
+        result = {"type": kind, "workflow": workflow, "logo": logo, "output_ratio": output_ratio, "cards": True,
                   "pace": "tight" if data.get("pace") == "tight" else "full",
                   "hide": data.get("hide") is True, "consent": data.get("consent") is True,
                   "terms": str(data.get("terms", ""))[:500]}
