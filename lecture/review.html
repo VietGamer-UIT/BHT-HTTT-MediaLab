@@ -121,7 +121,8 @@ const VIEWS={
    const labels={vertical:"9:16",landscape:"16:9",square:"1:1"};
    let selected=d.output_ratio;
    if(selected==="auto"){
-    selected=["landscape","portrait","square"].reduce((best,value)=>weights[value]>weights[best]?value:best,"landscape");
+    const orientation=["landscape","portrait","square"].reduce((best,value)=>weights[value]>weights[best]?value:best,"landscape");
+    selected=orientation==="portrait"?"vertical":orientation;
    }
    if(!["vertical","landscape","square"].includes(selected))selected="landscape";
    const canvas=selected==="vertical"?{width:1080,height:1920}:selected==="square"?{width:1080,height:1080}:{width:1920,height:1080};
