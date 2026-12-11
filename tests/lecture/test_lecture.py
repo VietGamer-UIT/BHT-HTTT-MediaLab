@@ -508,14 +508,20 @@ def test_image_only_folder_builds_a_real_ffmpeg_slideshow(tmp_path, monkeypatch)
         "-frames:v", "1", str(raw / "landscape.png"),
     ], check=True)
 
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=660:d=6",
+        "-c:a", "pcm_s16le", str(raw / "voiceover.wav"),
+    ], check=True)
     project = Project.create(raw)
     source = project.load("source")
     assert [item["kind"] for item in source["items"]] == ["image", "image"]
     assert source["duration"] == pytest.approx(10.0, abs=0.1)
+    assert len(source["audio_assets"]) == 1
+    voice_id = source["audio_assets"][0]["id"]
     project.save("options", {
-        "type": "slides", "output_ratio": "auto", "order": [
-            {"id": item["id"], "enabled": True} for item in source["items"]
-        ],
+        "type": "slides", "output_ratio": "auto",
+        "voice_track_id": voice_id, "voice_rights_confirmed": True,
+        "order": [{"id": item["id"], "enabled": True} for item in source["items"]],
     })
 
     join.join(project, print)
@@ -525,6 +531,8 @@ def test_image_only_folder_builds_a_real_ffmpeg_slideshow(tmp_path, monkeypatch)
     info = render.probe(output)
     assert (info["width"], info["height"]) == (1080, 1920)
     assert info["duration"] == pytest.approx(10.0, abs=0.15)
+    assert info["has_audio"] is True
+    assert project.load("source")["voice_track_id"] == voice_id
 
 
 def test_background_music_requires_rights_confirmation_and_has_safe_gain(recording, tmp_path):
@@ -542,6 +550,8 @@ def test_background_music_requires_rights_confirmation_and_has_safe_gain(recordi
 
     with pytest.raises(ValueError, match="quyền sử dụng"):
         stages.clean(recording, "options", {"music_track_id": "a1"})
+    with pytest.raises(ValueError, match="voiceover"):
+        stages.clean(recording, "options", {"voice_track_id": "a1"})
     with pytest.raises(ValueError, match="-36 đến -12 dB"):
         stages.clean(recording, "options", {
             "music_track_id": "a1", "music_rights_confirmed": True, "music_gain_db": -3,
@@ -553,6 +563,12 @@ def test_background_music_requires_rights_confirmation_and_has_safe_gain(recordi
     assert options["music_track_id"] == "a1"
     assert options["music_gain_db"] == -24.0
     assert options["music_rights_confirmed"] is True
+
+    with pytest.raises(ValueError, match="đồng thời là voiceover"):
+        stages.clean(recording, "options", {
+            "voice_track_id": "a1", "voice_rights_confirmed": True,
+            "music_track_id": "a1", "music_rights_confirmed": True,
+        })
 
 
 def test_selected_background_music_is_mixed_at_fixed_gain_without_extending_timeline(recording, tmp_path):
