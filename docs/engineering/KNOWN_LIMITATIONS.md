@@ -1,8 +1,8 @@
 # MediaLab — Known Limitations
 
-**Last reviewed:** 2026-12-11.  
-**Main inspected:** `60c8e480aa332a1da2081b22a94adfcfc95b766b`.  
-**Baseline CI:** run [48791816098](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48791816098), Success.  
+**Last reviewed:** 2026-12-11.
+**Main inspected:** `60c8e480aa332a1da2081b22a94adfcfc95b766b`.
+**Baseline CI:** run [48791816098](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48791816098), Success.
 **Phase 5 candidate:** PRs #13–#17 are stacked and remain unmerged; see [Final Test Report](FINAL_TEST_REPORT.md).
 
 ## Release status
