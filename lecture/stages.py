@@ -290,8 +290,24 @@ def clean(project: Project, name: str, data: dict[str, Any]) -> dict[str, Any]:
         return {"masks": [{"id": f"m{i}", **m} for i, m in enumerate(rows, 1)]}
     final = project.load("report")["duration"]
     if name == "clips":
-        return {"clips": [{"id": f"k{i}", **span(c, final), "title": str(c["title"])[:120]}
-                          for i, c in enumerate(data["clips"], 1)]}
+        status = data.get("proposal_status", "manual_selection_required")
+        if status not in ("heuristic_suggestions", "manual_selection_required", "no_candidates"):
+            status = "manual_selection_required"
+        confidence = data.get("transcript_confidence_median")
+        try:
+            confidence = float(confidence) if confidence is not None else None
+        except (TypeError, ValueError):
+            confidence = None
+        if confidence is not None and not math.isfinite(confidence):
+            confidence = None
+        return {
+            "clips": [{"id": f"k{i}", **span(item, final), "title": str(item["title"])[:120]}
+                      for i, item in enumerate(data["clips"], 1)],
+            "proposal_status": status,
+            "proposal_method": str(data.get("proposal_method", ""))[:200],
+            "transcript_confidence_median": round(confidence, 3) if confidence is not None else None,
+            "proposal_warning": str(data.get("proposal_warning", ""))[:600],
+        }
     if name == "publish":
         chapters = sorted(({"time": max(0.0, float(c["time"])), "title": str(c["title"]).strip()}
                            for c in data["chapters"] if str(c["title"]).strip()), key=lambda c: c["time"])
