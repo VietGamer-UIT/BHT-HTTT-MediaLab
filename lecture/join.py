@@ -217,11 +217,11 @@ def resolve_output_profile(
         "square": (1080, 1080),
     }
     labels = {"vertical": "9:16", "landscape": "16:9", "square": "1:1"}
+    weights = {"portrait": 0.0, "landscape": 0.0, "square": 0.0}
     if ratio in profiles:
         selected = ratio
         reason = f"Operator chọn thủ công tỷ lệ {labels[selected]}."
     else:
-        weights = {"portrait": 0.0, "landscape": 0.0, "square": 0.0}
         counts = {"portrait": 0, "landscape": 0, "square": 0}
         for item in items:
             orientation = str(item.get("orientation") or "").strip().casefold()
