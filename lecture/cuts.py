@@ -15,7 +15,7 @@ from lecture.join import spare
 from lecture.project import Project
 
 MIN_SILENCE = 2.5   # shorter pauses are part of teaching
-KEEP_EDGE = 0.4     # breath left on each side of a removed silence
+KEEP_EDGE = 0.6     # preserve speech boundary and breath on each side of a removed silence
 WINDOW = 0.05
 GENTLE_SILENCE = 4  # when the person asked to keep the natural rhythm
 WRITING_PIXELS = 300
@@ -66,7 +66,6 @@ def propose(
     """`gentle` never enables a cut that contains words."""
     cuts: list[dict[str, Any]] = []
     edge = 0.6 if gentle else KEEP_EDGE
-    starts = np.array([w["s"] for w in words])
     duration = len(level) * WINDOW
 
     def add(
@@ -104,9 +103,9 @@ def propose(
             })
 
     for a, b in quiet_runs(level, GENTLE_SILENCE if gentle else MIN_SILENCE):
-        # A word recognised inside the stretch means quiet speech: leave it alone.
-        # Word times next to a long pause can be off by most of a second.
-        if np.any((starts > a + 1) & (starts < b - 1)):
+        # Any transcript word intersecting the quiet interval protects it.
+        # Whisper boundaries can drift; cutting on audio silence alone can clip a word.
+        if any(float(word.get("s", 0)) < b and float(word.get("e", 0)) > a for word in words):
             continue
         start = a + edge if a > 0 else 0.0
         end = b - edge if b < duration - WINDOW else duration
@@ -133,6 +132,13 @@ def propose(
                 proposal_action="shorten", confidence=0.78,
                 evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3)},
                 timeline_action="fast",
+            )
+        elif b - a >= 60 and active_ratio < 0.015:
+            add(
+                start, end, "waiting", "Footage tĩnh không lời nói kéo dài: kiểm tra xem có nội dung thừa không",
+                False, proposal_action="review", confidence=0.42,
+                evidence={"audio_silence_seconds": round(b - a, 2), "visual_activity_ratio": round(active_ratio, 3),
+                          "review_hint": "potentially_irrelevant_footage"},
             )
         elif b - a >= 60:
             add(
