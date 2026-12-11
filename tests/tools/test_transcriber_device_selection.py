@@ -21,8 +21,8 @@ def test_transcriber_uses_ctranslate2_cuda_without_torch(monkeypatch, tmp_path) 
     devices = []
 
     class FakeWhisperModel:
-        def __init__(self, model_size, *, device, compute_type):
-            devices.append((device, compute_type))
+        def __init__(self, model_size, *, device, compute_type, cpu_threads):
+            devices.append((device, compute_type, cpu_threads))
 
         def transcribe(self, *args, **kwargs):
             return iter(()), _Info()
@@ -46,7 +46,7 @@ def test_transcriber_uses_ctranslate2_cuda_without_torch(monkeypatch, tmp_path) 
     result = Transcriber().execute({"input_path": str(input_path), "output_dir": str(tmp_path)})
 
     assert result.success, result.error
-    assert devices == [("cuda", "float16")]
+    assert devices == [("cuda", "float16", 4)]
     assert result.data["device"] == "cuda"
 
 
@@ -54,9 +54,9 @@ def test_transcriber_falls_back_when_cuda_fails_during_iteration(monkeypatch, tm
     devices = []
 
     class FakeWhisperModel:
-        def __init__(self, model_size, *, device, compute_type):
+        def __init__(self, model_size, *, device, compute_type, cpu_threads):
             self.device = device
-            devices.append((device, compute_type))
+            devices.append((device, compute_type, cpu_threads))
 
         def transcribe(self, *args, **kwargs):
             if self.device == "cuda":
@@ -86,6 +86,6 @@ def test_transcriber_falls_back_when_cuda_fails_during_iteration(monkeypatch, tm
     result = Transcriber().execute({"input_path": str(input_path), "output_dir": str(tmp_path)})
 
     assert result.success, result.error
-    assert devices == [("cuda", "float16"), ("cpu", "int8")]
+    assert devices == [("cuda", "float16", 4), ("cpu", "int8", 4)]
     assert result.data["device"] == "cpu"
     assert "cublas64_12.dll" in result.data["gpu_fallback_reason"]
