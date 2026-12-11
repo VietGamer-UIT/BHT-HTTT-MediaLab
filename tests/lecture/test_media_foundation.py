@@ -105,3 +105,17 @@ def test_job_refuses_to_overwrite_existing_directory(tmp_path):
     with pytest.raises(FileExistsError):
         run_media_job([marker], job)
     assert marker.read_text(encoding="utf-8") == "preserve"
+
+
+def test_ffprobe_timeout_is_reported_without_raising(tmp_path, monkeypatch):
+    import subprocess
+    import lecture.media_inspection as inspection
+
+    media = tmp_path / "timeout.mp4"
+    media.write_bytes(b"not empty")
+    def timeout_probe(path, timeout):
+        raise subprocess.TimeoutExpired("ffprobe", timeout)
+    monkeypatch.setattr(inspection, "_ffprobe", timeout_probe)
+    result = inspection.inspect_input(media, timeout=0.01)
+    assert result["status"] == "error"
+    assert any("timed out" in error for error in result["errors"])
