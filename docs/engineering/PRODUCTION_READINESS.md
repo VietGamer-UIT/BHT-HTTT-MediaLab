@@ -4,7 +4,7 @@
 
 **Main inspected:** `60c8e480aa332a1da2081b22a94adfcfc95b766b`.  
 **Main CI:** [run 48791816098](https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab/actions/runs/48791816098) — Success, 3,169 passed, 17 skipped, 14 subtests passed.  
-**Phase 5 candidate PRs:** #13–#17, stacked and not merged at this report snapshot. #13–#16 have successful CI on their exact candidate heads; #17 is pending.
+**Phase 5 candidate PRs:** #13–#17, stacked and unmerged at this report snapshot. All five have successful CI on their exact candidate heads. Documentation/handover PR #18 is being prepared separately.
 
 ## Readiness scorecard
 
