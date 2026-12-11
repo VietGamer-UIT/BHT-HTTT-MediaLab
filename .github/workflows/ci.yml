@@ -9,6 +9,7 @@ on:
       - feat/phase-3a-media-foundation
       - feat/phase-4a-bht-explainer
       - feat/phase-5-production-hardening
+      - feat/phase-5b-long-form-ingest
     # Draft PRs created with GITHUB_TOKEN only start CI when a human marks
     # them ready for review.
     types:
