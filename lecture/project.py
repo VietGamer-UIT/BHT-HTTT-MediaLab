@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -13,6 +14,7 @@ from typing import Any, Iterable, Optional
 from lib.checkpoint import init_project, read_checkpoint, write_checkpoint
 from lib.paths import PROJECTS_DIR
 from lib.pipeline_loader import load_pipeline
+from lecture.editing_contracts import validate_cut_proposals, validate_keep_timeline
 
 PIPELINE = "lecture-edit"
 FAST = 8  # legacy action='fast' means x8 unless an explicit speed is stored
@@ -178,9 +180,11 @@ class Project:
 
     def keeps(self) -> list[tuple[int, int, int]]:
         """Kept ranges as (first frame, end frame, speed) of the source, at FPS."""
-        total = int(self.load("source")["duration"] * FPS)
+        duration = float(self.load("source")["duration"])
+        total = int(duration * FPS)
         cuts = self.load("cuts", {"cuts": []})["cuts"]
-        return keeps_from_cuts(total, cuts)
+        validate_cut_proposals(cuts, duration)
+        return validate_keep_timeline(keeps_from_cuts(total, cuts), total)
 
 
 def keep_ranges(total: int, cuts: Iterable[tuple[float, float]]) -> list[tuple[int, int]]:
@@ -261,6 +265,9 @@ def _normalise_fast(fast: Iterable[tuple]) -> list[tuple[int, int, int]]:
 
 def keeps_from_cuts(total: int, cuts: list[dict[str, Any]]) -> list[tuple[int, int, int]]:
     """Build the final timeline. Explicit keep overrides cut/fast; cut wins over fast."""
+    if type(total) is not int or total <= 0:
+        raise ValueError("Timeline duration must be a positive frame count.")
+    validate_cut_proposals(cuts, total / FPS)
     enabled = [cut for cut in cuts if cut.get("enabled", True)]
     removed: list[tuple[int, int]] = []
     overrides: list[tuple[int, int]] = []
@@ -288,7 +295,7 @@ def keeps_from_cuts(total: int, cuts: list[dict[str, Any]]) -> list[tuple[int, i
     normalized_fast = _normalise_fast(fast)
 
     keeps = keep_ranges(total, [(start / FPS, end / FPS) for start, end in removed])
-    return speed_up(keeps, normalized_fast)
+    return validate_keep_timeline(speed_up(keeps, normalized_fast), total)
 
 
 def speed_up(keeps: list[tuple[int, int]], fast: list[tuple]) -> list[tuple[int, int, int]]:
