@@ -244,7 +244,7 @@ def test_ass_captions_use_vietnamese_font_fallback_contrast_and_wrapping(monkeyp
     content = ass.read_text(encoding="utf-8")
     assert "Noto Sans" in content
     assert ",2,1,8,72,72,180,1" in content
-    assert r"\\N" in content
+    assert r"\N" in content
 
 
 def test_manifest_package_stage_refreshes_thumbnail_qa_and_final_status(tmp_path):
