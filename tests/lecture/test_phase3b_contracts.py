@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from lecture import render
+from lecture import publish, render
 from lecture.editing_contracts import (
     edit_proposal,
     validate_cut_proposals,
@@ -189,7 +189,17 @@ def test_project_manifest_records_edit_review_render_and_qa(tmp_path):
             self.artifacts.mkdir()
             self.renders.mkdir()
             self.data = {
-                "source": {"duration": 3.0, "path": str(tmp_path / "source.mp4")},
+                "source": {
+                    "duration": 3.0, "path": str(tmp_path / "joined.mp4"), "joined": True,
+                    "timeline_sources": [
+                        {"source_id": "cam-a", "source_path": str(tmp_path / "cam-a.mp4"),
+                         "source_start": 0.0, "source_end": 1.5, "timeline_start": 0.0, "timeline_end": 1.5,
+                         "kind": "video", "orientation": "landscape"},
+                        {"source_id": "slides-b", "source_path": str(tmp_path / "slides-b.png"),
+                         "source_start": 0.0, "source_end": 1.5, "timeline_start": 1.5, "timeline_end": 3.0,
+                         "kind": "image", "orientation": "square"},
+                    ],
+                },
                 "cuts": {"cuts": [{"start": 1.0, "end": 2.0, "enabled": True}]},
                 "report": {"checks": [{"ok": True, "text": "valid"}], "problems": []},
             }
@@ -214,9 +224,57 @@ def test_project_manifest_records_edit_review_render_and_qa(tmp_path):
     assert manifest["editing"]["status"] == "awaiting_human"
     assert len(manifest["editing"]["proposals"]) == 1
     assert len(manifest["editing"]["timeline"]) == 2
+    assert [item["source_id"] for item in manifest["editing"]["timeline"]] == ["cam-a", "slides-b"]
 
     manifest_path = record_stage(project, "render", "awaiting_human")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["rendering"]["status"] == "awaiting_human"
     assert manifest["qa"]["status"] == "passed"
     assert {row["type"] for row in manifest["artifacts"]} >= {"edit_proposals", "rendered_video", "subtitle_srt"}
+
+
+
+def test_ass_captions_use_vietnamese_font_fallback_contrast_and_wrapping(monkeypatch, tmp_path):
+    monkeypatch.setattr(publish, "resolve_font_family", lambda: "Noto Sans")
+    ass = tmp_path / "captions.ass"
+    publish._ass(
+        ass, (1080, 1920), {"Sub": (60, "#FFFFFF", 8, 180)},
+        [(0.0, 3.0, "Sub", "Đây là phụ đề tiếng Việt có nội dung dài để kiểm tra tự xuống dòng và không tràn khỏi khung hình.")],
+    )
+    content = ass.read_text(encoding="utf-8")
+    assert "Noto Sans" in content
+    assert ",2,1,8,72,72,180,1" in content
+    assert r"\\N" in content
+
+
+def test_manifest_package_stage_refreshes_thumbnail_qa_and_final_status(tmp_path):
+    class Project:
+        def __init__(self):
+            self.dir = tmp_path
+            self.artifacts = tmp_path / "artifacts"
+            self.renders = tmp_path / "renders"
+            self.artifacts.mkdir()
+            self.renders.mkdir()
+            self.data = {
+                "source": {"duration": 2.0, "path": str(tmp_path / "source.mp4")},
+                "report": {"checks": [{"ok": True, "text": "thumbnail valid"}], "problems": []},
+            }
+
+        def load(self, name, default=None):
+            return self.data.get(name, default)
+
+        def keeps(self):
+            return [(0, 60, 1)]
+
+    project = Project()
+    package = project.renders / "package"
+    package.mkdir()
+    for name in ("video.mp4", "video.srt", "thumbnail.jpg", "media-manifest.json"):
+        (package / name).write_bytes(b"artifact")
+    manifest_path = record_stage(project, "package", "completed")
+    import json
+
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["status"] == "completed"
+    assert manifest["qa"]["status"] == "passed"
+    assert {row["type"] for row in manifest["artifacts"]} >= {"package_video", "thumbnail", "package_manifest"}
