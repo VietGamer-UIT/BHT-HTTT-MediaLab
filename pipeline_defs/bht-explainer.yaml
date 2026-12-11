@@ -59,7 +59,7 @@ stages:
     human_approval_default: true
     review_focus:
       - Actual local render runtimes are discovered through video_compose.get_info; availability is not assumed
-      - Remotion and HyperFrames are both presented with specific tradeoffs when both are available
+      - The current BHT lesson adapter supports Remotion only; HyperFrames and FFmpeg are disclosed as unsupported for this pipeline release
       - render_runtime is explicit, recorded in proposal_packet.production_plan and approved before script production
       - Renderer family and composition mode are valid for the selected runtime and lesson profile
       - No paid or cloud generation service is required or silently selected
@@ -134,12 +134,13 @@ stages:
     skill: pipelines/bht-explainer/compose-director
     required_artifacts_in: [edit_decisions, asset_manifest, proposal_packet]
     produces: [render_report, final_review]
-    tools_available: [hyperframes_compose, video_compose]
+    tools_available: [video_compose]
     checkpoint_required: true
     human_approval_default: true
     review_focus:
       - Render profile is 1080x1920, 1920x1080 or 1080x1080 at 30 fps
       - Vietnamese subtitles, BHT brand profile and audio are verified
+      - Approved proposal runtime is preserved unchanged; this adapter release accepts Remotion only
       - Composition lint/validation passes before rendering
       - Every chart and number matches lesson data
     success_criteria:

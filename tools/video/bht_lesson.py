@@ -33,6 +33,7 @@ PROFILE_DIMS = {
     "landscape_16_9": (1920, 1080),
     "square_1_1": (1080, 1080),
 }
+SUPPORTED_RENDER_RUNTIMES = frozenset({"remotion"})
 
 
 def load_lesson(path: Path) -> tuple[dict[str, Any], Path]:
@@ -375,9 +376,13 @@ def build_render_inputs(
     lesson_dir: Path,
     output_path: Path,
     *,
+    render_runtime: str,
     srt_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Build a complete VideoCompose render call payload without invoking it."""
+    """Build a VideoCompose payload using the explicitly approved runtime."""
+    if render_runtime not in SUPPORTED_RENDER_RUNTIMES:
+        supported = ", ".join(sorted(SUPPORTED_RENDER_RUNTIMES))
+        raise ValueError(f"BHT Explainer hiện chỉ hỗ trợ render_runtime={supported!r}; {render_runtime!r} chưa có adapter tương thích. Không tự chuyển renderer.")
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     jsonschema.validate(lesson, schema)
     lesson_dir = Path(lesson_dir).resolve()
@@ -438,7 +443,7 @@ def build_render_inputs(
         "boxStyle": {"border": "1px solid #4CC2FF", "borderRadius": 12},
     }
     decision = {
-        "render_runtime": "remotion",
+        "render_runtime": render_runtime,
         "renderer_family": FAMILY_BY_PROFILE[profile],
         "playbook": PLAYBOOK,
         "cuts": cuts,
@@ -478,9 +483,15 @@ def build_render_inputs(
 
 
 def render_payload(payload: dict[str, Any]) -> dict[str, Any]:
-    """Execute the existing local VideoCompose tool; never switch providers."""
+    """Execute only the runtime explicitly carried by approved edit decisions."""
+    decision = payload.get("edit_decisions")
+    if not isinstance(decision, dict):
+        raise ValueError("Render payload thiếu edit_decisions đã được duyệt.")
+    runtime = decision.get("render_runtime")
+    if runtime not in SUPPORTED_RENDER_RUNTIMES:
+        supported = ", ".join(sorted(SUPPORTED_RENDER_RUNTIMES))
+        raise ValueError(f"Render payload yêu cầu runtime chưa được BHT adapter hỗ trợ: {runtime!r}. Runtime hiện hỗ trợ: {supported}. Không tự chuyển renderer.")
     from tools.video.video_compose import VideoCompose
-
     result = VideoCompose().execute(payload)
     if not result.success:
         raise RuntimeError(result.error or "VideoCompose render thất bại.")
@@ -492,12 +503,13 @@ def main() -> int:
     parser.add_argument("lesson", type=Path)
     parser.add_argument("--output", type=Path, required=True, help="Target MP4 path")
     parser.add_argument("--srt", type=Path, help="Optional estimated SRT output path")
+    parser.add_argument("--render-runtime", choices=sorted(SUPPORTED_RENDER_RUNTIMES), required=True, help="Runtime explicitly approved in the production proposal")
     parser.add_argument("--write-inputs", type=Path, help="Optional: write VideoCompose render JSON to this path")
     parser.add_argument("--render", action="store_true", help="Run the local Remotion/VideoCompose render now")
     args = parser.parse_args()
 
     lesson, lesson_dir = load_lesson(args.lesson)
-    payload = build_render_inputs(lesson, lesson_dir, args.output, srt_path=args.srt)
+    payload = build_render_inputs(lesson, lesson_dir, args.output, render_runtime=args.render_runtime, srt_path=args.srt)
     if args.write_inputs:
         args.write_inputs.parent.mkdir(parents=True, exist_ok=True)
         args.write_inputs.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

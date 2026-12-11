@@ -60,7 +60,7 @@ def test_build_render_inputs_maps_lesson_to_bht_remotion_family_and_chart(tmp_pa
     output = tmp_path / "renders" / "lesson.mp4"
     srt = tmp_path / "renders" / "lesson.srt"
 
-    payload = build_render_inputs(lesson, tmp_path, output, srt_path=srt)
+    payload = build_render_inputs(lesson, tmp_path, output, render_runtime="remotion", srt_path=srt)
 
     decision = payload["edit_decisions"]
     assert payload["operation"] == "render"
@@ -100,7 +100,7 @@ def test_render_input_builder_routes_each_canvas_profile(tmp_path, profile, rend
         {"type": "title", "description": "Mục tiêu bài học."}
     ]
 
-    payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4")
+    payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4", render_runtime="remotion")
 
     assert payload["edit_decisions"]["renderer_family"] == renderer
 
@@ -111,7 +111,7 @@ def test_supplied_audio_requires_an_existing_file(tmp_path):
     lesson["voice_path"] = "missing.wav"
 
     with pytest.raises(FileNotFoundError, match="Không tìm thấy file voice"):
-        build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4")
+        build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4", render_runtime="remotion")
 
 
 def test_local_piper_generates_vietnamese_voice_without_cloud(monkeypatch, tmp_path):
@@ -136,7 +136,7 @@ def test_local_piper_generates_vietnamese_voice_without_cloud(monkeypatch, tmp_p
     monkeypatch.setattr(PiperTTS, "execute", fake_execute)
     monkeypatch.setattr(bht_lesson, "_audio_duration", lambda path: 18.0)
 
-    payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4")
+    payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4", render_runtime="remotion")
 
     assert generated["model"] == "vi_VN-vais1000-medium"
     assert "Hãy đọc dữ liệu trước." in generated["text"]
@@ -150,7 +150,7 @@ def test_local_piper_rejects_non_vietnamese_models(tmp_path):
     lesson["voice_model"] = "en_US-lessac-medium"
 
     with pytest.raises(ValueError, match="chỉ nhận Piper voice model tiếng Việt"):
-        build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4")
+        build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4", render_runtime="remotion")
 
 
 def test_lesson_asset_paths_cannot_escape_the_lesson_folder(tmp_path):
@@ -162,7 +162,7 @@ def test_lesson_asset_paths_cannot_escape_the_lesson_folder(tmp_path):
     }]
 
     with pytest.raises(ValueError, match="nằm ngoài thư mục lesson"):
-        build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4")
+        build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4", render_runtime="remotion")
 
 
 def test_line_chart_requires_two_valid_points(tmp_path):
@@ -177,7 +177,7 @@ def test_line_chart_requires_two_valid_points(tmp_path):
     }]
 
     with pytest.raises(ValueError, match="ít nhất hai điểm"):
-        build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4")
+        build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4", render_runtime="remotion")
 
 
 def test_title_cue_maps_to_the_hero_title_component_contract(tmp_path):
@@ -186,7 +186,7 @@ def test_title_cue_maps_to_the_hero_title_component_contract(tmp_path):
         {"type": "title", "description": "Mục tiêu của buổi học"}
     ]
 
-    payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4")
+    payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4", render_runtime="remotion")
     title = payload["edit_decisions"]["cuts"][0]
 
     assert title["type"] == "hero_title"
@@ -208,7 +208,7 @@ def test_render_payload_calls_the_existing_video_compose_tool(monkeypatch):
             return SimpleNamespace(success=True, data={"rendered": True})
 
     monkeypatch.setattr(video_compose, "VideoCompose", FakeVideoCompose)
-    result = render_payload({"operation": "render", "output_path": "local.mp4"})
+    result = render_payload({"operation": "render", "output_path": "local.mp4", "edit_decisions": {"render_runtime": "remotion"}})
 
     assert result == {"rendered": True}
     assert seen["output_path"] == "local.mp4"
@@ -233,7 +233,29 @@ def test_local_piper_defaults_to_the_official_bht_brand_voice(monkeypatch, tmp_p
     monkeypatch.setattr(PiperTTS, "execute", fake_execute)
     monkeypatch.setattr(bht_lesson, "_audio_duration", lambda path: 18.0)
 
-    payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4")
+    payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4", render_runtime="remotion")
 
     assert captured["model"] == "vi_VN-vais1000-medium"
     assert payload["edit_decisions"]["metadata"]["voice_mode"] == "local_piper"
+
+@pytest.mark.parametrize("runtime", ["hyperframes", "ffmpeg", "unknown"])
+def test_lesson_adapter_rejects_runtimes_without_a_bht_composition_adapter(tmp_path, runtime):
+    lesson = lesson_template()
+    with pytest.raises(ValueError, match="Không tự chuyển renderer"):
+        build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4", render_runtime=runtime)
+
+
+@pytest.mark.parametrize("runtime", [None, "hyperframes", "ffmpeg"])
+def test_render_payload_refuses_missing_or_unsupported_runtime(monkeypatch, runtime):
+    from tools.video.bht_lesson import render_payload
+    from tools.video import video_compose
+    called = False
+    class MustNotRender:
+        def execute(self, payload):
+            nonlocal called
+            called = True
+            raise AssertionError("VideoCompose must not be called for unsupported runtime")
+    monkeypatch.setattr(video_compose, "VideoCompose", MustNotRender)
+    with pytest.raises(ValueError, match="Không tự chuyển renderer"):
+        render_payload({"edit_decisions": {"render_runtime": runtime}})
+    assert called is False

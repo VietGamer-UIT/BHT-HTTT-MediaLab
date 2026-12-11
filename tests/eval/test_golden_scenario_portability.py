@@ -43,4 +43,4 @@ def test_talking_head_scenario_declares_fixture_readiness_explicitly():
     assert scenario["inputs"]["footage_fixture"] == "synthetic/talking_head_basic_15s_portrait"
     assert scenario["inputs"]["fixture_status"] == "not_provisioned"
     assert scenario["inputs"]["end_to_end_replay_ready"] is False
-    assert "not stored" in scenario["description"]
+    assert "no private footage is stored" in scenario["description"]
