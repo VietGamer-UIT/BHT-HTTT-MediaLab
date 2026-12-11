@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 
 import yaml
@@ -51,19 +52,23 @@ def _audio_duration(path: Path) -> float:
     """Probe a supplied/local narration file with ffprobe."""
     if not path.is_file():
         raise FileNotFoundError(f"Không tìm thấy file voice/audio: {path}")
-    proc = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-         "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-    )
+    try:
+        proc = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=45,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError("FFprobe vượt timeout khi đọc thời lượng narration.") from exc
     if proc.returncode != 0:
         raise ValueError(f"Không đọc được thời lượng voice/audio: {proc.stderr[-800:]}")
     try:
         duration = float(proc.stdout.strip())
     except ValueError as exc:
         raise ValueError("Không xác định được thời lượng voice/audio.") from exc
-    if duration <= 0:
-        raise ValueError("Voice/audio có thời lượng không hợp lệ.")
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Voice/audio có thời lượng không hữu hạn hoặc không hợp lệ.")
     return duration
 
 

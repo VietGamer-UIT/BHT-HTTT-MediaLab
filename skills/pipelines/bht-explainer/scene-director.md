@@ -37,3 +37,25 @@ For each scene include duration, narration cue, visual purpose, layout, assets, 
 
 ## Approval gate
 Show a storyboard/contact sheet or scene-plan artifact for human review before asset construction.
+
+
+## Phase 4A lesson mapping
+
+The authoritative scene inputs live in the validated lesson artifact:
+
+- Put scene beats in ordered `sections[].visual_cues[]`. Each cue has a
+  supported type, a concise visual purpose, and `fact_refs`/`source_refs`
+  that support what appears on screen.
+- For a chart cue, `source_id` must be the exact ID of a chart in
+  `charts[]`. The chart stores its categories, series, unit, fact references
+  and source references. Never rebuild values from narration or invent
+  illustrative data unless the lesson explicitly labels it as an example.
+- Reference a local visual asset only by an existing asset ID in `assets[]`.
+  Record its source/permission information. Do not make remote stock or
+  generated imagery a hidden dependency.
+- Scene timing is initially derived from the adapter's section/cue cuts. It is
+  an estimate, not semantic sentence alignment. Review the generated
+  `scene-plan.json` before render.
+
+The Phase 4A runner preserves the base Remotion scene metadata required by the
+shared VideoCompose risk checks and adds per-scene fact/source provenance.

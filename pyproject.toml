@@ -20,7 +20,7 @@ ignore = ["E402"]
 
 [tool.mypy]
 python_version = "3.10"
-files = ["lib/observability.py", "tools/video/bht_lesson.py"]
+files = ["lib/observability.py", "tools/video/bht_lesson.py", "tools/video/bht_explainer_pipeline.py"]
 ignore_missing_imports = true
 follow_imports = "skip"
 check_untyped_defs = true
