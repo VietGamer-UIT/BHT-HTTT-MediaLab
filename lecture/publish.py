@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import textwrap
+from statistics import median
 from pathlib import Path
 from typing import Any
 
@@ -44,7 +45,33 @@ def _short(text: str, limit: int = 60) -> str:
 
 
 def propose_clips(project: Project, count: int = 4) -> None:
-    """Rule-based picks; an agent or the reviewer can rewrite clips.json."""
+    """Propose reviewable candidates from transcript keywords and time continuity."""
+    transcript_words = project.load("transcript", {}).get("words", [])
+    confidence = []
+    for word in transcript_words:
+        try:
+            value = float(word.get("p"))
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(value):
+            confidence.append(value)
+    median_confidence = median(confidence) if confidence else None
+    low_confidence = len(confidence) < 10 or median_confidence is None or median_confidence < 0.55
+    method = "keyword + transcript continuity heuristic (not semantic understanding)"
+
+    if low_confidence:
+        project.save("clips", {
+            "clips": [],
+            "proposal_status": "manual_selection_required",
+            "proposal_method": method,
+            "transcript_confidence_median": round(median_confidence, 3) if median_confidence is not None else None,
+            "proposal_warning": (
+                "Transcript thiếu từ có confidence hoặc median Whisper dưới ngưỡng review 0.55. "
+                "Không tự đề xuất Shorts; hãy tự chọn mốc trong player và kiểm tra lời mở đầu/kết luận."
+            ),
+        })
+        return
+
     lines = final_lines(project)
     options = []
     for i, line in enumerate(lines):
@@ -63,10 +90,21 @@ def propose_clips(project: Project, count: int = 4) -> None:
     for option in sorted(options, reverse=True):
         if len(chosen) < count and all(option[2] <= c[1] or option[1] >= c[2] for c in chosen):
             chosen.append(option)
-    project.save("clips", {"clips": [
-        {"id": f"k{i + 1}", "start": round(max(0, s - 0.2), 2), "end": round(e + 0.3, 2), "title": title, "enabled": True}
+    clips = [
+        {"id": f"k{i + 1}", "start": round(max(0, s - 0.2), 2), "end": round(e + 0.3, 2),
+         "title": title, "enabled": True}
         for i, (_, s, e, title) in enumerate(sorted(chosen, key=lambda c: c[1]))
-    ]})
+    ]
+    project.save("clips", {
+        "clips": clips,
+        "proposal_status": "heuristic_suggestions" if clips else "no_candidates",
+        "proposal_method": method,
+        "transcript_confidence_median": round(median_confidence, 3),
+        "proposal_warning": (
+            "Đề xuất chỉ dựa trên từ khóa và tính liên tục theo timestamp, không hiểu ngữ nghĩa hoàn chỉnh. "
+            "Duyệt lại ngữ cảnh độc lập, câu mở đầu/kết luận, công thức và lời giải; transcript yếu thì tự chọn clip."
+        ),
+    })
 
 
 def propose_text(project: Project) -> None:
@@ -151,14 +189,18 @@ def _colors(project: Project) -> dict[str, str]:
 
 
 def render_clips(project: Project, log: Log) -> None:
-    """Render approved 9:16 clips and verify each output independently."""
+    """Render approved 9:16 clips with a contained source frame and per-clip QA."""
     colors, codec = _colors(project), encoder()
     folder = project.renders / "clips"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     cues = project.load("cues")["cues"]
-    clips = [clip for clip in project.load("clips")["clips"] if clip.get("enabled", True)]
+    clips_data = project.load("clips", {})
+    clips = [clip for clip in clips_data.get("clips", []) if clip.get("enabled", True)]
     qa_checks: list[dict[str, Any]] = []
+    transcript_words = project.load("transcript", {}).get("words", [])
+    timeline_lines = final_lines(project) if transcript_words else []
+
     for i, clip in enumerate(clips):
         log(f"Dựng clip {i + 1}/{len(clips)}")
         length = clip["end"] - clip["start"]
@@ -167,26 +209,56 @@ def render_clips(project: Project, log: Log) -> None:
             for cue in cues if cue["end"] > clip["start"] and cue["start"] < clip["end"] - 0.1
         ]
         ass = project.work / f"{clip['id']}.ass"
-        _ass(ass, (1080, 1920), {"Title": (72, colors["accent"], 2, 1390), "Sub": (60, colors["text"], 8, 1250)}, events)
+        _ass(
+            ass, (1080, 1920),
+            {"Title": (68, colors["accent"], 8, 70), "Sub": (54, colors["text"], 2, 110)},
+            events,
+        )
         output = folder / f"{clip['id']}.mp4"
         partial = output.with_suffix(".part.mp4")
-        # Run inside the folder: drive letters cannot be escaped reliably in the ass filter.
+        # Reserve top/bottom safe zones. The entire source is scaled down into a
+        # 1080x1440 media window and padded; no source pixels are cropped.
+        background = colors["background"].replace("#", "0x")
+        video_filter = (
+            "scale=1080:1440:force_original_aspect_ratio=decrease:force_divisible_by=2,"
+            f"pad=1080:1440:(ow-iw)/2:(oh-ih)/2:color={background},"
+            f"pad=1080:1920:0:240:color={background},"
+            f"ass={ass.name},format=yuv420p"
+        )
         try:
-            ffmpeg("-ss", clip["start"], "-t", f"{length:.2f}", "-i", project.renders / "final.mp4", "-vf",
-                   f"scale=1080:-2,pad=1080:1920:0:580:color={colors['background'].replace('#', '0x')},ass={ass.name},format=yuv420p",
-                   "-af", f"afade=t=in:d=0.1,afade=t=out:st={length - 0.2:.2f}:d=0.2", *codec, "-c:a", "aac", "-b:a", "160k",
-                   "-movflags", "+faststart", partial, cwd=project.work)
+            ffmpeg(
+                "-ss", clip["start"], "-t", f"{length:.2f}", "-i", project.renders / "final.mp4",
+                "-vf", video_filter,
+                "-af", f"afade=t=in:d=0.1,afade=t=out:st={max(0.0, length - 0.2):.2f}:d=0.2",
+                *codec, "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", partial,
+                cwd=project.work,
+            )
             partial.replace(output)
         except Exception as exc:
-            qa_checks.append({"clip_id": clip["id"], "check": "render", "ok": False,
-                              "text": f"{clip['id']}: render failed: {type(exc).__name__}: {exc}"})
-            project.save("clip_qa", {"checks": qa_checks})
+            qa_checks.append({
+                "clip_id": clip["id"], "check": "render", "ok": False,
+                "text": f"{clip['id']}: render failed: {type(exc).__name__}: {exc}",
+            })
+            project.save("clip_qa", {
+                "checks": qa_checks,
+                "layout": {"canvas": "1080x1920", "media_window": "1080x1440 at y=240", "policy": "fit_pad_no_crop"},
+                "manual_review_required": True,
+            })
             raise
         finally:
             partial.unlink(missing_ok=True)
+
         try:
             info = probe(output)
-            sync_ok = abs(info["video_duration"] - info["audio_duration"]) <= 0.15
+            sync_delta = abs(info["video_duration"] - info["audio_duration"])
+            starts_mid_sentence = [
+                line for line in timeline_lines
+                if line["start"] + 0.15 < clip["start"] < line["end"] - 0.15
+            ]
+            ends_mid_sentence = [
+                line for line in timeline_lines
+                if line["start"] + 0.15 < clip["end"] < line["end"] - 0.15
+            ]
             qa_checks.extend([
                 {"clip_id": clip["id"], "check": "file_size", "ok": info["size_bytes"] > 0,
                  "text": f"{clip['id']}: {info['size_bytes']} bytes"},
@@ -194,10 +266,20 @@ def render_clips(project: Project, log: Log) -> None:
                  "text": f"{clip['id']}: duration {info['duration']:.2f}s, expected {length:.2f}s"},
                 {"clip_id": clip["id"], "check": "resolution_aspect", "ok": (info["width"], info["height"]) == (1080, 1920),
                  "text": f"{clip['id']}: {info['width']}x{info['height']}"},
-                {"clip_id": clip["id"], "check": "audio_video_sync", "ok": sync_ok,
-                 "text": f"{clip['id']}: A/V stream delta {abs(info['video_duration'] - info['audio_duration']):.3f}s"},
+                {"clip_id": clip["id"], "check": "audio_video_sync", "ok": sync_delta <= 0.15,
+                 "text": f"{clip['id']}: A/V stream duration delta {sync_delta:.3f}s"},
                 {"clip_id": clip["id"], "check": "subtitle_burn_in", "ok": ass.is_file() and ass.stat().st_size > 0,
                  "text": f"{clip['id']}: ASS subtitle source present"},
+                {"clip_id": clip["id"], "check": "sentence_opening", "ok": not starts_mid_sentence,
+                 "text": (
+                     f"{clip['id']}: điểm đầu nằm giữa câu: {starts_mid_sentence[0]['text'][:80]}"
+                     if starts_mid_sentence else f"{clip['id']}: không phát hiện cắt giữa câu ở điểm đầu"
+                 )},
+                {"clip_id": clip["id"], "check": "sentence_conclusion", "ok": not ends_mid_sentence,
+                 "text": (
+                     f"{clip['id']}: điểm cuối nằm giữa câu: {ends_mid_sentence[0]['text'][:80]}"
+                     if ends_mid_sentence else f"{clip['id']}: không phát hiện cắt giữa câu ở điểm cuối"
+                 )},
             ])
             decoded = subprocess.run(
                 [shutil.which("ffmpeg") or "ffmpeg", "-v", "info", "-nostats", "-i", str(output),
@@ -208,7 +290,7 @@ def render_clips(project: Project, log: Log) -> None:
             decode_ok = decoded.returncode == 0 and not re.search(
                 r"error while decoding|corrupt|invalid data", decoded.stderr, re.IGNORECASE
             )
-            black = re.findall(r"black_start:([\d.]+)", decoded.stderr)
+            black = re.findall(r"black_start:([\\d.]+)", decoded.stderr)
             qa_checks.append({
                 "clip_id": clip["id"], "check": "decode", "ok": decode_ok,
                 "text": f"{clip['id']}: full decode {'passed' if decode_ok else 'failed'}",
@@ -223,7 +305,13 @@ def render_clips(project: Project, log: Log) -> None:
         except Exception as exc:
             qa_checks.append({"clip_id": clip["id"], "check": "probe", "ok": False,
                               "text": f"{clip['id']}: {type(exc).__name__}: {exc}"})
-    project.save("clip_qa", {"checks": qa_checks})
+
+    project.save("clip_qa", {
+        "checks": qa_checks,
+        "layout": {"canvas": "1080x1920", "media_window": "1080x1440 at y=240", "policy": "fit_pad_no_crop"},
+        "manual_review_required": True,
+        "proposal_status": clips_data.get("proposal_status", "manual_selection"),
+    })
     failures = [item for item in qa_checks if not item.get("ok")]
     if failures:
         raise RuntimeError("Clip QA failed: " + "; ".join(item["text"] for item in failures[:8]))
