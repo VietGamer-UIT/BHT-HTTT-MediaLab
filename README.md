@@ -25,28 +25,46 @@ Những khoảng dừng để đọc trang chiếu, xem công thức, theo dõi 
 
 ### 2. Tạo video giải thích — `bht-explainer`
 
-Đây là hướng phát triển tiếp theo: tạo video giảng lý thuyết, giải bài tập hoặc giải thích nguyên lý theo nhận diện của BHT HTTT.
+Phase 2 bổ sung quy trình nhập đề bài/tài liệu tại máy để tạo **lesson draft có truy xuất nguồn**, chuẩn bị cảnh, duyệt nội dung, kết xuất bằng Remotion và đóng gói bàn giao. Đây là quy trình riêng, không thay thế hoặc sửa `lecture-edit`.
 
-Hiện tại, đầu vào vẫn là tệp bài học JSON đã được chuẩn bị, gồm lời giảng, mục tiêu học tập, dữ kiện, nguồn tham khảo, biểu đồ, tài nguyên hình ảnh và cách đọc. Chương trình kiểm tra dữ liệu rồi dựng cảnh bằng Remotion.
+**Đầu vào được hỗ trợ**
 
-Bản hiện tại:
+- Prompt văn bản và tài liệu có lớp văn bản như PDF, DOCX/DOCM, PPTX/PPTM, ODT, TXT, Markdown, RST, TeX, CSV/TSV, JSON, YAML, SRT/VTT, RTF và HTML thông qua bộ trích xuất hiện có.
+- Mỗi nguồn được ghi nhận bằng source ID và locator trang/slide khi có. Tài liệu gốc không được sao chép vào export bundle.
+- OCR cho ảnh và scanned PDF là opt-in bằng `--ocr`; yêu cầu Tesseract, Vietnamese/English traineddata và Poppler đã cài sẵn. Scanned PDF chỉ xử lý tối đa 10 trang đầu. Không tự tải binary hoặc model.
 
-- Hỗ trợ tỷ lệ 9:16, 16:9 và 1:1.
-- Dùng âm thanh do thành viên cung cấp, giọng Piper tiếng Việt cài trên máy hoặc bản xem trước không lời.
-- Yêu cầu người có trách nhiệm duyệt lời giảng trước khi kết xuất.
-- Lấy số liệu biểu đồ từ dữ liệu đầu vào, không tự tạo số liệu hoặc nguồn.
-- Chỉ có bộ kết xuất BHT dành cho Remotion; chưa có bộ thay thế bằng HyperFrames hoặc FFmpeg.
+**Sinh bản nháp và xử lý nội dung**
 
-MediaLab chưa thể nhận một câu lệnh bất kỳ rồi tự tạo ngay một bài giảng hoàn chỉnh. Người soạn vẫn phải chuẩn bị tệp bài học có cấu trúc và duyệt nội dung.
+- Không dùng local Ollama thì hệ thống tạo scaffold có liên kết nguồn, không giả nhận đó là lời giảng hoàn chỉnh.
+- Có thể bật `--use-ollama` để tạo lời giảng nháp bằng model đã cài sẵn. Ollama chỉ được gọi qua loopback; không pull model, không truy cập endpoint remote và không có cloud fallback. Nội dung model tạo luôn cần người kiểm tra.
+- Các worked example Network Delay, FIFO/OPT/LRU và Banker được tính bằng Python deterministic engine. Remotion chỉ hiển thị kết quả đã tính; script và phép tính có hai bước duyệt riêng.
+- Giọng mặc định là Piper tiếng Việt theo BHT brand profile và phải được cài sẵn. Không có model/CLI thì pipeline dừng; chỉ dùng `--voice-mode silent` khi chủ đích tạo video không lời.
+- WhisperX alignment tiếng Việt chạy offline là tùy chọn khi thư viện và model đã cache. Nếu không có, phụ đề giữ timing ước lượng và ghi rõ giới hạn; người duyệt vẫn phải nghe/xem và sửa phụ đề.
 
-## Mục tiêu phát triển tiếp theo
+**Review, render và export**
 
-Mục tiêu là nhập một đề bài bằng văn bản rồi nhận được video hoàn chỉnh mang nhận diện BHT HTTT. Video cần có lời giải thích từng bước, công thức hoặc sơ đồ phù hợp, lời đọc tiếng Việt, phụ đề, logo, đoạn mở đầu và đoạn kết.
+- Review UI chỉ bind `127.0.0.1`, hiển thị lesson, nguồn, phép tính, scene plan, QA, video preview và SRT.
+- Script và calculation approval phải được ghi nhận trước khi render. Sau render, người duyệt phải hoàn thành checklist final review; trạng thái cuối gắn SHA-256 của lesson và MP4.
+- Machine QA dùng FFprobe và FFmpeg full decode, kiểm tra stream, độ phân giải, thời lượng, âm thanh và phụ đề. Machine QA không thay thế review học thuật hoặc xem hết video.
+- Export bundle gồm MP4, thumbnail, lesson, nguồn, phép tính, scene plan, captions/SRT, QA, manifest, review, metadata và SHA-256 inventory. Không copy tài liệu nguồn, không tự upload hoặc publish.
 
-Ví dụ bài toán dùng để kiểm tra sau này là bài tính độ trễ truyền và độ trễ lan truyền trong mạng máy tính. Với dữ kiện tốc độ truyền 20 Mbps, khoảng cách 300 km, tốc độ lan truyền (3 × 10^8) m/s và tổng độ trễ 5 ms, kết quả cần trình bày là độ trễ lan truyền 1 ms, độ trễ truyền 4 ms và kích thước gói tin 80.000 bit, tương đương 10 kB.
+**Lệnh bắt đầu trên Windows**
 
-Một video đạt yêu cầu phải giải thích ý nghĩa đại lượng, nêu công thức, thay số có đơn vị, trình bày đáp án và kiểm tra kết quả. Đây là mục tiêu cần xây dựng và kiểm thử, chưa phải chức năng đã hoàn thành.
+```powershell
+python -m tools.video.bht_prompt_to_video --prompt "Giải thích chủ đề cần dạy" --input "D:\\BHT\\lesson.pdf" --input "D:\\BHT\\slides.pptx" --output "D:\\BHT\\lesson.mp4" --artifacts-dir "D:\\BHT\\artifacts"
+```
 
+Muốn dùng model Ollama đã cài sẵn, thêm `--use-ollama --ollama-model qwen3:4b`. Muốn OCR tài liệu scan, thêm `--ocr`. Chỉ bỏ lời đọc khi chủ đích bằng `--voice-mode silent`.
+
+Sau khi chỉnh và duyệt lesson tại review UI, kết xuất bằng lệnh:
+
+```powershell
+python -m tools.video.bht_explainer_pipeline "D:\\BHT\\artifacts\\lesson.json" --output "D:\\BHT\\lesson.mp4" --artifacts-dir "D:\\BHT\\artifacts" --render-runtime remotion --render
+```
+
+Mở review UI bằng `python -m tools.video.bht_review_server --lesson "D:\\BHT\\artifacts\\lesson.json" --artifacts-dir "D:\\BHT\\artifacts"`; tạo bundle sau final review bằng `python -m tools.video.bht_export --artifacts-dir "D:\\BHT\\artifacts" --video "D:\\BHT\\lesson.mp4"`.
+
+Pipeline không tự tạo kiến thức có nguồn đáng tin cậy từ một câu lệnh bất kỳ. Người soạn vẫn chịu trách nhiệm xác minh fact, nguồn, công thức, thuật ngữ, quyền sử dụng, narration và timing phụ đề; chỉ người có trách nhiệm mới được duyệt bản cuối.
 ## Cài đặt trên Windows
 
 Yêu cầu ban đầu: Windows 10/11 64-bit, ít nhất 6 GB dung lượng trống và có Internet trong lần cài đầu.
@@ -88,10 +106,10 @@ flowchart LR
     UC7([Kết xuất video và kiểm tra chất lượng])
     UC8([Chọn video ngắn và ảnh thu nhỏ])
     UC9([Đóng gói tệp bàn giao])
-    UC10([Chuẩn bị tệp bài học])
-    UC11([Kiểm tra nguồn và dữ kiện])
-    UC12([Duyệt lời giảng])
-    UC13([Dựng video giải thích bằng Remotion])
+    UC10([Nhập prompt và tài liệu tạo lesson draft])
+    UC11([Kiểm tra nguồn, dữ kiện và phép tính])
+    UC12([Duyệt lời giảng và phép tính])
+    UC13([Dựng video giải thích và QA bằng Remotion])
     UC14([Kiểm tra máy và khắc phục lỗi])
   end
 
@@ -166,15 +184,21 @@ sequenceDiagram
     Note over Operator,Reviewer: Việc đăng bài vẫn do người phụ trách thực hiện bên ngoài MediaLab
   else Tạo video giải thích
     Trainer->>Operator: Bàn giao đề cương, lời giải, tài liệu và nguồn
-    Operator->>Explainer: Chuẩn bị tệp bài học JSON
-    Explainer->>Explainer: Kiểm tra cấu trúc, nguồn, dữ kiện và biểu đồ
-    Explainer-->>Operator: Kế hoạch cảnh, phụ đề và báo cáo chuẩn bị
-    Operator->>Reviewer: Gửi lời giảng và kế hoạch cảnh
-    Reviewer-->>Operator: Duyệt nội dung
-    Operator->>Explainer: Chạy kết xuất với lời giảng đã duyệt
+    Operator->>Explainer: Nhập prompt/tài liệu bằng CLI
+    Explainer->>Explainer: Trích xuất offline, lập source registry và lesson draft
+    opt Ollama đã được cài và người vận hành chủ động bật
+      Explainer->>Explainer: Tạo narration draft qua loopback local
+    end
+    Explainer->>Explainer: Tính worked examples, lập cảnh và phụ đề
+    Explainer-->>Operator: Review UI, nguồn, phép tính và QA chuẩn bị
+    Operator->>Reviewer: Gửi lesson và phép tính để duyệt
+    Reviewer-->>Operator: Duyệt riêng script và calculations
+    Operator->>Explainer: Render bằng Remotion sau approval
     Explainer->>Render: Gửi dữ liệu tới khuôn hình BHT trên Remotion
     Render-->>Explainer: Video đã kết xuất
-    Explainer->>Explainer: Kiểm tra tệp, thời lượng và phụ đề
+    Explainer->>Explainer: FFprobe, full decode và kiểm tra phụ đề
+    Operator->>Reviewer: Xem hết video và xác nhận final review
+    Operator->>Explainer: Tạo export bundle có SHA-256
     Explainer-->>Operator: Video và báo cáo kiểm tra
     Operator->>Reviewer: Gửi toàn bộ video để xác nhận bản cuối
   end
