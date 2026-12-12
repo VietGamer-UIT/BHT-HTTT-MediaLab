@@ -99,7 +99,7 @@ jobs:
 
       - name: Check BHT review UI JavaScript syntax
         run: |
-          python -c "import re; from pathlib import Path; from tools.video.bht_review_server import REVIEW_HTML; scripts=re.findall(r'<script>(.*?)</script>', REVIEW_HTML, flags=re.DOTALL); assert len(scripts)==1; Path('bht-review-ui.js').write_text(scripts[0], encoding='utf-8')"
+          .venv/bin/python -c "import re; from pathlib import Path; from tools.video.bht_review_server import REVIEW_HTML; scripts=re.findall(r'<script>(.*?)</script>', REVIEW_HTML, flags=re.DOTALL); assert len(scripts)==1; Path('bht-review-ui.js').write_text(scripts[0], encoding='utf-8')"
           node --check bht-review-ui.js
 
       - name: Set up Node for Remotion composition checks
