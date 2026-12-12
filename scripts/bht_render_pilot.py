@@ -64,7 +64,9 @@ def main() -> int:
     try:
         fixture = ROOT / "examples" / "lessons" / "network-delay-routers.lesson.json"
         lesson = json.loads(fixture.read_text(encoding="utf-8"))
-        lesson["target_duration_seconds"] = 15
+        # BHT branded composition includes the 4.5 s opener and 4.5 s closer;
+        # 15 s of lesson content therefore yields ~24 s of final MP4.
+        lesson["target_duration_seconds"] = 24
         lesson["output_profile"] = "square_1_1"
         lesson["voice_mode"] = "silent"
         lesson["sections"][0]["estimated_duration_seconds"] = 15
@@ -90,8 +92,23 @@ def main() -> int:
         rendered = render_prepared(prepared)
         elapsed = round(time.monotonic() - start, 2)
         qa = rendered["qa_report"]
-        if qa.get("status") == "failed":
-            raise RuntimeError("Synthetic render QA failed: " + json.dumps(qa, ensure_ascii=False))
+        failed_checks = [
+            item.get("name", "unknown") for item in qa.get("checks", [])
+            if item.get("status") == "failed"
+        ]
+        unresolved_checks = [
+            item.get("name", "unknown") for item in qa.get("checks", [])
+            if item.get("status") != "passed"
+        ]
+        if qa.get("status") == "failed" or failed_checks or unresolved_checks:
+            raise RuntimeError(
+                "Synthetic render pilot requires every machine check to pass. "
+                + json.dumps({
+                    "qa_status": qa.get("status"),
+                    "failed_checks": failed_checks,
+                    "unresolved_checks": unresolved_checks,
+                }, ensure_ascii=False)
+            )
         export = create_export_bundle(artifacts, video)
         nvidia_code, nvidia_info = _command(
             ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"]
@@ -116,6 +133,8 @@ def main() -> int:
             "video_path": str(video),
             "video_bytes": video.stat().st_size,
             "machine_qa_status": qa.get("status"),
+            "machine_checks_clear": not unresolved_checks,
+            "unresolved_machine_checks": unresolved_checks,
             "machine_qa_checks": qa.get("checks"),
             "export_status": export["bundle"]["status"],
             "export_ready_for_publication": export["bundle"]["ready_for_publication"],
