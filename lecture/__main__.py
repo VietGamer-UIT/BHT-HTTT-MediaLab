@@ -132,6 +132,9 @@ def doctor(*, download_models: bool = False, as_json: bool = False) -> int:
             total_gib = memory["total_bytes"] / (1024 ** 3)
             available_gib = memory["available_bytes"] / (1024 ** 3)
             print(f"[THÔNG TIN] RAM: {total_gib:.1f} GiB tổng, {available_gib:.1f} GiB khả dụng", flush=True)
+        elif memory["status"] == "partial":
+            total_gib = memory["total_bytes"] / (1024 ** 3)
+            print(f"[THÔNG TIN] RAM: {total_gib:.1f} GiB tổng, không đọc được phần khả dụng", flush=True)
         else:
             print("[CẢNH BÁO] RAM: hệ điều hành không cung cấp được số liệu", flush=True)
         gpu = snapshot["gpu"]

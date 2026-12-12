@@ -110,6 +110,7 @@ def test_memory_info_uses_posix_sysconf_without_extra_dependencies(monkeypatch):
     import lecture.resources
 
     monkeypatch.setattr(lecture.resources, "_windows_memory_info", lambda: None)
+    monkeypatch.setattr(lecture.resources, "_linux_mem_available", lambda: None)
     values = {
         "SC_PAGE_SIZE": 4096,
         "SC_PHYS_PAGES": 100,
@@ -121,6 +122,38 @@ def test_memory_info_uses_posix_sysconf_without_extra_dependencies(monkeypatch):
         "status": "available",
         "total_bytes": 409_600,
         "available_bytes": 102_400,
+    }
+
+
+def test_memory_info_prefers_linux_mem_available(monkeypatch):
+    import lecture.resources
+
+    monkeypatch.setattr(lecture.resources, "_windows_memory_info", lambda: None)
+    monkeypatch.setattr(lecture.resources, "_linux_mem_available", lambda: 300_000)
+    values = {"SC_PAGE_SIZE": 4096, "SC_PHYS_PAGES": 100, "SC_AVPHYS_PAGES": 25}
+    monkeypatch.setattr(lecture.resources.os, "sysconf", lambda name: values[name])
+
+    assert lecture.resources.memory_info()["available_bytes"] == 300_000
+
+
+def test_memory_info_keeps_total_when_available_is_unknown(monkeypatch):
+    import lecture.resources
+
+    monkeypatch.setattr(lecture.resources, "_windows_memory_info", lambda: None)
+    monkeypatch.setattr(lecture.resources, "_linux_mem_available", lambda: None)
+    values = {"SC_PAGE_SIZE": 4096, "SC_PHYS_PAGES": 100}  # macOS has no SC_AVPHYS_PAGES
+
+    def sysconf(name):
+        if name not in values:
+            raise ValueError(name)
+        return values[name]
+
+    monkeypatch.setattr(lecture.resources.os, "sysconf", sysconf)
+
+    assert lecture.resources.memory_info() == {
+        "status": "partial",
+        "total_bytes": 409_600,
+        "available_bytes": None,
     }
 
 

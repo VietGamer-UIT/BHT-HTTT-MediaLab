@@ -44,6 +44,17 @@ def _windows_memory_info() -> tuple[int, int] | None:
     return int(status.ullTotalPhys), int(status.ullAvailPhys)
 
 
+def _linux_mem_available() -> int | None:
+    try:
+        with open("/proc/meminfo", encoding="ascii") as handle:
+            for line in handle:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
+
+
 def memory_info() -> dict[str, Any]:
     """Return physical RAM totals without requiring psutil or another package."""
     windows = _windows_memory_info()
@@ -51,19 +62,31 @@ def memory_info() -> dict[str, Any]:
         total, available = windows
         return {"status": "available", "total_bytes": total, "available_bytes": available}
 
+    total = available = None
     if hasattr(os, "sysconf"):
         try:
             page_size = int(os.sysconf("SC_PAGE_SIZE"))
             total_pages = int(os.sysconf("SC_PHYS_PAGES"))
-            available_pages = int(os.sysconf("SC_AVPHYS_PAGES"))
-            if page_size > 0 and total_pages > 0 and available_pages >= 0:
-                return {
-                    "status": "available",
-                    "total_bytes": page_size * total_pages,
-                    "available_bytes": page_size * available_pages,
-                }
+            if page_size > 0 and total_pages > 0:
+                total = page_size * total_pages
         except (AttributeError, OSError, TypeError, ValueError):
-            pass
+            page_size = 0
+        if total:
+            # MemAvailable counts reclaimable page cache; SC_AVPHYS_PAGES is only MemFree.
+            available = _linux_mem_available()
+            if available is None:
+                try:
+                    # macOS has no SC_AVPHYS_PAGES; keep the total and report available as unknown.
+                    pages = int(os.sysconf("SC_AVPHYS_PAGES"))
+                    available = page_size * pages if pages >= 0 else None
+                except (AttributeError, OSError, TypeError, ValueError):
+                    available = None
+    if total:
+        return {
+            "status": "available" if available is not None else "partial",
+            "total_bytes": total,
+            "available_bytes": available,
+        }
     return {"status": "unavailable", "total_bytes": None, "available_bytes": None}
 
 
@@ -96,7 +119,7 @@ def gpu_info(timeout_seconds: float = 3.0) -> dict[str, Any]:
 
     devices: list[dict[str, Any]] = []
     for row in proc.stdout.splitlines():
-        fields = [field.strip() for field in row.split(",", maxsplit=2)]
+        fields = [field.strip() for field in row.rsplit(",", maxsplit=2)]  # GPU names may contain commas
         if len(fields) != 3 or not fields[0]:
             continue
         try:
