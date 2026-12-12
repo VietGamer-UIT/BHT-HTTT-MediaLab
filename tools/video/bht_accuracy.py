@@ -88,7 +88,7 @@ def calculate_network_delay(
         "type": "network_delay",
         "provenance_type": "derived_calculation",
         "inputs": serial_inputs,
-        "formula": "L = R x (d_total - d / s)",
+        "formula": "L = R_bps x (d_total_ms / 1000 - (d_km x 1000) / s_m_s)",
         "steps": [
             {
                 "id": "propagation-delay",

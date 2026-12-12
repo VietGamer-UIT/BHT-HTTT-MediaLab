@@ -59,7 +59,7 @@ def test_calculator_rejects_total_delay_not_greater_than_propagation():
 
 def test_calculator_does_not_round_fractional_packet_bits():
     values = {
-        "total_delay_ms": 1.001,
+        "total_delay_ms": 1.0005,
         "bitrate_mbps": 1,
         "distance_km": 300,
         "propagation_speed_m_s": 300_000_000,
