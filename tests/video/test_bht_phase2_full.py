@@ -97,7 +97,7 @@ def test_bankers_rejects_inconsistent_matrix_and_bool() -> None:
         calculate_bankers(invalid)
 
 
-def test_bht_lesson_schema_accepts_both_algorithm_types() -> None:
+def _algorithm_lesson_fixture() -> dict:
     root = Path(__file__).resolve().parents[2]
     schema = json.loads((root / "schemas/artifacts/bht-lesson.schema.json").read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
@@ -131,8 +131,12 @@ def test_bht_lesson_schema_accepts_both_algorithm_types() -> None:
     return lesson
 
 
+def test_bht_lesson_schema_accepts_both_algorithm_types() -> None:
+    assert len(_algorithm_lesson_fixture()["worked_examples"]) == 2
+
+
 def test_algorithm_examples_flow_into_bht_remotion_cuts(tmp_path: Path) -> None:
-    lesson = test_bht_lesson_schema_accepts_both_algorithm_types()
+    lesson = _algorithm_lesson_fixture()
     payload = build_render_inputs(
         lesson, tmp_path, tmp_path / "preview.mp4", render_runtime="remotion"
     )
