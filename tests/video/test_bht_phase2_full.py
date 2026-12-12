@@ -11,7 +11,7 @@ from jsonschema import Draft202012Validator
 from tools.video.bht_algorithms import calculate_bankers, calculate_paging
 from tools.video.bht_alignment import write_aligned_srt
 from tools.video.bht_explainer_pipeline import build_scene_plan, validate_lesson_contract
-from tools.video.bht_export import create_export_bundle
+from tools.video.bht_export import create_export_bundle, REQUIRED_MACHINE_QA_CHECKS
 from tools.video.bht_intake import (
     _local_ollama_url,
     build_intake_scaffold,
@@ -80,6 +80,10 @@ def test_bankers_request_is_granted_only_if_safe() -> None:
     inputs.update({"process_index": 1, "request": [1, 0, 2]})
     result = calculate_bankers(inputs)
     assert result["results"]["request_result"]["status"] == "granted_safe"
+    unsafe_request = _banker_fixture()
+    unsafe_request.update({"process_index": 4, "request": [3, 3, 0]})
+    result = calculate_bankers(unsafe_request)
+    assert result["results"]["request_result"]["status"] == "denied_unsafe_state"
     over_need = _banker_fixture()
     over_need.update({"process_index": 0, "request": [8, 0, 0]})
     result = calculate_bankers(over_need)
@@ -207,7 +211,8 @@ def test_review_ui_requires_named_human_approval(tmp_path: Path) -> None:
     }), encoding="utf-8")
     (tmp_path / "demo.mp4").write_bytes(b"synthetic mp4 placeholder")
     (tmp_path / "qa-report.json").write_text(json.dumps({
-        "status": "needs_human_review", "checks": [{"name": "decode", "status": "passed"}],
+        "status": "needs_human_review",
+        "checks": [{"name": name, "status": "passed"} for name in REQUIRED_MACHINE_QA_CHECKS],
         "human_review": {},
     }), encoding="utf-8")
     client = TestClient(create_review_app(lesson_path, tmp_path))
@@ -250,7 +255,7 @@ def test_export_bundle_is_hashed_and_not_publishable_without_final_review(tmp_pa
         "scene-plan.json": [],
         "captions.json": {"cues": []},
         "qa-report.json": {"status": "needs_human_review", "media": {"duration_seconds": 15},
-                           "checks": [{"name": "decode", "status": "passed"}]},
+                           "checks": [{"name": name, "status": "passed"} for name in REQUIRED_MACHINE_QA_CHECKS]},
         "manifest.json": {"rendering": {"output_path": str(video)}},
     }
     for name, value in artifacts.items():
@@ -334,7 +339,7 @@ def test_export_bundle_ready_only_for_matching_final_review_hashes(tmp_path: Pat
         "scene-plan.json": [],
         "captions.json": {"cues": []},
         "qa-report.json": {"status": "needs_human_review", "media": {"duration_seconds": 15},
-                           "checks": [{"name": "decode", "status": "passed"}]},
+                           "checks": [{"name": name, "status": "passed"} for name in REQUIRED_MACHINE_QA_CHECKS]},
         "manifest.json": {"rendering": {"output_path": str(video)}},
     }
     for name, value in values.items():

@@ -129,9 +129,15 @@ def calculate_bankers(inputs: dict[str, Any], *, example_id: str = "bankers") ->
     available = [_int(value, "available") for value in available_raw]
     allocation = _matrix(allocation_raw, "allocation", process_count, resources)
     maximum = _matrix(maximum_raw, "maximum", process_count, resources)
+    total_resources = [
+        available[r] + sum(allocation[p][r] for p in range(process_count))
+        for r in range(resources)
+    ]
     for p in range(process_count):
         if any(a > m for a, m in zip(allocation[p], maximum[p])):
             raise ValueError(f"Allocation của P{p} vượt Maximum.")
+        if any(m > total for m, total in zip(maximum[p], total_resources)):
+            raise ValueError(f"Maximum claim của P{p} vượt tổng tài nguyên hệ thống.")
     need = [[m - a for m, a in zip(maximum[p], allocation[p])] for p in range(process_count)]
     safety = _banker_safety(available, allocation, need)
     request_result = None

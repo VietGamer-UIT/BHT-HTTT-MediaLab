@@ -13,6 +13,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+from tools.video.bht_export import REQUIRED_MACHINE_QA_CHECKS
+
 
 FINAL_CHECKS = (
     "script_accuracy",
@@ -154,10 +156,20 @@ def create_review_app(lesson_path: Path, artifacts_dir: Path | None = None) -> F
         if not video or not Path(video).is_file():
             raise HTTPException(status_code=409, detail="Chưa có video render để xem duyệt.")
         qa = _read_json(root / "qa-report.json", {})
-        if qa.get("status") == "failed" or any(item.get("status") == "failed" for item in qa.get("checks", [])):
+        qa_checks = qa.get("checks", [])
+        check_names = {item.get("name") for item in qa_checks if isinstance(item, dict)}
+        missing_machine_checks = sorted(REQUIRED_MACHINE_QA_CHECKS - check_names)
+        if missing_machine_checks:
+            raise HTTPException(status_code=409, detail={
+                "message": "Chưa đủ machine QA evidence để duyệt final.",
+                "missing": missing_machine_checks,
+            })
+        if qa.get("status") == "failed" or any(
+            item.get("status") == "failed" for item in qa_checks if isinstance(item, dict)
+        ):
             raise HTTPException(status_code=409, detail="Machine QA đang failed; không thể duyệt final.")
-        machine_warnings = [item.get("name") for item in qa.get("checks", [])
-                            if item.get("status") == "needs_review"]
+        machine_warnings = [item.get("name") for item in qa_checks
+                            if isinstance(item, dict) and item.get("status") == "needs_review"]
         if machine_warnings and not request.accept_machine_warnings:
             raise HTTPException(status_code=400, detail={
                 "message": "Cần xác nhận đã kiểm tra và chấp nhận từng warning machine QA.",

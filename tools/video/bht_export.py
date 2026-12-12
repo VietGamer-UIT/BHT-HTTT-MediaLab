@@ -11,6 +11,18 @@ from pathlib import Path
 from typing import Any
 
 
+REQUIRED_MACHINE_QA_CHECKS = frozenset({
+    "file_exists_nonzero",
+    "ffprobe_video_stream",
+    "resolution",
+    "rendered_duration",
+    "full_decode",
+    "audio_stream",
+    "subtitle_structure",
+    "subtitle_video_bounds",
+})
+
+
 ARTIFACT_FILES = (
     "lesson.json",
     "sources.json",
@@ -67,8 +79,15 @@ def create_export_bundle(
         raise FileNotFoundError("MP4 đầu ra không tồn tại hoặc rỗng: " + str(video))
     qa = _read_json(root / "qa-report.json")
     checks = qa.get("checks", [])
-    failures = [item.get("name", "unknown") for item in checks if item.get("status") == "failed"]
-    if qa.get("status") == "failed" or failures:
+    if not isinstance(checks, list):
+        raise ValueError("Machine QA checks phải là danh sách.")
+    check_names = {item.get("name") for item in checks if isinstance(item, dict)}
+    missing_checks = sorted(REQUIRED_MACHINE_QA_CHECKS - check_names)
+    failures = [item.get("name", "unknown") for item in checks
+                if isinstance(item, dict) and item.get("status") == "failed"]
+    if missing_checks:
+        raise ValueError("Machine QA thiếu các check bắt buộc: " + ", ".join(missing_checks))
+    if qa.get("status") not in {"passed", "needs_human_review"} or failures:
         raise ValueError("Không đóng gói MP4 có machine QA failed: " + ", ".join(failures))
     lesson = _read_json(root / "lesson.json")
     duration = float(qa.get("media", {}).get("duration_seconds", 0) or 0)
