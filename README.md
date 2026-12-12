@@ -25,46 +25,57 @@ Những khoảng dừng để đọc trang chiếu, xem công thức, theo dõi 
 
 ### 2. Tạo video giải thích — `bht-explainer`
 
-Phase 2 bổ sung quy trình nhập đề bài/tài liệu tại máy để tạo **lesson draft có truy xuất nguồn**, chuẩn bị cảnh, duyệt nội dung, kết xuất bằng Remotion và đóng gói bàn giao. Đây là quy trình riêng, không thay thế hoặc sửa `lecture-edit`.
+Quy trình này nhận đề bài và tài liệu, tạo bản nháp bài học có ghi nguồn, cho người duyệt nội dung, dựng video bằng Remotion rồi đóng gói. Nó chạy riêng, không thay đổi `lecture-edit`.
 
-**Đầu vào được hỗ trợ**
+**Đầu vào**
 
-- Prompt văn bản và tài liệu có lớp văn bản như PDF, DOCX/DOCM, PPTX/PPTM, ODT, TXT, Markdown, RST, TeX, CSV/TSV, JSON, YAML, SRT/VTT, RTF và HTML thông qua bộ trích xuất hiện có.
-- Mỗi nguồn được ghi nhận bằng source ID và locator trang/slide khi có. Tài liệu gốc không được sao chép vào export bundle.
-- OCR cho ảnh và scanned PDF là opt-in bằng `--ocr`; yêu cầu Tesseract, Vietnamese/English traineddata và Poppler đã cài sẵn. Scanned PDF chỉ xử lý tối đa 10 trang đầu. Không tự tải binary hoặc model.
+- Đề bài gõ trực tiếp và tài liệu có chữ: PDF, Word, PowerPoint, ODT, TXT, Markdown, RST, TeX, CSV, TSV, JSON, YAML, phụ đề SRT/VTT, RTF, HTML.
+- Mỗi ý lấy từ tài liệu được ghi kèm tên tệp và số trang hoặc số slide. Tài liệu gốc không bị chép vào gói bàn giao.
+- Ảnh chụp và PDF quét chỉ đọc được khi thêm `--ocr` và máy đã cài Tesseract (dữ liệu tiếng Việt, tiếng Anh) cùng Poppler. Với PDF quét, chương trình chỉ đọc 10 trang đầu. Chương trình không tự tải phần mềm hay mô hình.
 
-**Sinh bản nháp và xử lý nội dung**
+**Bản nháp**
 
-- Không dùng local Ollama thì hệ thống tạo scaffold có liên kết nguồn, không giả nhận đó là lời giảng hoàn chỉnh.
-- Có thể bật `--use-ollama` để tạo lời giảng nháp bằng model đã cài sẵn. Ollama chỉ được gọi qua loopback; không pull model, không truy cập endpoint remote và không có cloud fallback. Nội dung model tạo luôn cần người kiểm tra.
-- Các worked example Network Delay, FIFO/OPT/LRU và Banker được tính bằng Python deterministic engine. Remotion chỉ hiển thị kết quả đã tính; script và phép tính có hai bước duyệt riêng.
-- Giọng mặc định là Piper tiếng Việt theo BHT brand profile và phải được cài sẵn. Không có model/CLI thì pipeline dừng; chỉ dùng `--voice-mode silent` khi chủ đích tạo video không lời.
-- WhisperX alignment tiếng Việt chạy offline là tùy chọn khi thư viện và model đã cache. Nếu không có, phụ đề giữ timing ước lượng và ghi rõ giới hạn; người duyệt vẫn phải nghe/xem và sửa phụ đề.
+- Không bật Ollama, máy chỉ tạo khung bài gồm các đoạn trích kèm nguồn. Người soạn phải viết lại thành lời giảng.
+- Thêm `--use-ollama` để mô hình Ollama đã cài trên máy viết lời giảng nháp. Chương trình chỉ gọi Ollama trên chính máy đó, không tải mô hình, không gọi dịch vụ trên mạng. Lời giảng nháp luôn cần người đọc lại.
+- Ba dạng bài được tính chính xác bằng Python: độ trễ trong mạng máy tính, thay trang FIFO, OPT, LRU và giải thuật Banker. Remotion chỉ hiển thị kết quả đã tính. Lời giảng và phép tính được duyệt riêng.
+- Giọng đọc mặc định là Piper tiếng Việt khai báo trong hồ sơ nhận diện BHT, phải cài sẵn. Thiếu giọng thì chương trình dừng. Chỉ dùng `--voice-mode silent` khi muốn video không lời.
+- Nếu đã cài WhisperX và mô hình căn chỉnh tiếng Việt, phụ đề được khớp theo từng từ. Nếu chưa, phụ đề dùng thời gian ước lượng; người duyệt vẫn phải nghe và sửa.
 
-**Review, render và export**
+**Duyệt, dựng và đóng gói**
 
-- Review UI chỉ bind `127.0.0.1`, hiển thị lesson, nguồn, phép tính, scene plan, QA, video preview và SRT.
-- Script và calculation approval phải được ghi nhận trước khi render. Sau render, người duyệt phải hoàn thành checklist final review; trạng thái cuối gắn SHA-256 của lesson và MP4.
-- Machine QA dùng FFprobe và FFmpeg full decode, kiểm tra stream, độ phân giải, thời lượng, âm thanh và phụ đề. Machine QA không thay thế review học thuật hoặc xem hết video.
-- Export bundle gồm MP4, thumbnail, lesson, nguồn, phép tính, scene plan, captions/SRT, QA, manifest, review, metadata và SHA-256 inventory. Không copy tài liệu nguồn, không tự upload hoặc publish.
+- Trang duyệt chỉ mở trên máy đang chạy (127.0.0.1). Trang hiện bài học, nguồn, phép tính, kế hoạch cảnh, kết quả kiểm tra, video xem trước và phụ đề.
+- Phải duyệt lời giảng và phép tính trước khi dựng. Dựng xong, người duyệt xem hết video và đánh dấu đủ bảy mục duyệt bản cuối. Chương trình ghi mã băm SHA-256 của bài học và video đã duyệt; tệp đổi sau đó thì phải duyệt lại.
+- Máy kiểm tra video bằng FFprobe và giải mã toàn bộ bằng FFmpeg: luồng hình, độ phân giải, thời lượng, âm thanh, phụ đề. Bước này không thay việc duyệt học thuật hay xem hết video.
+- Gói bàn giao gồm video MP4, ảnh bìa, bài học, nguồn, phép tính, kế hoạch cảnh, phụ đề, báo cáo kiểm tra, kết quả duyệt và danh sách mã băm. Chương trình không tự đăng video.
 
-**Lệnh bắt đầu trên Windows**
+**Lệnh trên Windows**
 
 ```powershell
 python -m tools.video.bht_prompt_to_video --prompt "Giải thích chủ đề cần dạy" --input "D:\BHT\lesson.pdf" --input "D:\BHT\slides.pptx" --output "D:\BHT\lesson.mp4" --artifacts-dir "D:\BHT\artifacts"
 ```
 
-Muốn dùng model Ollama đã cài sẵn, thêm `--use-ollama --ollama-model qwen3:4b`. Muốn OCR tài liệu scan, thêm `--ocr`. Chỉ bỏ lời đọc khi chủ đích bằng `--voice-mode silent`.
+Muốn dùng Ollama, thêm `--use-ollama --ollama-model qwen3:4b`. Muốn đọc tài liệu quét, thêm `--ocr`. Muốn video không lời, thêm `--voice-mode silent`.
 
-Sau khi chỉnh và duyệt lesson tại review UI, kết xuất bằng lệnh:
+Mở trang duyệt:
+
+```powershell
+python -m tools.video.bht_review_server --lesson "D:\BHT\artifacts\lesson.json" --artifacts-dir "D:\BHT\artifacts"
+```
+
+Dựng video sau khi đã duyệt lời giảng và phép tính:
 
 ```powershell
 python -m tools.video.bht_explainer_pipeline "D:\BHT\artifacts\lesson.json" --output "D:\BHT\lesson.mp4" --artifacts-dir "D:\BHT\artifacts" --render-runtime remotion --render
 ```
 
-Mở review UI bằng `python -m tools.video.bht_review_server --lesson "D:\BHT\artifacts\lesson.json" --artifacts-dir "D:\BHT\artifacts"`; tạo bundle sau final review bằng `python -m tools.video.bht_export --artifacts-dir "D:\BHT\artifacts" --video "D:\BHT\lesson.mp4"`.
+Đóng gói sau khi duyệt bản cuối:
 
-Pipeline không tự tạo kiến thức có nguồn đáng tin cậy từ một câu lệnh bất kỳ. Người soạn vẫn chịu trách nhiệm xác minh fact, nguồn, công thức, thuật ngữ, quyền sử dụng, narration và timing phụ đề; chỉ người có trách nhiệm mới được duyệt bản cuối.
+```powershell
+python -m tools.video.bht_export --artifacts-dir "D:\BHT\artifacts" --video "D:\BHT\lesson.mp4"
+```
+
+Chương trình không tự biết kiến thức nào đúng. Người soạn chịu trách nhiệm kiểm tra dữ kiện, nguồn, công thức, thuật ngữ, quyền sử dụng, lời đọc và phụ đề. Chỉ người được giao duyệt mới duyệt bản cuối.
+
 ## Cài đặt trên Windows
 
 Yêu cầu ban đầu: Windows 10/11 64-bit, ít nhất 6 GB dung lượng trống và có Internet trong lần cài đầu.
@@ -106,10 +117,10 @@ flowchart LR
     UC7([Kết xuất video và kiểm tra chất lượng])
     UC8([Chọn video ngắn và ảnh thu nhỏ])
     UC9([Đóng gói tệp bàn giao])
-    UC10([Nhập prompt và tài liệu tạo lesson draft])
+    UC10([Nhập đề bài và tài liệu, tạo bản nháp])
     UC11([Kiểm tra nguồn, dữ kiện và phép tính])
     UC12([Duyệt lời giảng và phép tính])
-    UC13([Dựng video giải thích và QA bằng Remotion])
+    UC13([Dựng video giải thích và kiểm tra tự động])
     UC14([Kiểm tra máy và khắc phục lỗi])
   end
 
@@ -184,21 +195,21 @@ sequenceDiagram
     Note over Operator,Reviewer: Việc đăng bài vẫn do người phụ trách thực hiện bên ngoài MediaLab
   else Tạo video giải thích
     Trainer->>Operator: Bàn giao đề cương, lời giải, tài liệu và nguồn
-    Operator->>Explainer: Nhập prompt/tài liệu bằng CLI
-    Explainer->>Explainer: Trích xuất offline, lập source registry và lesson draft
+    Operator->>Explainer: Nhập đề bài và tài liệu bằng dòng lệnh
+    Explainer->>Explainer: Đọc tài liệu tại máy, ghi nguồn, tạo bản nháp
     opt Ollama đã được cài và người vận hành chủ động bật
-      Explainer->>Explainer: Tạo narration draft qua loopback local
+      Explainer->>Explainer: Viết lời giảng nháp bằng mô hình trên máy
     end
-    Explainer->>Explainer: Tính worked examples, lập cảnh và phụ đề
-    Explainer-->>Operator: Review UI, nguồn, phép tính và QA chuẩn bị
-    Operator->>Reviewer: Gửi lesson và phép tính để duyệt
-    Reviewer-->>Operator: Duyệt riêng script và calculations
-    Operator->>Explainer: Render bằng Remotion sau approval
+    Explainer->>Explainer: Tính lời giải, lập cảnh và phụ đề
+    Explainer-->>Operator: Trang duyệt với nguồn, phép tính và kết quả kiểm tra
+    Operator->>Reviewer: Gửi bài học và phép tính để duyệt
+    Reviewer-->>Operator: Duyệt riêng lời giảng và phép tính
+    Operator->>Explainer: Dựng bằng Remotion sau khi được duyệt
     Explainer->>Render: Gửi dữ liệu tới khuôn hình BHT trên Remotion
     Render-->>Explainer: Video đã kết xuất
-    Explainer->>Explainer: FFprobe, full decode và kiểm tra phụ đề
-    Operator->>Reviewer: Xem hết video và xác nhận final review
-    Operator->>Explainer: Tạo export bundle có SHA-256
+    Explainer->>Explainer: Kiểm tra bằng FFprobe, giải mã toàn bộ, kiểm tra phụ đề
+    Operator->>Reviewer: Nhờ xem hết video và duyệt bản cuối
+    Operator->>Explainer: Đóng gói kèm mã băm SHA-256
     Explainer-->>Operator: Video và báo cáo kiểm tra
     Operator->>Reviewer: Gửi toàn bộ video để xác nhận bản cuối
   end
