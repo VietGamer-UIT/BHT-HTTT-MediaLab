@@ -591,9 +591,17 @@ def prepare_pipeline(
     script_review = lesson.get("script_review", {})
     script_status = script_review.get("status", "draft")
     voice_mode = lesson.get("voice_mode", "supplied_audio")
+    calculations_approved = (
+        not calculation_artifact["calculations"]
+        or lesson.get("calculation_review", {}).get("status") == "approved"
+    )
     qa_report = {
         "schema_version": "1.0",
-        "status": "prepared" if script_status == "approved" else "needs_review",
+        "status": (
+            "prepared"
+            if script_status == "approved" and calculations_approved
+            else "needs_review"
+        ),
         "checks": [
             {"name": "lesson_schema", "status": "passed"},
             {"name": "source_and_fact_references", "status": "passed"},
@@ -908,6 +916,15 @@ def run_render_qa(prepared: dict[str, Any]) -> dict[str, Any]:
     machine_failed = any(check["status"] == "failed" for check in checks)
     human_review = {
         "script_accuracy": "pending",
+        "calculation_accuracy": (
+            "not_applicable"
+            if not prepared["payload"].get("derived_calculations")
+            else (
+                "approved"
+                if lesson.get("calculation_review", {}).get("status") == "approved"
+                else "pending"
+            )
+        ),
         "technical_terms": "pending",
         "narration_listening": "pending" if info["audio_present"] else "not_applicable",
         "subtitle_sync_and_proofreading": "pending",

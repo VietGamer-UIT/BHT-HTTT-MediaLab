@@ -162,6 +162,11 @@ def test_network_calculation_requires_its_own_approval_before_render(tmp_path):
     prepared = pipeline.prepare_pipeline(
         path, tmp_path / "out.mp4", tmp_path / "artifacts", render_runtime="remotion"
     )
+    assert prepared["qa_report"]["status"] == "needs_review"
+    assert {
+        check["name"]: check["status"]
+        for check in prepared["qa_report"]["checks"]
+    }["calculation_human_approval"] == "needs_review"
     with pytest.raises(PermissionError, match="calculation_review.status"):
         pipeline.render_prepared(prepared)
     manifest = json.loads((tmp_path / "artifacts" / "manifest.json").read_text(encoding="utf-8"))
