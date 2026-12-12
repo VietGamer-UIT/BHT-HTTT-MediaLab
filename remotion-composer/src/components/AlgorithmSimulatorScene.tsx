@@ -86,7 +86,8 @@ export const AlgorithmSimulatorScene: React.FC<AlgorithmSimulatorSceneProps> = (
                     ))}
                   </div>
                   <div style={{ ...text, marginTop: 12 }}>
-                    Page faults: <b>{result?.page_faults}</b> · Hits: <b>{result?.hits}</b>
+                    Page faults: <b>{step?.faults_so_far ?? result?.page_faults}</b> · Hits: <b>{step?.hits_so_far ?? result?.hits}</b>
+                    {step?.evicted !== null && step?.evicted !== undefined ? <span> · Evicted: <b>{fmt(step.evicted)}</b></span> : null}
                   </div>
                   <div style={{ height: 8, background: "#E7EDF2", borderRadius: 8, marginTop: 8, overflow: "hidden" }}>
                     <div style={{

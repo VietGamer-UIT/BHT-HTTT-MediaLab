@@ -9,6 +9,7 @@ human aligns and reviews them against the final narration.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -880,6 +881,14 @@ def _decode_render(path: Path) -> None:
         raise RuntimeError("FFmpeg full-decode QA thất bại.")
 
 
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def run_render_qa(prepared: dict[str, Any]) -> dict[str, Any]:
     """Probe and fully decode the real output; this is machine QA, not human approval."""
     output = Path(prepared["output_path"])
@@ -983,6 +992,7 @@ def run_render_qa(prepared: dict[str, Any]) -> dict[str, Any]:
         "schema_version": "1.0",
         "status": "failed" if machine_failed else "needs_human_review",
         "output": str(output),
+        "output_sha256": _file_sha256(output),
         "media": info,
         "checks": checks,
         "human_review": human_review,

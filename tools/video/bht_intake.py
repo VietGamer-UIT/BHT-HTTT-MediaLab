@@ -180,14 +180,28 @@ def _local_ollama_url(url: str) -> str:
         raise ValueError("Ollama endpoint chỉ được dùng HTTP loopback; từ chối URL remote.")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("Ollama URL không được chứa credentials, query hoặc fragment.")
+    if parsed.path not in {"", "/"}:
+        raise ValueError("Ollama URL chỉ nhận origin loopback, không nhận path tuỳ ý.")
     return url.rstrip("/")
+
+
+class _NoRemoteRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow redirects: a loopback Ollama URL must stay loopback."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("Ollama loopback endpoint trả HTTP redirect; từ chối chuyển hướng.")
+
+
+def _open_ollama(request: urllib.request.Request, *, timeout: int):
+    opener = urllib.request.build_opener(_NoRemoteRedirect())
+    return opener.open(request, timeout=timeout)
 
 
 def _ollama_json(url: str, model: str, prompt: str) -> dict[str, Any]:
     base = _local_ollama_url(url)
     try:
         request = urllib.request.Request(base + "/api/tags", headers={"Accept": "application/json"})
-        with urllib.request.urlopen(request, timeout=5) as response:
+        with _open_ollama(request, timeout=5) as response:
             tags = json.loads(response.read().decode("utf-8"))
     except Exception as exc:
         raise RuntimeError("Ollama local unavailable: " + type(exc).__name__ + ": " + str(exc)) from exc
@@ -200,7 +214,7 @@ def _ollama_json(url: str, model: str, prompt: str) -> dict[str, Any]:
     request = urllib.request.Request(base + "/api/chat", data=body,
         headers={"Content-Type": "application/json", "Accept": "application/json"}, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=1200) as response:
+        with _open_ollama(request, timeout=1200) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except Exception as exc:
         raise RuntimeError("Ollama generation failed: " + type(exc).__name__ + ": " + str(exc)) from exc
@@ -267,17 +281,26 @@ def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
         refs = fact.get("source_ids", [])
         if any(ref not in allowed for ref in refs):
             raise ValueError("Local LLM tạo source_id không có trong intake.")
-        # The local model cannot self-certify external verification: intake sources
-        # are supplied by the user, not independent fact-checks.
+        # The local model cannot self-assign provenance. Only a verbatim claim
+        # found in one of its cited excerpts is user_supplied; every paraphrase or
+        # inference remains explicitly review-required, even when it cites a file.
         fact.pop("source_title", None)
         fact.pop("source_url", None)
         fact.pop("source_date", None)
-        if fact.get("provenance_type") == "verified_source":
-            fact["provenance_type"] = "user_supplied" if refs else "ai_inference"
-            if not refs:
-                fact["note"] = "Không có nguồn user-supplied; cần xác minh độc lập."
-        if fact.get("provenance_type") in {"ai_inference", "unverified"} and not fact.get("note"):
-            fact["note"] = "Nội dung suy luận; cần người duyệt xác minh."
+        claim = " ".join(str(fact.get("claim") or "").casefold().split())
+        cited_excerpts = [
+            " ".join(str(item.get("text") or "").casefold().split())
+            for item in intake.get("excerpts", [])
+            if item.get("source_id") in refs
+        ]
+        verbatim = bool(claim) and any(claim in excerpt for excerpt in cited_excerpts)
+        if verbatim:
+            fact["provenance_type"] = "user_supplied"
+        else:
+            fact["provenance_type"] = "ai_inference"
+            fact["note"] = (
+                "Lời diễn giải/suy luận do Ollama tạo; cần đối chiếu trực tiếp với tài liệu nguồn."
+            )
     jsonschema.validate(lesson, json.loads(SCHEMA.read_text(encoding="utf-8")))
     return lesson
 

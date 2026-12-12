@@ -274,7 +274,7 @@ def test_export_bundle_is_hashed_and_not_publishable_without_final_review(tmp_pa
         "calculations.json": {"calculations": []},
         "scene-plan.json": [],
         "captions.json": {"cues": []},
-        "qa-report.json": {"status": "needs_human_review", "media": {"duration_seconds": 15},
+        "qa-report.json": {"status": "needs_human_review", "output_sha256": hashlib.sha256(video.read_bytes()).hexdigest(), "media": {"duration_seconds": 15},
                            "checks": [{"name": name, "status": "passed"} for name in REQUIRED_MACHINE_QA_CHECKS]},
         "manifest.json": {"rendering": {"output_path": str(video)}},
     }
@@ -339,7 +339,8 @@ def test_local_llm_cannot_self_certify_user_documents(monkeypatch: pytest.Monkey
     }
     monkeypatch.setattr(intake_module, "_ollama_json", lambda *args, **kwargs: fake)
     lesson = draft_lesson_with_ollama(intake, model="qwen3:4b")
-    assert lesson["facts"][0]["provenance_type"] == "user_supplied"
+    assert lesson["facts"][0]["provenance_type"] == "ai_inference"
+    assert "đối chiếu trực tiếp" in lesson["facts"][0]["note"]
     assert "source_url" not in lesson["facts"][0]
     assert lesson["script_review"]["status"] == "draft"
     assert lesson["voice_mode"] == "local_piper"
@@ -359,7 +360,7 @@ def test_export_bundle_ready_only_for_matching_final_review_hashes(tmp_path: Pat
         "calculations.json": {"calculations": []},
         "scene-plan.json": [],
         "captions.json": {"cues": []},
-        "qa-report.json": {"status": "needs_human_review", "media": {"duration_seconds": 15},
+        "qa-report.json": {"status": "needs_human_review", "output_sha256": hashlib.sha256(video.read_bytes()).hexdigest(), "media": {"duration_seconds": 15},
                            "checks": [{"name": name, "status": "passed"} for name in REQUIRED_MACHINE_QA_CHECKS]},
         "manifest.json": {"rendering": {"output_path": str(video)}},
     }
@@ -382,6 +383,25 @@ def test_export_bundle_ready_only_for_matching_final_review_hashes(tmp_path: Pat
                                  thumbnail_path=thumbnail)
     assert stale["bundle"]["ready_for_publication"] is False
     assert stale["bundle"]["human_final_review"] == "stale"
+
+
+def test_export_bundle_rejects_video_changed_after_machine_qa(tmp_path: Path) -> None:
+    root = tmp_path / "artifacts"
+    root.mkdir()
+    video = tmp_path / "render.mp4"
+    video.write_bytes(b"rendered and checked")
+    (root / "qa-report.json").write_text(json.dumps({
+        "status": "needs_human_review",
+        "output_sha256": hashlib.sha256(video.read_bytes()).hexdigest(),
+        "media": {"duration_seconds": 10},
+        "checks": [{"name": name, "status": "passed"} for name in REQUIRED_MACHINE_QA_CHECKS],
+    }), encoding="utf-8")
+    (root / "manifest.json").write_text(json.dumps({
+        "rendering": {"output_path": str(video)},
+    }), encoding="utf-8")
+    video.write_bytes(b"modified after QA")
+    with pytest.raises(ValueError, match="SHA-256"):
+        create_export_bundle(root, video)
 
 
 def test_export_bundle_rejects_failed_machine_qa(tmp_path: Path) -> None:

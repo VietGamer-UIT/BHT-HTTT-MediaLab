@@ -78,6 +78,8 @@ def create_export_bundle(
     if not video.is_file() or video.stat().st_size <= 0:
         raise FileNotFoundError("MP4 đầu ra không tồn tại hoặc rỗng: " + str(video))
     qa = _read_json(root / "qa-report.json")
+    if qa.get("output_sha256") != _sha256(video):
+        raise ValueError("MP4 hiện tại không khớp SHA-256 của machine QA; cần render/QA lại.")
     checks = qa.get("checks", [])
     if not isinstance(checks, list):
         raise ValueError("Machine QA checks phải là danh sách.")
@@ -89,6 +91,16 @@ def create_export_bundle(
         raise ValueError("Machine QA thiếu các check bắt buộc: " + ", ".join(missing_checks))
     if qa.get("status") not in {"passed", "needs_human_review"} or failures:
         raise ValueError("Không đóng gói MP4 có machine QA failed: " + ", ".join(failures))
+    manifest = _read_json(root / "manifest.json")
+    recorded_output = manifest.get("rendering", {}).get("output_path")
+    if not recorded_output:
+        raise ValueError("Manifest thiếu rendering.output_path đã được QA.")
+    recorded_path = Path(recorded_output)
+    if not recorded_path.is_absolute():
+        recorded_path = root / recorded_path
+    if recorded_path.resolve() != video:
+        raise ValueError("MP4 yêu cầu export không trùng output_path trong manifest đã QA.")
+
     lesson = _read_json(root / "lesson.json")
     duration = float(qa.get("media", {}).get("duration_seconds", 0) or 0)
     target = Path(export_dir).resolve() if export_dir else root / "export"
