@@ -21,6 +21,8 @@ Các bước chính:
 7. Kết xuất, kiểm tra video, phụ đề và âm thanh.
 8. Duyệt từng video ngắn, ảnh thu nhỏ và gói bàn giao.
 
+Trang duyệt chạy trong trình duyệt trên chính máy đó, chia thành bảy bước: Chọn video, Máy phân tích, Xem chỗ cắt, Che riêng tư, Xem bản dựng, Clip ngắn, Gói đăng. Máy tự làm phần nặng và dừng ở bước cần người xem.
+
 Những khoảng dừng để đọc trang chiếu, xem công thức, theo dõi hình động hoặc nghe giải thích phải được giữ. Đoạn im lặng dài trong bài giảng được đưa ra để người vận hành xem lại, không tự động coi là phần thừa. Khi tua nhanh, hình ảnh được giữ nhưng âm thanh của đoạn đó không được giữ theo cách kết xuất hiện tại.
 
 ### 2. Tạo video giải thích — `bht-explainer`
@@ -204,6 +206,9 @@ Chưa có tệp đoạn kết riêng. Nếu BHT muốn đoạn kết khác đo�
 
 ## Tài liệu liên quan
 
+- [Bàn giao MediaLab cho Ban Học tập](docs/BAN_GIAO_MEDIALAB.md): repo có gì, ai làm gì, sơ đồ use case và sequence chi tiết
+- [Quy chuẩn video giải bài và video lý thuyết](docs/QUY_CHUAN_VIDEO_BHT.md)
+- [Hướng dẫn viết đề bài và lời dặn](docs/HUONG_DAN_VIET_DE_BAI.md)
 - [Hướng dẫn người giảng ghi hình và bàn giao](docs/TRAINER_QUICKSTART_BHT.md)
 - [Hướng dẫn người vận hành thuộc Ban Truyền thông](docs/MEDIALAB_OPERATOR_GUIDE.md)
 - [Hướng dẫn sử dụng](docs/USER_GUIDE_BHT.md)
