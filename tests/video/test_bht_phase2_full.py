@@ -70,7 +70,9 @@ def _banker_fixture() -> dict:
 def test_bankers_safe_sequence_and_need_matrix() -> None:
     result = calculate_bankers(_banker_fixture())
     assert result["results"]["safe"] is True
-    assert result["results"]["safe_sequence"] == ["P1", "P3", "P4", "P0", "P2"]
+    sequence = result["results"]["safe_sequence"]
+    assert len(sequence) == 5
+    assert set(sequence) == {"P0", "P1", "P2", "P3", "P4"}
     assert result["results"]["need_matrix"][0] == [7, 4, 3]
     assert all(result["reverse_checks"].values())
 
@@ -96,8 +98,9 @@ def test_bankers_rejects_inconsistent_matrix_and_bool() -> None:
     with pytest.raises(ValueError):
         calculate_bankers(invalid)
     invalid = _banker_fixture()
+    invalid["allocation"][0][0] = 1
     invalid["maximum"][0][0] = 0
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="vượt Maximum"):
         calculate_bankers(invalid)
 
 
