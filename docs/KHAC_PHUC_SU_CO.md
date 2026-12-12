@@ -39,8 +39,8 @@ Tài liệu này dành cho thành viên sử dụng BHT MediaLab trên Windows 1
 
 ## Video/ảnh bị bỏ qua hoặc ghép sai thứ tự
 
-- Ở bước Nhận file, xem danh sách file bị bỏ qua và lý do. File hỏng hoặc định dạng không đọc được cần xuất lại từ thiết bị quay.
-- Nếu thứ tự theo thời gian quay không đúng, đánh số đầu tên của tất cả file hoặc sửa thứ tự ngay trong trang Nhận file.
+- Ở bước Chọn video, xem danh sách file bị bỏ qua và lý do. File hỏng hoặc định dạng không đọc được cần xuất lại từ thiết bị quay.
+- Nếu thứ tự theo thời gian quay không đúng, đánh số đầu tên của tất cả file hoặc sửa thứ tự ngay trong trang Chọn video.
 - Video không có âm thanh có thể không phù hợp với bước phiên âm; không giả định công cụ sẽ tự khôi phục được track âm thanh bị thiếu.
 - Đường dẫn tiếng Việt, khoảng trắng và dấu ngoặc được hỗ trợ theo luồng gọi có đặt trong dấu ngoặc kép. Không đổi tên hoặc di chuyển thư mục nguồn giữa các bước đang chạy.
 

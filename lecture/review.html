@@ -2,40 +2,172 @@
 <html lang="vi">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>MediaLab · Duyệt video</title>
+<link rel="icon" href="/brand/logo.png">
 <style>
-:root{--bg:#f6f7f8;--card:#fff;--ink:#1a2027;--soft:#5b6672;--line:#d9dee3;--main:#0b5cad;--on:#fff;--warn:#8a4b00;--warnbg:#fff3df;--bad:#b3261e}
-@media(prefers-color-scheme:dark){:root{--bg:#12161a;--card:#1b2127;--ink:#e8ecef;--soft:#a3adb7;--line:#343d46;--main:#7db7f2;--on:#0b1720;--warn:#ffcf8a;--warnbg:#3a2c14;--bad:#ff9b92}}
+/* Màu lấy từ logo Ban Học tập: xanh chàm #2B3395, các sắc nhạt của nó và trắng. */
+:root{color-scheme:light dark;--brand:#2B3395;
+--bg:light-dark(#ffffff,#0f1238);--card:light-dark(#ffffff,#151a47);--pale:light-dark(#eeeff8,#171b4a);
+--ink:light-dark(#181d4f,#eeeff8);--soft:light-dark(#4d5394,#b3b6dc);--line:light-dark(#cacce4,#2f3577);
+--main:light-dark(#2B3395,#cacce4);--mid:light-dark(#6469b1,#9599ca);--on:light-dark(#ffffff,#0f1238);
+--head:light-dark(#2B3395,#171b4a);--warn:light-dark(#2B3395,#eeeff8);--warnbg:light-dark(#eeeff8,#232870);--bad:light-dark(#a3261e,#ff9b92)}
+:root[data-ui=light]{color-scheme:light!important}:root[data-ui=dark]{color-scheme:dark!important}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
-header,main{max-width:1280px;margin:auto;padding:16px 20px}
-h1{font-size:20px;margin:0;overflow-wrap:anywhere}h2{font-size:22px;margin:0 0 4px}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.wrap,header .wrap,main{max-width:1240px;margin:0 auto;padding-inline:max(16px,3vw)}
+main{padding-block:8px 24px}
+h1{font-size:15px;font-weight:600;margin:0;overflow-wrap:anywhere;color:var(--soft)}
+h2{font-size:clamp(22px,2.6vw,30px);font-weight:800;letter-spacing:-.015em;line-height:1.15;margin:18px 0 6px}
+h3{font-size:18px;font-weight:700;margin:22px 0 6px}
 p{margin:4px 0 12px}.soft{color:var(--soft)}.num{font-variant-numeric:tabular-nums}
-ol{display:flex;flex-wrap:wrap;gap:6px 20px;list-style:none;margin:12px 0 0;padding:0;color:var(--soft);font-size:15px}
-ol li[aria-current]{color:var(--ink);font-weight:600;border-bottom:2px solid var(--main)}ol li.done::before{content:"✓ "}
+a{color:var(--main)}
+code{background:var(--pale);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--pale);border-radius:10px;padding:10px 12px;font-size:13px}
+
+/* đầu trang */
+.top{background:var(--head);color:#fff}
+.top .wrap{display:flex;align-items:center;gap:14px;padding-block:10px;flex-wrap:wrap}
+.org{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none;flex:none}
+.org img{height:34px;width:auto;display:block}
+.org .sep{width:1px;height:28px;background:#ffffff66}
+.org .name{display:grid;line-height:1.15;white-space:nowrap}
+.org b{font-size:20px;font-weight:800;letter-spacing:-.02em}
+.org small{font-size:12px;opacity:.85;font-weight:500}
+.theme{display:inline-flex;align-items:center;gap:8px;margin-left:auto;font-size:13px;white-space:nowrap}
+.seg{display:inline-flex;border:1.5px solid #ffffff55;border-radius:10px;overflow:hidden;position:relative;isolation:isolate}
+.seg button{all:unset;cursor:pointer;color:#fff;min-height:30px;font-size:13px;padding:3px 10px;position:relative;z-index:1;transition:color .25s;white-space:nowrap;display:inline-flex;align-items:center}
+.seg button[aria-pressed=true]{color:#2B3395}
+.seg .knob{position:absolute;top:0;bottom:0;left:0;width:0;background:#fff;border-radius:8px;transition:left .35s cubic-bezier(.3,.8,.2,1),width .35s cubic-bezier(.3,.8,.2,1)}
+.seg button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+.job{padding-block:14px 0}
+@media(max-width:560px){.theme>span:first-child{display:none}.org small{display:none}}
+
+/* thanh bước */
+ol#steps{display:flex;gap:0;list-style:none;margin:10px 0 0;padding:0;counter-reset:s;overflow-x:auto}
+ol#steps li{flex:1 1 0;min-width:104px;counter-increment:s;padding:10px 8px 8px 0;box-shadow:inset 0 3px 0 var(--line);background:linear-gradient(var(--main),var(--main)) 0 0/0% 3px no-repeat;color:var(--soft);font-weight:600;font-size:14px;white-space:nowrap;transition:background-size .6s cubic-bezier(.3,.8,.2,1),color .3s}
+ol#steps li::before{content:counter(s);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;font-size:12px;margin-right:7px;vertical-align:1px}
+ol#steps li.done,ol#steps li[aria-current]{background-size:100% 3px}
+ol#steps li.done{color:var(--main)}
+ol#steps li.done::before{content:"✓";background:var(--main);color:var(--on);border-color:var(--main)}
+ol#steps li[aria-current]{color:var(--ink)}
+ol#steps li[aria-current]::before{background:var(--pale);color:var(--main);border-color:var(--main)}
+@media(max-width:700px){ol#steps li{min-width:0;font-size:0;padding-right:4px}ol#steps li::before{font-size:12px;margin:0}ol#steps li[aria-current]{font-size:13px;flex:0 0 auto;padding-right:12px}ol#steps li[aria-current]::before{margin-right:6px}}
+
+/* nút và ô nhập */
 button,input,textarea,select{font:inherit;color:inherit}
-button{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:6px 12px;cursor:pointer}
-button:hover{border-color:var(--main)}button.main{background:var(--main);color:var(--on);border-color:var(--main);font-weight:600;padding:9px 18px}
-button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--main);outline-offset:2px}
-input[type=text],input:not([type]),textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
-input.t{width:96px}input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(--main);flex:none;margin:3px 0}
-label.row{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
-.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+button{border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:6px 14px;min-height:38px;cursor:pointer;font-weight:600;color:var(--main)}
+button:hover{border-color:var(--main)}
+button.main{background:var(--main);color:var(--on);border-color:var(--main);font-weight:700;padding:10px 22px;min-height:46px;border-radius:12px}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--mid);outline-offset:2px}
+input[type=text],input:not([type]),textarea,select{width:100%;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px}
+select{width:auto;max-width:100%}
+input.t{width:96px}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--brand);flex:none;margin:2px 0}
+input[type=range]{accent-color:var(--brand)}
+label.row{display:flex;gap:12px;align-items:flex-start;margin:10px 0;cursor:pointer}
+label.row>span{font-weight:500}label.row .soft{font-weight:400}
+details>summary{cursor:pointer;color:var(--main);font-weight:600;min-height:32px}
+
+/* bố cục */
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
 @media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}.stick{position:static!important}}
-.stick{position:sticky;top:12px}video,.frame{width:100%;background:#000;border-radius:6px;display:block}
-.list{border-top:1px solid var(--line)}.item{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start}
-.item.off{opacity:.65}.grow{flex:1;min-width:0}.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:12px 0}
-.note{background:var(--warnbg);color:var(--warn);padding:10px 14px;border-radius:6px;margin:12px 0}.err{color:var(--bad);white-space:pre-wrap}
+.stick{position:sticky;top:12px}
+video,.frame{width:100%;background:#000;border-radius:12px;display:block}
+.list{border-top:1px solid var(--line)}
+.item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:flex-start;flex-wrap:wrap}
+.item.off{opacity:.6}.grow{flex:1;min-width:min(100%,220px)}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:12px 0}
+.note{background:var(--warnbg);color:var(--warn);padding:10px 14px;border-radius:10px;border-left:4px solid var(--main);margin:12px 0}
+.err{color:var(--bad);white-space:pre-wrap}
 .frame{position:relative;overflow:hidden;cursor:crosshair;touch-action:none;user-select:none}.frame img{width:100%;display:block;pointer-events:none}
-.box{position:absolute;border:2px solid #ffb000;background:#111c;pointer-events:none}.box.off{border-style:dashed;background:none}.box.sel{border-color:#4db5ff}
-.crops{display:flex;gap:4px;flex-wrap:wrap}.crop{width:92px;height:56px;overflow:hidden;position:relative;border-radius:4px;background:#000;padding:0;border:0}.crop img{position:absolute;max-width:none}
-footer{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 0;margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.field{margin:14px 0}.field>label{display:block;font-weight:600;margin-bottom:4px}.clips{display:flex;gap:12px;flex-wrap:wrap}.clips video{width:180px}
+.box{position:absolute;border:2px solid #ffffff;background:#111c;pointer-events:none}.box.off{border-style:dashed;background:none}.box.sel{border-color:#9599ca}
+.crops{display:flex;gap:6px;flex-wrap:wrap}.crop{width:92px;height:56px;min-height:0;overflow:hidden;position:relative;border-radius:6px;background:#000;padding:0;border:0}.crop img{position:absolute;max-width:none}
+.field{margin:16px 0}.field>label{display:block;font-weight:700;margin-bottom:4px}
+.clips{display:flex;gap:12px;flex-wrap:wrap}.clips video{width:180px}
+
+/* thanh nút cuối mỗi bước */
+footer{position:sticky;bottom:0;z-index:2;background:var(--bg);border-top:1px solid var(--line);padding:12px 0;margin-top:24px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+
+/* đang chạy */
+.run{border:1.5px solid var(--line);border-radius:16px;padding:18px 20px;margin-top:14px;background:var(--pale)}
+.run .pct{font-size:40px;font-weight:800;letter-spacing:-.02em;color:var(--main);line-height:1}
+.meter{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0 10px;position:relative}
+.meter i{display:block;height:100%;width:0;background:var(--main);border-radius:99px;transition:width .5s ease}
+.meter.loose i{width:34%;animation:slide 1.4s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-110%)}100%{transform:translateX(310%)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.meter.loose i{width:100%;opacity:.5}}
+
+/* chân trang */
+.credit{background:var(--pale);border-top:1px solid var(--line);margin-top:28px;font-size:14px}
+.credit .wrap{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,1.1fr) minmax(0,1.1fr);gap:20px 44px;padding-block:24px;align-items:start}
+@media(max-width:900px){.credit .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.credit .brand{grid-column:1/-1}}
+@media(max-width:600px){.credit .wrap{grid-template-columns:minmax(0,1fr)}}
+.credit h4{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);white-space:nowrap}
+.credit .brand{display:grid;gap:8px;justify-items:start}
+.credit img{height:52px;width:auto;max-width:100%;display:block}
+.credit .pname{margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-.02em;color:var(--main);line-height:1.1}
+.credit .pdesc{font-size:14px;color:var(--soft);margin:0;line-height:1.45;max-width:30ch}
+.credit p{margin:0}
+.credit ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:2px}
+.credit ul.pair{grid-template-columns:repeat(2,minmax(0,max-content));column-gap:20px}
+.credit a{color:var(--main);font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:7px;min-height:30px;white-space:nowrap}
+.credit a svg{width:17px;height:17px;flex:none}
+.credit a:hover{text-decoration:underline;text-underline-offset:3px}
+.credit small{display:block;color:var(--soft);font-size:13px;line-height:1.4;margin:0 0 6px 24px}
 </style>
-<header><p class="soft" style="margin:0 0 4px;font-size:13px;letter-spacing:.08em;text-transform:uppercase">MediaLab · Ban Học tập HTTT</p><h1 id="title"></h1><ol id="steps"></ol></header>
+<header class="top">
+ <div class="wrap">
+  <span class="org">
+   <img src="/brand/logo.png" alt="Ban Học tập Khoa Hệ thống Thông tin" onerror="this.hidden=true;this.nextElementSibling.hidden=true">
+   <span class="sep" aria-hidden="true"></span>
+   <span class="name"><b>MediaLab</b><small>Công cụ làm video · Một sản phẩm của Ban Học tập Khoa HTTT</small></span>
+  </span>
+  <span class="theme"><span>Giao diện</span><span class="seg" role="group" aria-label="Giao diện sáng, tối hoặc theo hệ thống" id="theme"><i class="knob" aria-hidden="true"></i><button type="button" data-t="light" aria-pressed="false">Sáng</button><button type="button" data-t="dark" aria-pressed="false">Tối</button><button type="button" data-t="system" aria-pressed="true">Hệ thống</button></span></span>
+ </div>
+</header>
+<div class="wrap job"><h1 id="title"></h1><ol id="steps" aria-label="Các bước"></ol></div>
 <main id="app"></main>
+<div class="credit" role="contentinfo">
+ <div class="wrap">
+  <div class="brand">
+   <img src="/brand/logo.png" alt="Ban Học tập Khoa Hệ thống Thông tin" onerror="this.hidden=true">
+   <div><p class="pname">MediaLab</p><p class="pdesc">Công cụ làm video của Ban Học tập Khoa Hệ thống Thông tin</p></div>
+  </div>
+  <div>
+   <h4>Người thực hiện</h4>
+   <p>Đoàn Hoàng Việt (Việt Gamer)</p>
+   <ul class="pair">
+    <li><a href="https://viet-gamer.vercel.app" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18" fill="none" stroke="currentColor" stroke-width="2"/></svg>Portfolio</a></li>
+    <li><a href="https://www.linkedin.com/in/vietgamervg" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" fill="currentColor"/><path d="M7 10v7M7 7v.01M11 17v-7m0 3.5c0-2 1.2-3.5 3-3.5s3 1.2 3 3.5V17" fill="none" stroke="var(--pale)" stroke-width="2.2" stroke-linecap="round"/></svg>LinkedIn</a></li>
+    <li><a href="https://github.com/VietGamer-UIT" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.6 1 1.6 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>GitHub</a></li>
+    <li><a href="https://www.facebook.com/VietGamerVG" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M13.2 21v-6.8h2.3l.4-2.7h-2.7V9.8c0-.8.3-1.3 1.4-1.3h1.4V6.1a18 18 0 0 0-2.1-.1c-2.1 0-3.5 1.3-3.5 3.6v1.9H8.1v2.7h2.3V21" fill="var(--pale)"/></svg>Facebook</a></li>
+    <li style="grid-column:1/-1"><a href="mailto:skyvdygaming@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 6.5 12 13l8.5-6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>skyvdygaming@gmail.com</a></li>
+   </ul>
+  </div>
+  <div>
+   <h4>Nguồn</h4>
+   <ul>
+    <li><a href="https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.6 1 1.6 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>BHT-HTTT-MediaLab</a><small>Mã nguồn của MediaLab trên GitHub.</small></li>
+    <li><a href="https://github.com/calesthio/OpenMontage" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.6 1 1.6 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>OpenMontage</a><small>Dự án mã nguồn mở làm video bằng AI. MediaLab phát triển tiếp từ đây, giấy phép AGPL-3.0.</small></li>
+   </ul>
+  </div>
+ </div>
+</div>
 <script>
-const NAMES={ingest:"Nhận file",analyze:"Phân tích",cuts:"Duyệt cắt",privacy:"Che riêng tư",render:"Xem bản full",clips:"Chọn clip",package:"Gói đăng"};
+/* Sáng, tối hoặc theo hệ thống. Lưu lựa chọn trong trình duyệt. */
+{const root=document.documentElement,seg=document.getElementById("theme");
+ const knob=()=>{const b=seg.querySelector("[aria-pressed=true]"),k=seg.querySelector(".knob");if(b&&k){k.style.left=b.offsetLeft+"px";k.style.width=b.offsetWidth+"px"}};
+ const set=t=>{t=t==="light"||t==="dark"?t:"system";
+  if(t==="system"){delete root.dataset.ui;root.style.removeProperty("color-scheme")}else{root.dataset.ui=t;root.style.setProperty("color-scheme",t,"important")}
+  seg.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===t)));knob();
+  try{localStorage.setItem("medialab-theme",t)}catch(e){}};
+ let saved="system";try{saved=localStorage.getItem("medialab-theme")||"system"}catch(e){}
+ set(saved);addEventListener("resize",knob);seg.onclick=e=>{const b=e.target.closest("button");if(b)set(b.dataset.t)}}
+
+const NAMES={ingest:"Chọn video",analyze:"Máy phân tích",cuts:"Xem chỗ cắt",privacy:"Che riêng tư",render:"Xem bản dựng",clips:"Clip ngắn",package:"Gói đăng"};
 const $=id=>document.getElementById(id),app=$("app");
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==="style")Object.assign(e.style,v);else if(k in e&&k!=="list")e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(k=>k!=null&&k!==false));return e};
 const clock=s=>{s=Math.max(0,s);const a=Math.floor(s/3600),b=Math.floor(s/60)%60,c=(s%60).toFixed(1).replace(/\.0$/,"").padStart(s%1>=.05&&(s%60).toFixed(1).slice(-1)!=="0"?4:2,"0");return a?`${a}:${String(b).padStart(2,"0")}:${c}`:`${b}:${c}`};
@@ -55,25 +187,32 @@ const timeInput=(value,set,label)=>h("input",{className:"t num",value:clock(valu
 
 async function refresh(){
   try{S=await api("/api/state")}catch(e){fail(Error("Mất kết nối. Cửa sổ lệnh còn mở không?"));return}
-  $("title").textContent=(S.source.origin||S.source.path).split(/[\\/]/).pop();document.title="MediaLab · Duyệt: "+S.slug;
+  $("title").textContent="Đang làm: "+(S.source.origin||S.source.path).split(/[\\/]/).pop();
   $("steps").replaceChildren(...S.stages.map(s=>h("li",{className:s.status==="completed"?"done":"",...(s.name===S.current?{"aria-current":"step"}:{})},NAMES[s.name]||s.name)));
   const key=S.busy?"busy":S.error?"error":S.current||"done";
   if(key!==shown){shown=key;const me=++version;app.replaceChildren(h("p",{className:"soft"},"Đang tải…"));
-    try{const view=await (VIEWS[key]||VIEWS.error)();if(me===version)app.replaceChildren(...view);scrollTo(0,0)}catch(e){fail(e)}}
-  if(S.busy&&$("log"))$("log").textContent=S.log||"Đang chuẩn bị…";
+    try{const view=await (VIEWS[key]||VIEWS.error)();if(me===version)app.replaceChildren(...view.flat().filter(k=>k!=null&&k!==false));scrollTo(0,0)}catch(e){fail(e)}}
+  if(S.busy&&$("log"))showRun(S.log);
+  document.title=(S.busy&&runPct!=null?runPct+"% · ":"")+"MediaLab · "+(NAMES[S.current]||"Xong");
 }
 setInterval(()=>{if(!S||S.busy)refresh()},1500);
+let runPct=null;
+function showRun(line){const m=/(\d+)\s*\/\s*(\d+)/.exec(line||""),meter=$("meter"),pct=$("pct");
+ runPct=m&&+m[2]>0?Math.min(100,Math.round(+m[1]/+m[2]*100)):null;
+ $("log").textContent=line||"Đang chuẩn bị…";
+ if(meter){meter.classList.toggle("loose",runPct==null);meter.firstChild.style.width=runPct==null?"":runPct+"%"}
+ if(pct)pct.textContent=runPct==null?"":runPct+"%"}
 
 const VIEWS={
- busy:()=>[h("h2",{},`Đang chạy: ${NAMES[S.current]||""}`),h("p",{id:"log",className:"num","aria-live":"polite"}),h("p",{className:"soft"},"Có thể đóng trang này và quay lại sau. Nếu tắt cửa sổ lệnh, lần sau chạy lại lệnh cũ là làm tiếp từ chỗ đã xong.")],
- error:()=>[h("h2",{},"Bước này bị lỗi"),h("p",{className:"err"},S.error||""),h("button",{className:"main",async onclick(){try{await api("/api/retry",{});shown="";refresh()}catch(e){fail(e)}}},"Thử lại")],
+ busy:()=>[h("h2",{},`Máy đang làm: ${NAMES[S.current]||""}`),h("div",{className:"run"},h("div",{id:"pct",className:"pct num"}),h("div",{id:"meter",className:"meter loose",role:"progressbar","aria-label":"Tiến độ bước này"},h("i")),h("p",{id:"log",className:"num","aria-live":"polite",style:{margin:0}})),h("p",{className:"soft"},"Có thể đóng trang này rồi quay lại sau. Nếu lỡ tắt cửa sổ lệnh, chạy lại lệnh cũ là làm tiếp từ chỗ đã xong.")],
+ error:()=>[h("h2",{},"Bước này bị lỗi"),h("p",{className:"soft"},"Máy báo như sau. Sửa xong thì bấm Thử lại."),h("p",{className:"err"},S.error||""),h("button",{className:"main",async onclick(){try{await api("/api/retry",{});shown="";refresh()}catch(e){fail(e)}}},"Thử lại")],
   async done(){
    const r=await api("/api/data/report"),ready=Array.isArray(r.checks)&&r.checks.length>0&&r.checks.every(c=>c.ok)&&!(r.problems||[]).length;
-   return[h("h2",{},ready?"MediaLab đã tạo gói · QA máy đạt":"MediaLab đã tạo gói · cần kiểm tra thêm"),
+   return[h("h2",{},ready?"Đã tạo xong gói đăng":"Đã tạo gói đăng, còn vài chỗ cần xem"),
     h("p",{},"Thư mục: ",h("code",{},S.folder)),
-    h("p",{className:"soft"},"Gói gồm video, phụ đề, thumbnail, nội dung đăng, manifest và clip ngắn nếu đã chọn."),
+    h("p",{className:"soft"},"Gói gồm video, phụ đề, ảnh bìa, nội dung đăng kèm, tệp ghi thông tin và các clip ngắn đã chọn."),
     ...((r.problems||[]).map(p=>h("p",{className:"note"},p))),
-    h("p",{className:"note"},"Trạng thái này không thay thế việc xem hết video, kiểm tra phụ đề và xác nhận quyền sử dụng trước khi đăng."),
+    h("p",{className:"note"},"Máy kiểm tra xong không có nghĩa là đăng được ngay. Hãy xem hết video, đọc lại phụ đề và chắc chắn được phép đăng."),
     h("div",{className:"bar"},h("span",{},"Cần sửa lại:"),...["cuts","privacy","clips","package"].map(s=>h("button",{onclick:()=>reopen(s)},NAMES[s])))];
   },
 
@@ -83,13 +222,13 @@ const VIEWS={
   const set=()=>{later("options",d);updateOutputPreview&&updateOutputPreview()};set();
   const script=i.documents?.length?await api("/api/data/script"):{documents:[]};
   const scriptPanel=script.documents?.length?h("details",{className:"field"},
-    h("summary",{},`Đã đọc ${script.documents.length} tài liệu kịch bản`),
+    h("summary",{},`Đã đọc ${script.documents.length} tệp kịch bản`),
     ...script.documents.map(doc=>h("div",{className:"field"},
       h("strong",{},doc.name),
-      h("p",{className:"soft"},`${String(doc.format||"").toUpperCase()} · ${doc.words} từ · ${doc.characters} ký tự · ngữ cảnh tham chiếu cho biên tập và thuật ngữ`),
-      h("pre",{style:{whiteSpace:"pre-wrap",maxHeight:"360px",overflow:"auto",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px",padding:"10px"}},doc.text)
+      h("p",{className:"soft"},`${String(doc.format||"").toUpperCase()} · ${doc.words} từ · máy dùng để hiểu nội dung và viết đúng thuật ngữ`),
+      h("pre",{style:{maxHeight:"360px",overflow:"auto"}},doc.text)
     ))
-  ):h("p",{className:"soft"},"Không tìm thấy tài liệu kịch bản được hỗ trợ trong thư mục đầu vào.");
+  ):h("p",{className:"soft"},"Thư mục video không có tệp kịch bản (.docx, .pdf, .txt). Không sao, máy vẫn làm được.");
   const files=h("div",{className:"list"}),items=Object.fromEntries((i.items||[]).map(x=>[x.id,x]));
   if(i.items&&!d.order)d.order=i.items.map(x=>({id:x.id,enabled:x.include_by_default!==false}));
   const move=(n,by)=>{d.same_session_confirmed=false;const[o]=d.order.splice(n,1);d.order.splice(n+by,0,o);draw();set()};
@@ -97,7 +236,7 @@ const VIEWS={
     h("input",{type:"checkbox",checked:o.enabled,"aria-label":"Dùng "+x.name,onchange(e){o.enabled=e.target.checked;d.same_session_confirmed=false;draw();set()}}),
     h("img",{src:"/api/item/"+x.id,alt:"",loading:"lazy",style:{width:"128px",height:"72px",objectFit:"contain",background:"#000",borderRadius:"4px"}}),
     h("div",{className:"grow",style:{overflowWrap:"anywhere"}},`${n+1}. ${x.name}`,
-     h("div",{className:"soft num"},`${x.kind==="image"?"Ảnh, hiện ":""}${span(x.seconds)}${x.kind==="video"&&!x.sound?", KHÔNG CÓ AUDIO":""}${x.width&&x.height?", "+x.width+"×"+x.height:""}${x.video_codec?", "+x.video_codec:""}${x.frame_rate?", "+x.frame_rate+" fps":""}${x.audio_codec?", audio "+x.audio_codec:""}`),
+     h("div",{className:"soft num"},`${x.kind==="image"?"Ảnh, hiện ":""}${span(x.seconds)}${x.kind==="video"&&!x.sound?", không có tiếng":""}${x.width&&x.height?", "+x.width+"×"+x.height:""}${x.video_codec?", "+x.video_codec:""}${x.frame_rate?", "+x.frame_rate+" fps":""}${x.audio_codec?", tiếng "+x.audio_codec:""}`),
      h("div",{className:"soft num"},`${new Date(x.taken*1000).toLocaleString("vi-VN")} (${x.basis}) · ${x.orientation||"không rõ tỷ lệ"}`),
      h("div",{className:"soft"},x.classification_label||"Chưa phân loại"),
      x.role!=="source_candidate"&&h("p",{className:"note"},x.classification_reason)),
@@ -105,11 +244,11 @@ const VIEWS={
   draw();
   const videoSourceCount=(i.items||[]).filter(x=>x.kind==="video").length;
   const sessionConfirmation=videoSourceCount>1?h("div",{className:"field"},
-    h("label",{},"Xác nhận nhóm nguồn"),
-    h("p",{className:"soft"},"Khi ghép nhiều file, hãy xác nhận tất cả video đang chọn thuộc cùng một bài/chương (có thể do nhiều trainer quay nối tiếp) và thứ tự đã được kiểm tra. Không ghép các buổi học khác nhau vào cùng project."),
+    h("label",{},"Các video này là cùng một bài?"),
+    h("p",{className:"soft"},"Máy sẽ nối các video đang chọn thành một. Chỉ nối các phần của cùng một bài hoặc chương, kể cả khi nhiều người quay nối tiếp. Bài khác thì làm riêng."),
     h("label",{className:"row"},
      h("input",{type:"checkbox",checked:d.same_session_confirmed===true,onchange(e){d.same_session_confirmed=e.target.checked;set()}}),
-     h("span",{},"Tôi đã xác nhận nhóm video này thuộc cùng một bài/chương và thứ tự ghép là có chủ đích."))
+     h("span",{},"Đúng, các video này cùng một bài và thứ tự trên là đúng."))
     )
   :null;
   const selectedSilentVideos=()=>{
@@ -144,51 +283,51 @@ const VIEWS={
    const total=weights.portrait+weights.landscape+weights.square;
    const seconds=weights[selected==="vertical"?"portrait":selected];
    const reason=d.output_ratio==="auto"?(total>0
-    ?"Auto chọn "+labels[selected]+" vì nguồn "+(selected==="vertical"?"portrait":selected)+" chiếm "+seconds.toFixed(1)+"s/"+total.toFixed(1)+"s ("+Math.round(seconds/total*100)+"%) theo tổng thời lượng."
-    :"Không có thời lượng/tỷ lệ nguồn hợp lệ; dùng mặc định 16:9.")
-    :"Operator chọn thủ công tỷ lệ "+labels[selected]+".";
+    ?"Máy chọn "+labels[selected]+" vì video "+({vertical:"dọc",landscape:"ngang",square:"vuông"}[selected])+" chiếm "+Math.round(seconds/total*100)+"% thời lượng."
+    :"Không đọc được khung hình của video gốc nên dùng khung ngang 16:9.")
+    :"Bạn đã chọn khung "+labels[selected]+".";
    const first=enabled.find(x=>x.kind==="video")||enabled[0];
    const canvasPreview=h("div",{className:"frame",style:{aspectRatio:canvas.width+"/"+canvas.height,maxWidth:"360px",background:"#111",display:"flex",alignItems:"center",justifyContent:"center",margin:"8px 0",cursor:"default"}},
-    first&&h("img",{src:"/api/item/"+first.id,alt:"Preview nội dung nguồn trong canvas đầu ra",style:{width:"100%",height:"100%",objectFit:"contain"}}));
+    first&&h("img",{src:"/api/item/"+first.id,alt:"Hình gốc đặt trong khung video sẽ ra",style:{width:"100%",height:"100%",objectFit:"contain"}}));
    const notes=[];
-   if(seen.size>1)notes.push(h("p",{className:"note"},"Nguồn có nhiều tỷ lệ. Auto tính theo tổng thời lượng; các nguồn khác tỷ lệ sẽ được fit và padding, không crop."));
-   if(padded.length)notes.push(h("p",{className:"note"},padded.length+" nguồn cần padding/letterbox để vừa canvas. Xem preview và kiểm tra độ đọc của chữ, công thức, biểu đồ."));
+   if(seen.size>1)notes.push(h("p",{className:"note"},"Các video gốc có khung khác nhau. Máy chọn khung chiếm nhiều thời lượng nhất, video còn lại được thêm viền, không bị cắt."));
+   if(padded.length)notes.push(h("p",{className:"note"},padded.length+" video sẽ có viền để vừa khung. Xem chữ, công thức, biểu đồ còn đọc rõ không."));
    outputPreview.replaceChildren(
-    h("label",{},"Preview tỷ lệ đầu ra"),
-    h("p",{className:"soft num"},"Đầu ra dự kiến: "+labels[selected]+" · "+canvas.width+"×"+canvas.height),
+    h("label",{},"Khung hình sẽ ra"),
+    h("p",{className:"soft num"},labels[selected]+" · "+canvas.width+"×"+canvas.height),
     h("p",{className:"soft"},reason),
     canvasPreview,
-    h("p",{className:"soft"},"Ảnh được đặt trong canvas bằng chế độ contain; vùng trống là padding, không phải phần bị crop."),
+    h("p",{className:"soft"},"Hình gốc được đặt vừa trong khung. Phần trống là viền thêm vào, hình không bị cắt."),
     ...notes
    );
   };
 
   const logo=h("select",{style:box,"aria-label":"Vị trí logo",onchange(e){d.logo=e.target.value;set()}},...Object.entries({"":"Không chèn logo","top-center":"Logo chính giữa phía trên","top-right":"Logo ở góc phải trên","top-left":"Logo ở góc trái trên","bottom-right":"Logo ở góc phải dưới","bottom-left":"Logo ở góc trái dưới"}).map(([v,t])=>h("option",{value:v},t)));
   const brand=()=>{logo.value=d.logo};brand();updateOutputPreview();
-  return[h("h2",{},"Bạn cần video như thế nào?"),
-   pick("workflow","Workflow biên tập",[
-    ["talking_head","Talking-head / Presenter","Video có người dẫn; phân tích lời nói và khoảng lặng."],
-    ["lecture","Lecture / Slide-based","Ưu tiên giữ slide tĩnh, animation và thời gian đọc nội dung."],
-    ["clip_factory","Clip Factory","Giữ nguyên timeline nguồn; duyệt timestamp trước khi tạo clip ngắn."],
-    ["hybrid_event","Hybrid event","Ghép footage, ảnh và slide theo thứ tự đã duyệt."]
-   ],"Đây là preset workflow; bạn vẫn có thể chọn loại footage và tỷ lệ đầu ra bên dưới.",()=>{
+  return[h("h2",{},"Bạn cần video như thế nào?"),h("p",{className:"soft"},"Trả lời vài câu dưới đây rồi bấm Bắt đầu. Các bước sau máy làm và chờ bạn xem."),
+   pick("workflow","Đây là video kiểu gì?",[
+    ["talking_head","Có người nói trước máy quay","Máy nghe lời nói để tìm khoảng lặng và câu nói lại."],
+    ["lecture","Bài giảng có slide","Giữ đủ thời gian đọc slide và các hiệu ứng trên slide."],
+    ["clip_factory","Cắt clip ngắn","Giữ nguyên video gốc, chỉ chọn đoạn để làm clip ngắn."],
+    ["hybrid_event","Sự kiện nhiều nguồn","Ghép video, ảnh và slide theo thứ tự bạn sắp."]
+   ],"Chọn kiểu gần nhất. Bên dưới vẫn chỉnh được loại video và khung hình.",()=>{
     if(d.workflow==="talking_head"){d.type="talking_head";d.logo="top-center"}
     if(d.workflow==="lecture"){d.type="slides";d.logo=""}
     if(d.workflow==="hybrid_event"){d.type="hybrid";d.logo="top-center"}
     brand()
    }),
-   pick("type","Đây là loại video nào?",[["board","Sinh viên đứng trình bày trước bảng"],["paper","Sinh viên viết lời giải trên giấy"],["slides","Ghi màn hình / trình chiếu slide","Không có webcam vẫn xử lý được; ưu tiên giữ chữ và biểu đồ rõ nét."],["talking_head","Người dẫn / talking-head"],["hybrid","Footage sự kiện kết hợp nhiều nguồn"],["other","Video đời thường, hoạt động CLB hoặc loại khác"]],"",()=>{d.logo=d.type==="slides"?"":"top-center";brand()}),
-   pick("output_ratio","Tỷ lệ video đầu ra",[["auto","Tự nhận diện theo footage","Video dọc giữ dọc, video slide ngang giữ ngang."],["vertical","Dọc 9:16","TikTok, Reels, Shorts."],["landscape","Ngang 16:9","Bài giảng, YouTube và screen recording."],["square","Vuông 1:1","Bài đăng feed."]],"Logo được đặt trong safe zone phía trên; kiểm tra lại khi hình có nội dung sát mép."),
+   pick("type","Trong video có gì?",[["board","Sinh viên đứng trình bày trước bảng"],["paper","Sinh viên viết lời giải trên giấy"],["slides","Quay màn hình hoặc trình chiếu slide","Không có webcam vẫn làm được. Máy giữ chữ và biểu đồ rõ nét."],["talking_head","Người nói trước máy quay"],["hybrid","Video sự kiện từ nhiều nguồn"],["other","Video đời thường, hoạt động CLB hoặc loại khác"]],"",()=>{d.logo=d.type==="slides"?"":"top-center";brand()}),
+   pick("output_ratio","Khung hình video",[["auto","Để máy chọn theo video gốc","Video dọc giữ dọc, video slide ngang giữ ngang."],["vertical","Dọc 9:16","TikTok, Reels, Shorts."],["landscape","Ngang 16:9","Bài giảng, YouTube và video quay màn hình."],["square","Vuông 1:1","Bài đăng trên bảng tin Facebook, Instagram."]],"Logo nằm giữa phía trên, trong vùng an toàn. Xem lại nếu hình có chữ sát mép trên."),
    outputPreview,
-   pick("pace","Muốn cắt tới mức nào?",[["full","Giữ trọn nội dung","Chỉ bỏ khoảng lặng từ 4 giây. Đoạn nào có lời nói cũng giữ."],["tight","Cắt gọn","Bỏ cả khoảng lặng ngắn và các câu như “nghe rõ không”, “đợi mình xíu”."]],"Lúc im lặng mà đang viết thì máy tua nhanh, không cắt."),
-   h("div",{className:"field"},h("label",{},"Nhận diện Ban Học tập"),h("p",{className:"soft"},"Intro và outro chính thức luôn được thêm vào video. Logo góc video có thể chọn vị trí; slide mặc định không chèn thêm logo."),h("div",{className:"bar"},logo)),
+   pick("pace","Cắt tới mức nào?",[["full","Giữ trọn nội dung","Chỉ bỏ khoảng lặng từ 4 giây. Đoạn nào có lời nói cũng giữ."],["tight","Cắt gọn","Bỏ cả khoảng lặng ngắn và các câu như “nghe rõ không”, “đợi mình xíu”."]],"Lúc im lặng mà đang viết bảng thì máy tua nhanh, không cắt."),
+   h("div",{className:"field"},h("label",{},"Logo, intro và outro"),h("p",{className:"soft"},"Video luôn có intro và outro của Ban Học tập. Logo mặc định nằm giữa phía trên. Video slide mặc định không chèn thêm logo."),h("div",{className:"bar"},logo)),
    scriptPanel,
-   i.items&&(i.items.length>1||i.skipped.length>0)&&h("div",{},h("h3",{},"Nguồn media và thứ tự ghép"),h("p",{className:"soft"},"File nghi là bản export/clip đã xuất được tắt mặc định để tránh ghép lồng. Xem từng thumbnail, bật lại file nguồn bị nhận nhầm và kiểm tra thứ tự trước khi duyệt."),...i.skipped.map(x=>h("p",{className:"note"},"Bỏ qua "+x)),files),
+   i.items&&(i.items.length>1||i.skipped.length>0)&&h("div",{},h("h3",{},"Các tệp trong thư mục và thứ tự nối"),h("p",{className:"soft"},"Tệp trông như video đã xuất sẵn được bỏ chọn để không nối trùng. Xem ảnh nhỏ, chọn lại tệp bị bỏ nhầm và kiểm tra thứ tự."),...i.skipped.map(x=>h("p",{className:"note"},"Bỏ qua "+x)),files),
    sessionConfirmation,
-   d.workflow==="lecture"&&selectedSilentVideos().length>0&&h("p",{className:"note"},"Video bài giảng đang chọn không có audio: "+selectedSilentVideos().map(x=>x.name).join(", ")+". MediaLab không tự ghép audio rời; loại file hoặc khắc phục trước khi duyệt."),h("p",{className:"num"},`${span(i.duration)}, ${i.width}×${i.height}, ${(i.size_bytes/1e9).toFixed(2)} GB`),
-   h("div",{className:"field"},h("label",{},"Thuật ngữ và tên riêng trong buổi học"),h("p",{className:"soft"},"Glossary MediaLab giữ cách viết chuẩn cho thuật ngữ dựng phim và công nghệ. Bạn có thể thêm tên môn học, tên riêng hoặc thuật ngữ đặc thù; không cần nhập lại các từ phổ biến như B-roll, jump cut, source footage."),h("input",{type:"text",value:d.terms||"",maxLength:500,oninput(e){d.terms=e.target.value;set()}})),
-   h("h3",{},"Riêng tư"),h("label",{className:"row"},h("input",{type:"checkbox",checked:d.hide,onchange(e){d.hide=e.target.checked;set()}}),h("span",{},"Che người tham gia",h("br"),h("span",{className:"soft"},"Mặc định giữ nguyên khung hình. Bật để máy đề xuất ô che khuôn mặt và cho bạn vẽ thêm ô che tên."))),
-   h("h3",{},"Quyền đăng"),h("label",{className:"row"},h("input",{type:"checkbox",checked:d.consent,onchange(e){d.consent=e.target.checked;set()}}),h("span",{},"Người trình bày và những người có thể nhận diện trong video đã đồng ý cho đăng công khai.")),
+   d.workflow==="lecture"&&selectedSilentVideos().length>0&&h("p",{className:"note"},"Video bài giảng đang chọn không có tiếng: "+selectedSilentVideos().map(x=>x.name).join(", ")+". MediaLab không tự ghép tiếng từ tệp khác. Bỏ chọn tệp này hoặc sửa trước khi bắt đầu."),h("p",{className:"num"},`${span(i.duration)}, ${i.width}×${i.height}, ${(i.size_bytes/1e9).toFixed(2)} GB`),
+   h("div",{className:"field"},h("label",{},"Tên môn, tên riêng, thuật ngữ"),h("p",{className:"soft"},"Ghi các từ dễ nghe nhầm để phụ đề viết đúng, cách nhau bằng dấu phẩy. Ví dụ: Hệ điều hành, bộ nhớ ảo, Banker."),h("input",{type:"text",value:d.terms||"",maxLength:500,oninput(e){d.terms=e.target.value;set()}})),
+   h("h3",{},"Riêng tư"),h("label",{className:"row"},h("input",{type:"checkbox",checked:d.hide,onchange(e){d.hide=e.target.checked;set()}}),h("span",{},"Che mặt người tham gia",h("br"),h("span",{className:"soft"},"Bật khi video có người khác ngoài người trình bày. Máy đề xuất ô che mặt, bạn vẽ thêm ô che tên nếu cần."))),
+   h("h3",{},"Được phép đăng?"),h("label",{className:"row"},h("input",{type:"checkbox",checked:d.consent,onchange(e){d.consent=e.target.checked;set()}}),h("span",{},"Người trình bày và những người có thể nhận diện trong video đã đồng ý cho đăng công khai.")),
    foot("ingest","Bắt đầu phân tích")]},
 
  async cuts(){
@@ -207,7 +346,7 @@ const VIEWS={
     video.currentTime=nextKeep;
    }
   };
-  const head=h("p",{className:"num"}),list=h("div",{className:"list"});
+  const head=h("p",{className:"num note"}),list=h("div",{className:"list"});
   function sum(){
    const totalFrames=Math.floor(total*30);
    const rows=d.cuts.filter(c=>c.enabled&&Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.end>c.start)
@@ -234,29 +373,28 @@ const VIEWS={
    if(conflict){head.textContent="Có đoạn tua nhanh chồng lấn nhưng khác tốc độ. Hãy chỉnh lại mốc thời gian.";return}
    const outputFrames=segments.reduce((sum,s)=>sum+(s.mode==="cut"?0:s.mode==="fast"?Math.ceil((s.end-s.start)/s.speed):s.end-s.start),0);
    const shortened=(totalFrames-outputFrames)/30;
-   head.textContent="Rút ngắn "+span(shortened)+" trong "+span(totalFrames/30)+", còn "+span(outputFrames/30)+".";
+   head.textContent=shortened<.05?"Chưa bỏ đoạn nào. Video vẫn dài "+span(totalFrames/30)+".":"Video còn "+span(outputFrames/30)+", bớt "+span(shortened)+" so với bản gốc "+span(totalFrames/30)+".";
   }
   let kind="all",sel;
-  const KIND={silence:"Khoảng lặng",waiting:"Chờ, giải lao",technical:"Lỗi kỹ thuật",retake:"Câu có thể bị lặp",cta:"CTA có thể bị lặp",explanation:"Giải thích học thuật",section:"Chuyển phần",manual:"Tự thêm"};
+  const KIND={silence:"Khoảng lặng",waiting:"Chờ, giải lao",technical:"Lỗi kỹ thuật",retake:"Câu nói lại",cta:"Lời kêu gọi theo dõi bị lặp",explanation:"Phần giải thích",section:"Chuyển phần",manual:"Bạn tự thêm"};
   const PROPOSAL_ACTION={keep:"Giữ",cut_candidate:"Đề xuất cắt",shorten:"Rút ngắn",review:"Cần xem lại",preserve_animation:"Giữ chuyển động",preserve_explanation:"Giữ phần giải thích"};
-  const REVIEW_STATUS={pending:"Chờ duyệt",approved:"Đã duyệt",rejected:"Đã từ chối"};
-  const choices=[["keep","Giữ nguyên x1"],["cut","Cắt bỏ"],["fast:2","Tua nhanh x2"],["fast:4","Tua nhanh x4"],["fast:8","Tua nhanh x8"]];
+  const why=e=>typeof e!=="object"||e===null?String(e):Object.entries(e).map(([k,v])=>`${k.replace(/_/g," ")}: ${typeof v==="object"?JSON.stringify(v):v}`).join("\n");
+  const choices=[["keep","Giữ"],["cut","Bỏ"],["fast:2","Tua nhanh x2"],["fast:4","Tua nhanh x4"],["fast:8","Tua nhanh x8"]];
   function draw(){
    list.replaceChildren(...d.cuts.filter(c=>kind==="all"||(kind==="off"?!c.enabled:c.kind===kind)).map(c=>{
     const selected=c.action==="fast"?`fast:${c.speed||8}`:c.action||"cut";
     const row=h("div",{className:"item"+(c.enabled?"":" off")},
-     h("input",{type:"checkbox",checked:c.enabled,"aria-label":"Áp dụng xử lý cho đoạn này",onchange(e){c.enabled=e.target.checked;row.classList.toggle("off",!c.enabled);save()}}),
+     h("input",{type:"checkbox",checked:c.enabled,"aria-label":"Làm theo lựa chọn ở đoạn này",onchange(e){c.enabled=e.target.checked;row.classList.toggle("off",!c.enabled);save()}}),
      h("div",{className:"grow"},
       h("div",{},c.reason,h("span",{className:"soft num"},` (${span(c.end-c.start)})`),
        c.proposal_action&&h("span",{className:"soft num"},` · ${PROPOSAL_ACTION[c.proposal_action]||c.proposal_action}`),
-       c.confidence!==undefined&&h("span",{className:"soft num"},` · ${Math.round(c.confidence*100)}% · ${REVIEW_STATUS[c.review_status]||"Chờ duyệt"}`)),
+       ),
       c.text&&h("div",{className:"soft"},`“${c.text}”`),
-      c.evidence&&h("details",{className:"soft"},h("summary",{},"Bằng chứng phân tích"),h("pre",{},JSON.stringify(c.evidence,null,2))),
+      c.evidence&&h("details",{className:"soft"},h("summary",{},"Vì sao máy đề xuất"),h("pre",{},why(c.evidence))),
       h("div",{className:"bar",style:{margin:"4px 0 0"}},
        timeInput(c.start,v=>{c.start=v;save()},"Từ"),"đến",timeInput(c.end,v=>{c.end=v;save()},"Đến"),
        h("button",{onclick(){skip.checked=false;video.currentTime=Math.max(0,c.start-2);video.play()}},"Nghe đoạn này"),
        h("select",{
-        style:{padding:"6px",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px"},
         "aria-label":"Cách xử lý",
         onchange(e){
          const value=e.target.value;
@@ -275,12 +413,12 @@ const VIEWS={
    if(!list.children.length)list.append(h("p",{className:"soft"},"Không có đoạn nào."));
   }
   draw();sum();
-  return[h("h2",{},"Duyệt cách xử lý từng đoạn"),head,h("div",{className:"two"},
-   h("div",{className:"stick"},video,h("label",{className:"row"},skip,"Phát thử theo lựa chọn: bỏ qua đoạn cắt, tua nhanh theo tốc độ đã chọn"),
-    h("button",{onclick(){const a=video.currentTime;d.cuts.push({start:a,end:Math.min(total,a+10),kind:"manual",reason:"Tự thêm",text:"",enabled:true,action:"cut"});d.cuts.sort((x,y)=>x.start-y.start);kind=sel.value="manual";draw();save()}},"Thêm đoạn cắt 10 giây từ vị trí đang xem")),
+  return[h("h2",{},"Xem chỗ máy đề xuất cắt"),h("p",{className:"soft"},"Mỗi dòng là một đoạn máy định bỏ hoặc tua nhanh. Bỏ dấu tích nếu muốn giữ nguyên đoạn đó."),head,h("div",{className:"two"},
+   h("div",{className:"stick"},video,h("label",{className:"row"},skip,"Phát thử như bản sau khi cắt"),
+    h("button",{onclick(){const a=video.currentTime;d.cuts.push({start:a,end:Math.min(total,a+10),kind:"manual",reason:"Tự thêm",text:"",enabled:true,action:"cut"});d.cuts.sort((x,y)=>x.start-y.start);kind=sel.value="manual";draw();save()}},"Bỏ thêm 10 giây từ chỗ đang xem")),
    h("div",{},var_sel(),list)
-  ),foot("cuts","Duyệt danh sách xử lý",S.source.items&&h("button",{onclick:()=>reopen("ingest")},"Sửa thứ tự video"))];
-  function var_sel(){sel=h("select",{"aria-label":"Lọc",style:{padding:"6px",background:"var(--card)",border:"1px solid var(--line)",borderRadius:"6px"},onchange(e){kind=e.target.value;draw()}},...Object.entries({all:"Tất cả",...KIND,off:"Đang không áp dụng"}).map(([v,t])=>h("option",{value:v},t)));return h("div",{className:"bar"},sel)}
+  ),foot("cuts","Đồng ý chỗ cắt",S.source.items&&h("button",{onclick:()=>reopen("ingest")},"Sửa thứ tự video"))];
+  function var_sel(){sel=h("select",{"aria-label":"Lọc theo loại",onchange(e){kind=e.target.value;draw()}},...Object.entries({all:"Tất cả các đoạn",...KIND,off:"Đoạn đang giữ nguyên"}).map(([v,t])=>h("option",{value:v},t)));return h("div",{className:"bar"},sel)}
  },
  async privacy(){
   const d=await api("/api/data/masks"),total=S.source.duration,aspect=S.source.width/S.source.height;
@@ -312,11 +450,11 @@ const VIEWS={
 
  async render(){
   const r=await api("/api/data/report"),video=h("video",{src:"/media/final.mp4",controls:true});
-  return[h("h2",{},"Xem bản full"),h("p",{className:"num"},`${span(r.duration)} (gốc ${span(r.source_duration)}), ${r.resolution}, ${(r.size_bytes/1e6).toFixed(0)} MB`),
-   ...r.problems.map(p=>h("p",{className:"note"},p)),r.checks&&h("details",{open:true},h("summary",{},"Kết quả kiểm chứng"),...r.checks.filter(c=>c.ok).map(c=>h("p",{className:"soft"},"✓ "+c.text))),h("div",{className:"two"},h("div",{className:"stick"},video),
+  return[h("h2",{},"Xem bản dựng"),h("p",{className:"num"},`${span(r.duration)} (gốc ${span(r.source_duration)}), ${r.resolution}, ${(r.size_bytes/1e6).toFixed(0)} MB`),
+   ...r.problems.map(p=>h("p",{className:"note"},p)),r.checks&&h("details",{open:r.problems.length>0},h("summary",{},`Máy đã kiểm tra ${r.checks.filter(c=>c.ok).length} mục`+(r.problems.length?"":", không thấy lỗi")),...r.checks.filter(c=>c.ok).map(c=>h("p",{className:"soft"},"✓ "+c.text))),h("div",{className:"two"},h("div",{className:"stick"},video),
     r.hide&&h("div",{},h("h3",{style:{margin:"0"}},r.faces_visible.length?"Khuôn mặt còn nhìn thấy":"Không thấy khuôn mặt nào còn hở"),h("p",{className:"soft"},r.faces_visible.length?"Chỉ nên còn người trình bày. Bấm vào ảnh để xem đoạn đó.":"Máy có thể sót mặt nhỏ, mờ hoặc nghiêng, nên vẫn cần xem lại."),
      h("div",{className:"crops"},...r.faces_visible.flatMap(m=>m.previews.slice(0,6).map(t=>h("button",{className:"crop",title:clock(t),"aria-label":"Xem lúc "+clock(t),onclick(){video.currentTime=t;video.play()}},h("img",{loading:"lazy",alt:"",src:frame("final",t),style:{width:100/m.w+"%",height:100/m.h+"%",left:-m.x/m.w*100+"%",top:-m.y/m.h*100+"%"}}))))))),
-   foot("render","Bản full ổn",h("button",{onclick:()=>reopen("cuts")},"Sửa phần cắt"),S.source.items&&h("button",{onclick:()=>reopen("ingest")},"Sửa thứ tự video"),r.hide&&h("button",{onclick:()=>reopen("privacy")},"Sửa phần che"))]},
+   foot("render","Bản dựng ổn",h("button",{onclick:()=>reopen("cuts")},"Sửa phần cắt"),S.source.items&&h("button",{onclick:()=>reopen("ingest")},"Sửa thứ tự video"),r.hide&&h("button",{onclick:()=>reopen("privacy")},"Sửa phần che"))]},
 
  async clips(){
   const d=await api("/api/data/clips"),r=await api("/api/data/report"),video=h("video",{src:"/media/final.mp4",controls:true}),save=()=>later("clips",d),list=h("div",{className:"list"});let stop=null;
@@ -324,7 +462,7 @@ const VIEWS={
   function draw(){list.replaceChildren(...d.clips.map(c=>{const len=h("span",{className:"soft num"},span(c.end-c.start)),upd=()=>{len.textContent=span(Math.max(0,c.end-c.start));save()};
    return h("div",{className:"item"+(c.enabled?"":" off")},h("input",{type:"checkbox",checked:c.enabled,"aria-label":"Làm clip này",onchange(e){c.enabled=e.target.checked;draw();save()}}),h("div",{className:"grow"},h("input",{type:"text",value:c.title,maxLength:120,"aria-label":"Tiêu đề clip",oninput(e){c.title=e.target.value;save()}}),
     h("div",{className:"bar",style:{margin:"6px 0 0"}},timeInput(c.start,v=>{c.start=v;upd()},"Từ"),"đến",timeInput(c.end,v=>{c.end=v;upd()},"Đến"),len,h("button",{onclick(){video.currentTime=c.start;stop=c.end;video.play()}},"Xem"))))}));if(!d.clips.length)list.append(h("p",{className:"soft"},"Chưa có đề xuất. Tự thêm hoặc bỏ qua bước này."))}
-  draw();return[h("h2",{},"Clip ngắn cho TikTok"),h("p",{},"Mỗi clip nên dài 30–90 giây và tự hiểu được. Bạn có thể sửa tiêu đề, mốc đầu/cuối hoặc tự thêm clip từ vị trí đang xem."),h("p",{className:"note"},d.proposal_warning||"Đề xuất tự động dựa trên từ khóa và mạch timestamp, không phải hiểu ngữ nghĩa hoàn chỉnh. Hãy xem toàn bộ ngữ cảnh, công thức, lời giải và câu kết trước khi duyệt."),h("div",{className:"two"},h("div",{className:"stick"},video,h("div",{className:"bar"},h("button",{onclick(){const a=video.currentTime;d.clips.push({start:a,end:Math.min(r.duration,a+60),title:"Tiêu đề clip",enabled:true});draw();save()}},"Thêm clip 60 giây từ vị trí đang xem"))),list),
+  draw();return[h("h2",{},"Clip ngắn cho TikTok, Reels, Shorts"),h("p",{},"Mỗi clip nên dài 30–90 giây và tự hiểu được. Bạn có thể sửa tiêu đề, mốc đầu/cuối hoặc tự thêm clip từ vị trí đang xem."),h("p",{className:"note"},d.proposal_warning||"Máy chọn theo từ khóa và mốc thời gian, chưa hiểu hết nội dung. Xem cả đoạn, công thức, lời giải và câu kết trước khi duyệt."),h("div",{className:"two"},h("div",{className:"stick"},video,h("div",{className:"bar"},h("button",{onclick(){const a=video.currentTime;d.clips.push({start:a,end:Math.min(r.duration,a+60),title:"Tiêu đề clip",enabled:true});draw();save()}},"Thêm clip 60 giây từ vị trí đang xem"))),list),
    foot("clips","Dựng clip và gói đăng",h("button",{onclick:()=>reopen("cuts")},"Sửa phần cắt"))]},
 
  async package(){
@@ -333,18 +471,18 @@ const VIEWS={
   const aspect=(S.source.width||16)/(S.source.height||9);
   const thumb=h("div",{className:"frame",style:{aspectRatio:aspect,cursor:"default"}},h("img",{alt:"Frame thumbnail đã chọn",src:frame("final",d.thumbnail_time)}));
   const candidateButtons=h("div",{className:"crops"},...(d.thumbnail_candidates||[]).map((item,index)=>h("button",{className:"crop",title:item.fallback?"Frame dự phòng: "+(item.reason||"Cần duyệt"):("Điểm "+item.score+" · Chờ duyệt"),"aria-label":"Chọn cảnh thumbnail "+(index+1)+" lúc "+clock(item.time),onclick(){d.thumbnail_time=item.time;thumb.firstChild.src=frame("final",item.time);save()}},h("img",{alt:"",src:frame("final",item.time),style:{width:"100%",height:"100%",objectFit:"cover",left:"0",top:"0"}}))));
-  const candidateNote=h("p",{className:"soft"},(d.thumbnail_candidates||[]).some(item=>item.fallback)?"Không có frame vượt ngưỡng chất lượng; thumbnail dự phòng cần được duyệt thủ công.":"Thumbnail được xếp hạng theo chất lượng hình ảnh; điểm số không đồng nghĩa đã được duyệt.");
+  const candidateNote=h("p",{className:"soft"},(d.thumbnail_candidates||[]).some(item=>item.fallback)?"Không có khung hình nào đủ nét. Ảnh đang chọn chỉ là tạm, hãy chọn lại.":"Các cảnh xếp theo độ nét và độ sáng. Bạn vẫn nên tự chọn.");
   const chapters=h("textarea",{rows:Math.max(5,d.chapters.length+1),className:"num",value:d.chapters.map(x=>`${clock(x.time)} ${x.title}`).join("\n"),onchange(e){const rows=[];for(const line of e.target.value.split("\n").filter(x=>x.trim())){const m=line.trim().match(/^(\S+)\s+(.+)$/),t=m?parse(m[1]):NaN;if(isNaN(t)){fail(Error(`Dòng chapter chưa đúng: "${line}". Viết dạng 12:30 Tên phần.`));return}rows.push({time:t,title:m[2]})}ok();d.chapters=rows;save()}});
   return[h("h2",{},"Gói đăng"),h("div",{className:"two"},h("div",{},
     field("Tiêu đề",h("input",{type:"text",value:d.title,maxLength:100,oninput(e){d.title=e.target.value;save()}})),
     field("Mô tả",h("textarea",{rows:5,value:d.description,oninput(e){d.description=e.target.value;save()}})),
-    field("Chapter",chapters,"Mỗi dòng: mốc thời gian rồi tên phần. YouTube cần ít nhất 3 mốc, bắt đầu từ 0:00."),
+    field("Mục lục (chapter)",chapters,"Mỗi dòng: mốc thời gian rồi tên phần. YouTube cần ít nhất 3 mốc, bắt đầu từ 0:00."),
     field("Hashtag",h("input",{type:"text",value:d.hashtags.map(t=>"#"+t).join(" "),onchange(e){d.hashtags=e.target.value.split(/[\s,]+/).filter(Boolean);save()}}))),
-   h("div",{},field("Thumbnail · frame từ video",thumb,"MediaLab chọn cảnh có độ nét, tương phản và phơi sáng tốt. Ảnh được trích nguyên frame, không phủ panel chữ nhật hoặc tiêu đề."),
-    h("p",{className:"soft"},"Gợi ý cảnh khác (bấm để chọn):"),candidateButtons,candidateNote,
+   h("div",{},field("Ảnh bìa (lấy từ một khung hình trong video)",thumb,"Máy chọn khung hình nét, đủ sáng. Ảnh giữ nguyên, không chèn chữ."),
+    h("p",{className:"soft"},"Hoặc bấm chọn cảnh khác:"),candidateButtons,candidateNote,
     h("div",{className:"bar"},"Mốc thời gian",timeInput(d.thumbnail_time,v=>{d.thumbnail_time=v;thumb.firstChild.src=frame("final",v);save()},"Thời điểm thumbnail")),
-    field("Clip",h("div",{className:"clips"},...c.clips.filter(x=>x.enabled).map(x=>h("video",{src:`/media/${x.id}.mp4`,controls:true,preload:"metadata",title:x.title})))))),
-   foot("package","Duyệt và xuất gói đăng",h("button",{onclick:()=>reopen("clips")},"Sửa clip"))]}
+    field("Clip ngắn",h("div",{className:"clips"},...c.clips.filter(x=>x.enabled).map(x=>h("video",{src:`/media/${x.id}.mp4`,controls:true,preload:"metadata",title:x.title})))))),
+   foot("package","Xuất gói đăng",h("button",{onclick:()=>reopen("clips")},"Sửa clip"))]}
 };
 let sel;
 refresh();

@@ -102,8 +102,9 @@ def propose_clips(project: Project, count: int = 4) -> None:
         "proposal_method": method,
         "transcript_confidence_median": round(float(median_confidence), 3),
         "proposal_warning": (
-            "Đề xuất chỉ dựa trên từ khóa và tính liên tục theo timestamp, không hiểu ngữ nghĩa hoàn chỉnh. "
-            "Duyệt lại ngữ cảnh độc lập, câu mở đầu/kết luận, công thức và lời giải; transcript yếu thì tự chọn clip."
+            "Máy chọn clip theo từ khóa và mốc thời gian, chưa hiểu hết nội dung. "
+            "Xem mỗi clip có tự hiểu được không, đủ câu mở và câu kết, công thức và lời giải. "
+            "Phụ đề nghe sai nhiều thì nên tự chọn clip."
         ),
     })
 

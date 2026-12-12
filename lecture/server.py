@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from lecture.project import Project, ffmpeg, stages
 from lecture.stages import REVIEWED, advance, approve, clean, current
+from lib.branding import load_brand
 
 PAGE = Path(__file__).with_name("review.html")
 
@@ -59,6 +60,17 @@ def create_app(project: Project) -> FastAPI:
     @app.get("/", response_class=HTMLResponse)
     def page() -> str:
         return PAGE.read_text(encoding="utf-8")
+
+    @app.get("/brand/logo.png")
+    def logo() -> FileResponse:
+        # The page header shows the official BHT logo from the active brand profile.
+        try:
+            path = (load_brand() or {}).get("logo_path")
+        except Exception:
+            path = None
+        if not path or not Path(path).is_file():
+            raise HTTPException(404)
+        return FileResponse(path, headers={"Cache-Control": "max-age=3600"})
 
     @app.get("/api/state")
     def read_state() -> dict[str, Any]:

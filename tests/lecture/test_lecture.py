@@ -449,3 +449,8 @@ def test_review_page_is_local_and_only_edits_the_open_gate(recording):
     assert client.post("/api/approve/ingest", content="{}", headers={"content-type": "text/plain"}).status_code == 415
     assert client.post("/api/data/cuts", json={"cuts": []}).status_code == 409
     assert client.get("/media/..%2Fproject.json").status_code == 404
+    page = client.get("/")
+    assert page.status_code == 200 and "MediaLab" in page.text and 'src="/brand/logo.png"' in page.text
+    logo = client.get("/brand/logo.png")
+    assert logo.status_code == 200 and logo.content[:8] == b"\x89PNG\r\n\x1a\n"
+    assert client.get("/brand/logo.png", headers={"host": "evil.example"}).status_code == 403
