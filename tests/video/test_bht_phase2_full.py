@@ -18,6 +18,7 @@ from tools.video.bht_explainer_pipeline import (
 from tools.video.bht_export import create_export_bundle, REQUIRED_MACHINE_QA_CHECKS
 from tools.video.bht_intake import (
     _local_ollama_url,
+    _NoRemoteRedirect,
     build_intake_scaffold,
     collect_intake,
     draft_lesson_with_ollama,
@@ -197,7 +198,7 @@ def test_document_intake_preserves_source_and_locator(tmp_path: Path) -> None:
 def test_ollama_endpoint_is_loopback_only() -> None:
     assert _local_ollama_url("http://127.0.0.1:11434").endswith("11434")
     for value in ("https://127.0.0.1:11434", "http://example.com:11434",
-                  "http://127.0.0.1:11434?token=secret"):
+                  "http://127.0.0.1:11434?token=secret", "http://127.0.0.1:11434/redirect"):
         with pytest.raises(ValueError):
             _local_ollama_url(value)
 
@@ -303,6 +304,15 @@ def test_pptx_intake_records_slide_locator(tmp_path: Path) -> None:
     assert "Network delay example" in intake["excerpts"][0]["text"]
 
 
+def test_ollama_redirect_is_rejected_even_from_loopback() -> None:
+    import urllib.request
+
+    handler = _NoRemoteRedirect()
+    request = urllib.request.Request("http://127.0.0.1:11434/api/chat")
+    with pytest.raises(ValueError, match="redirect"):
+        handler.redirect_request(request, None, 302, "Found", {}, "https://example.com/api/chat")
+
+
 def test_local_llm_cannot_self_certify_user_documents(monkeypatch: pytest.MonkeyPatch) -> None:
     import tools.video.bht_intake as intake_module
 
@@ -321,6 +331,9 @@ def test_local_llm_cannot_self_certify_user_documents(monkeypatch: pytest.Monkey
             "id": "claim-1", "claim": "Một fact có nguồn đầu vào.",
             "provenance_type": "verified_source", "source_ids": [source_id],
             "source_title": "Fake source", "source_url": "https://fake.invalid/source",
+        }, {
+            "id": "claim-2", "claim": "Explain a simple network concept.",
+            "provenance_type": "ai_inference", "source_ids": [source_id],
         }],
         "worked_examples": [{
             "id": "banker-1", "type": "bankers",
@@ -341,6 +354,7 @@ def test_local_llm_cannot_self_certify_user_documents(monkeypatch: pytest.Monkey
     lesson = draft_lesson_with_ollama(intake, model="qwen3:4b")
     assert lesson["facts"][0]["provenance_type"] == "ai_inference"
     assert "đối chiếu trực tiếp" in lesson["facts"][0]["note"]
+    assert lesson["facts"][1]["provenance_type"] == "user_supplied"
     assert "source_url" not in lesson["facts"][0]
     assert lesson["script_review"]["status"] == "draft"
     assert lesson["voice_mode"] == "local_piper"
