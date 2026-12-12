@@ -393,6 +393,12 @@ def test_export_bundle_ready_only_for_matching_final_review_hashes(tmp_path: Pat
     assert result["bundle"]["status"] == "ready_for_manual_handoff"
 
     video.write_bytes(b"new render")
+    # A newly rendered file must first pass its own machine QA. Refresh the
+    # machine digest while deliberately retaining the old human-review hashes.
+    qa_path = root / "qa-report.json"
+    qa = json.loads(qa_path.read_text(encoding="utf-8"))
+    qa["output_sha256"] = digest(video)
+    qa_path.write_text(json.dumps(qa), encoding="utf-8")
     stale = create_export_bundle(root, video, export_dir=tmp_path / "stale-export",
                                  thumbnail_path=thumbnail)
     assert stale["bundle"]["ready_for_publication"] is False
