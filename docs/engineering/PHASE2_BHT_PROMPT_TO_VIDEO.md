@@ -4,7 +4,7 @@
 
 This phase adds a local-first authoring path on top of the existing BHT Explainer lesson schema and Remotion renderer. It does not replace the existing lecture-edit workflow. No file under lecture/ is changed by this feature.
 
-The pipeline does not upload documents, call hosted LLM/TTS APIs, install models, or publish videos. An Ollama model, WhisperX alignment model, Tesseract traineddata, Piper voice, or FFmpeg binary must already be installed locally. Local LLM output is always a draft. Human approval is required before rendering; a separate final review is required before an export bundle can be marked publication-ready.
+The pipeline does not upload documents, call hosted LLM/TTS APIs, install models, or publish videos. An Ollama model, WhisperX alignment model, Tesseract traineddata, Vietnamese Piper voice and FFmpeg binary must already be installed locally. Prompt intake defaults to the BHT brand profile's local Vietnamese Piper voice; it fails closed when that voice is absent. Use --voice-mode silent only when a no-narration video is intended. Local LLM output is always a draft. Human approval is required before rendering; a separate final review is required before an export bundle can be marked publication-ready.
 
 ## Prompt and document intake
 
@@ -26,9 +26,9 @@ The intake artifact records extracted text, source IDs, locators, clipping warni
 
 To ask an already-running Ollama instance to create a Vietnamese lesson draft:
 
-    python -m tools.video.bht_prompt_to_video --prompt "..." --input "D:\BHT\lesson.pdf" --use-ollama --ollama-model qwen3:4b --output "D:\BHT\output\lesson.mp4" --artifacts-dir "D:\BHT\output\artifacts"
+    python -m tools.video.bht_prompt_to_video --prompt "..." --input "D:\BHT\lesson.pdf" --use-ollama --ollama-model qwen3:4b --output "D:\BHT\output\lesson.mp4" --artifacts-dir "D:\BHT\output\artifacts" --voice-mode local_piper
 
-Only HTTP loopback endpoints (127.0.0.1, localhost or ::1) are accepted. The specified model must already appear in Ollama /api/tags. There is no ollama pull, remote endpoint, or cloud fallback. The generated lesson is validated against the BHT JSON schema and source IDs not supplied by intake are rejected. Inferred claims remain ai_inference with a review note; source claims are not automatically upgraded to verified facts.
+Only HTTP loopback endpoints (127.0.0.1, localhost or ::1) are accepted. The specified model must already appear in Ollama /api/tags. There is no ollama pull, remote endpoint, or cloud fallback. The generated lesson is validated against the BHT JSON schema and source IDs not supplied by intake are rejected. Generated narration defaults to the configured local Vietnamese Piper voice; choose --voice-mode silent only when narration is intentionally omitted. Inferred claims remain ai_inference with a review note; source claims are not automatically upgraded to verified facts.
 
 Without --use-ollama, the command creates a source-linked outline scaffold. That scaffold is intentionally not represented as complete narration; a human editor must improve it.
 
@@ -41,6 +41,8 @@ The lesson schema now accepts these deterministic types:
 - bankers: Need matrix, safety algorithm, safe sequence, and optional resource-request simulation. A request is granted only when it is within Need/Available and the resulting state remains safe.
 
 Algorithm results are computed in Python and passed unchanged to the BHT Remotion visualizer. The visualizer does not reimplement the algorithm. Inputs have bounded sizes and reject booleans, malformed dimensions and unsupported algorithms. Results are derived calculations, not externally verified facts; calculation approval remains a separate human gate.
+
+A no-narration deliverable can opt out explicitly with --voice-mode silent. Piper selection never falls back to English or a cloud TTS provider; install the configured vi_VN voice locally first.
 
 ## Subtitle alignment
 

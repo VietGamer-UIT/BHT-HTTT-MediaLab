@@ -172,6 +172,8 @@ def test_document_intake_preserves_source_and_locator(tmp_path: Path) -> None:
     assert lesson["script_review"]["status"] == "draft"
     assert lesson["target_duration_seconds"] >= 15
     assert lesson["facts"][0]["provenance_type"] == "user_supplied"
+    assert lesson["voice_mode"] == "local_piper"
+    assert build_intake_scaffold(intake, voice_mode="silent")["voice_mode"] == "silent"
     root = Path(__file__).resolve().parents[2]
     schema = json.loads((root / "schemas/artifacts/bht-lesson.schema.json").read_text(encoding="utf-8"))
     Draft202012Validator(schema).validate(lesson)
@@ -325,6 +327,7 @@ def test_local_llm_cannot_self_certify_user_documents(monkeypatch: pytest.Monkey
     assert lesson["facts"][0]["provenance_type"] == "user_supplied"
     assert "source_url" not in lesson["facts"][0]
     assert lesson["script_review"]["status"] == "draft"
+    assert lesson["voice_mode"] == "local_piper"
     assert lesson["calculation_review"]["status"] == "draft"
 
 

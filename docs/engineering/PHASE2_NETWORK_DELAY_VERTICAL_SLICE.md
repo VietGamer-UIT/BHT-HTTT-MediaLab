@@ -33,6 +33,8 @@ python -m tools.video.bht_explainer_pipeline examples/lessons/network-delay-rout
 
 Lệnh trên tạo artifact/SRT/render input; lesson mẫu ở trạng thái draft nên chưa render. Người có trách nhiệm phải kiểm tra, cập nhật hai review status sang `approved`, rồi chạy lại với `--render`.
 
-## Phạm vi chưa hoàn tất
+## Trạng thái hiện tại
 
-Lát cắt này chưa tạo prompt/document intake, chưa parse PDF/DOCX/PPTX, chưa thêm OCR, chưa sinh script/storyboard bằng local LLM, chưa có FIFO/OPT/LRU hoặc Banker simulator và chưa có forced subtitle alignment. Đây là accuracy engine + visualizer đầu tiên; các phần còn lại cần vertical slice riêng.
+Tài liệu này mô tả vertical slice Network Delay ban đầu, không còn là danh sách Phase 2 hiện hành. Các phần prompt/document intake, OCR opt-in, local Ollama draft, FIFO/OPT/LRU, Banker simulator, forced-alignment tùy điều kiện local, human review, export package và Windows synthetic render pilot đã được triển khai tiếp trong [tài liệu Phase 2 tổng thể](PHASE2_BHT_PROMPT_TO_VIDEO.md).
+
+Các giới hạn thực tế vẫn áp dụng: OCR/WhisperX/Piper/Ollama chỉ hoạt động khi dependency và model tương ứng đã được cài sẵn; cần BHT reviewer xác nhận nội dung, phép tính, giọng đọc, phụ đề và video thật trước khi phát hành. Tài liệu này được giữ lại làm mô tả riêng cho calculator/visualizer Network Delay.

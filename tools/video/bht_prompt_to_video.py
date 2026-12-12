@@ -33,6 +33,8 @@ def main() -> int:
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     parser.add_argument("--profile", choices=["vertical_9_16", "landscape_16_9", "square_1_1"],
                         default="vertical_9_16")
+    parser.add_argument("--voice-mode", choices=["local_piper", "silent"], default="local_piper",
+                        help="Default: BHT Vietnamese local Piper voice; choose silent to omit narration.")
     parser.add_argument("--output", type=Path, required=True,
                         help="Future MP4 target path; this command does not render.")
     parser.add_argument("--artifacts-dir", type=Path, required=True)
@@ -53,10 +55,12 @@ def main() -> int:
         if args.use_ollama:
             lesson = draft_lesson_with_ollama(
                 intake, model=args.ollama_model, base_url=args.ollama_url,
-                output_profile=args.profile,
+                output_profile=args.profile, voice_mode=args.voice_mode,
             )
         else:
-            lesson = build_intake_scaffold(intake, output_profile=args.profile)
+            lesson = build_intake_scaffold(
+                intake, output_profile=args.profile, voice_mode=args.voice_mode
+            )
         lesson_path = root / "lesson.json"
         lesson_path.write_text(
             json.dumps(lesson, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

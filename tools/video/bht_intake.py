@@ -216,16 +216,23 @@ def _ollama_json(url: str, model: str, prompt: str) -> dict[str, Any]:
     return result
 
 
+def _validate_voice_mode(voice_mode: str) -> str:
+    if voice_mode not in {"local_piper", "silent"}:
+        raise ValueError("voice_mode của prompt intake chỉ hỗ trợ local_piper hoặc silent.")
+    return voice_mode
+
+
 def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
                              base_url: str = "http://127.0.0.1:11434",
-                             output_profile: str = "vertical_9_16") -> dict[str, Any]:
+                             output_profile: str = "vertical_9_16",
+                             voice_mode: str = "local_piper") -> dict[str, Any]:
     allowed = {row["id"]: row for row in intake["sources"]}
     context = json.dumps(intake["excerpts"], ensure_ascii=False)
     prompt = (
         "Soạn bài giảng JSON bằng tiếng Việt cho sinh viên BHT HTTT. Chỉ dùng dữ liệu được cung cấp; "
         "không tạo URL/tên sách/tác giả/số liệu/trích dẫn. Fact đầu vào dùng user_supplied; mọi suy luận "
         "dùng ai_inference kèm note để người duyệt xác minh. Trả object gồm title,language=vi,audience,"
-        "learning_objectives,target_duration_seconds,output_profile,voice_mode=silent,"
+        "learning_objectives,target_duration_seconds,output_profile,voice_mode=local_piper,"
         "brand_profile=ban-hoc-tap-httt,sources,facts,glossary,sections,script_review={status:draft}. "
         "Mỗi section có id,label,narration,estimated_duration_seconds,fact_refs,source_refs,visual_cues. "
         "Cue type hợp lệ: title,step,diagram,chart,formula,worked_example,stat_card,vocabulary,recap,code,"
@@ -236,7 +243,7 @@ def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
     lesson = _ollama_json(base_url, model, prompt)
     lesson["language"] = "vi"
     lesson["output_profile"] = output_profile
-    lesson["voice_mode"] = "silent"
+    lesson["voice_mode"] = _validate_voice_mode(voice_mode)
     lesson["brand_profile"] = "ban-hoc-tap-httt"
     lesson["sources"] = list(allowed.values())
     lesson["script_review"] = {"status": "draft",
@@ -275,7 +282,8 @@ def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
     return lesson
 
 
-def build_intake_scaffold(intake: dict[str, Any], *, output_profile: str = "vertical_9_16") -> dict[str, Any]:
+def build_intake_scaffold(intake: dict[str, Any], *, output_profile: str = "vertical_9_16",
+                          voice_mode: str = "local_piper") -> dict[str, Any]:
     sections = []
     facts = []
     selected_excerpts = intake["excerpts"][:8]
@@ -297,7 +305,7 @@ def build_intake_scaffold(intake: dict[str, Any], *, output_profile: str = "vert
         "audience": "Sinh viên UIT; cần xác nhận trình độ đầu vào.",
         "learning_objectives": ["Biên tập và xác nhận mục tiêu học tập trước khi sản xuất."],
         "target_duration_seconds": max(15, min(120, section_duration * len(sections))),
-        "output_profile": output_profile, "voice_mode": "silent",
+        "output_profile": output_profile, "voice_mode": _validate_voice_mode(voice_mode),
         "brand_profile": "ban-hoc-tap-httt", "sources": intake["sources"],
         "facts": facts, "sections": sections,
         "script_review": {"status": "draft", "notes": "Scaffold trích dẫn, không phải script hoàn chỉnh."}}
