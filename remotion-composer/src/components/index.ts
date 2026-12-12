@@ -17,3 +17,6 @@ export type { ParticleType } from "./ParticleOverlay";
 export type { CameraMotion, AnimeSceneProps } from "./AnimeScene";
 export type { TerminalStep } from "./TerminalScene";
 export type { ScreenshotStep, Region, Point } from "./ScreenshotScene";
+
+export { NetworkDelayScene } from "./NetworkDelayScene";
+export type { NetworkDelaySceneProps } from "./NetworkDelayScene";

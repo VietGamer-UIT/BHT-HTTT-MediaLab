@@ -20,6 +20,8 @@ from typing import Any
 
 import jsonschema
 
+from tools.video.bht_accuracy import calculate_network_delay
+
 from lecture.job_manifest import new_manifest, safe_artifact_path, save_manifest
 from tools.video.bht_lesson import (
     PROFILE_DIMS,
@@ -202,6 +204,33 @@ def validate_lesson_contract(lesson: dict[str, Any]) -> dict[str, dict[str, Any]
                         f"{owner} loại chart phải tham chiếu chart id hợp lệ."
                     )
 
+    worked_example_index: dict[str, dict[str, Any]] = {}
+    for example in lesson.get("worked_examples", []):
+        example_id = example["id"]
+        if example_id in worked_example_index:
+            raise ValueError(f"Worked example id bị trùng: {example_id}")
+        check_fact_refs(
+            f"Worked example {example_id}", example.get("fact_refs", [])
+        )
+        check_source_refs(
+            f"Worked example {example_id}", example.get("source_refs", [])
+        )
+        worked_example_index[example_id] = calculate_network_delay(
+            example["inputs"],
+            example_id=example_id,
+            fact_refs=example.get("fact_refs", []),
+            source_refs=example.get("source_refs", []),
+        )
+
+    for section in lesson.get("sections", []):
+        for cue in section.get("visual_cues", []):
+            if cue["type"] == "network_delay":
+                example_id = cue.get("source_id")
+                if not example_id or example_id not in worked_example_index:
+                    raise ValueError(
+                        f"Visual cue worked example không tồn tại: {example_id!r}."
+                    )
+
     return sources
 
 
@@ -245,6 +274,12 @@ def build_scene_plan(
 
     facts = {item["id"]: item for item in lesson.get("facts", [])}
     charts = {item["id"]: item for item in lesson.get("charts", [])}
+    worked_examples = {
+        item["id"]: item for item in lesson.get("worked_examples", [])
+    }
+    calculations = {
+        item["id"]: item for item in payload.get("derived_calculations", [])
+    }
     scene_plan: list[dict[str, Any]] = []
     cut_index = 0
     previous_end = 0.0
@@ -264,12 +299,23 @@ def build_scene_plan(
             fact_refs = set(section.get("fact_refs", []))
             fact_refs.update(cue.get("fact_refs", []))
             chart_id = cue.get("source_id") if cue["type"] == "chart" else None
+            calculation_id = (
+                cue.get("source_id") if cue["type"] == "network_delay" else None
+            )
             if chart_id:
                 fact_refs.update(charts[chart_id].get("fact_refs", []))
+            if calculation_id:
+                fact_refs.update(
+                    worked_examples[calculation_id].get("fact_refs", [])
+                )
             refs = set(section.get("source_refs", []))
             refs.update(cue.get("source_refs", []))
             if chart_id:
                 refs.update(charts[chart_id].get("source_refs", []))
+            if calculation_id:
+                refs.update(
+                    worked_examples[calculation_id].get("source_refs", [])
+                )
 
             fact_provenance = []
             for fact_id in sorted(fact_refs):
@@ -319,8 +365,14 @@ def build_scene_plan(
                     "visual_purpose": cue["description"],
                     "visual_type": cue["type"],
                     "chart_id": chart_id,
+                    "calculation_id": calculation_id,
+                    "calculation_provenance": (
+                        calculations[calculation_id]["provenance_type"]
+                        if calculation_id
+                        else None
+                    ),
                     "asset_source_id": cue.get("source_id")
-                    if cue["type"] != "chart"
+                    if cue["type"] not in {"chart", "network_delay"}
                     else None,
                     "fact_refs": sorted(fact_refs),
                     "fact_provenance": fact_provenance,
@@ -507,6 +559,10 @@ def prepare_pipeline(
     )
     scenes = build_scene_plan(lesson, payload, sources)
     payload["scene_plan"] = scenes
+    calculation_artifact = {
+        "provenance_type": "derived_calculation",
+        "calculations": payload.get("derived_calculations", []),
+    }
 
     caption_artifact = {
         "language": "vi",
@@ -542,6 +598,23 @@ def prepare_pipeline(
             {"name": "lesson_schema", "status": "passed"},
             {"name": "source_and_fact_references", "status": "passed"},
             {"name": "chart_values_and_shape", "status": "passed"},
+            {
+                "name": "derived_calculations_recomputed",
+                "status": "passed" if calculation_artifact["calculations"] else "not_applicable",
+                "calculation_count": len(calculation_artifact["calculations"]),
+            },
+            {
+                "name": "calculation_human_approval",
+                "status": (
+                    "not_applicable"
+                    if not calculation_artifact["calculations"]
+                    else (
+                        "passed"
+                        if lesson.get("calculation_review", {}).get("status") == "approved"
+                        else "needs_review"
+                    )
+                ),
+            },
             {"name": "scene_plan_coverage", "status": "passed"},
             {"name": "subtitle_structure", "status": "passed", "cue_count": len(subtitle_cues)},
             {
@@ -555,6 +628,15 @@ def prepare_pipeline(
         ],
         "human_review": {
             "script_accuracy": "approved" if script_status == "approved" else "pending",
+            "calculation_accuracy": (
+                "not_applicable"
+                if not calculation_artifact["calculations"]
+                else (
+                    "approved"
+                    if lesson.get("calculation_review", {}).get("status") == "approved"
+                    else "pending"
+                )
+            ),
             "technical_terms": "pending",
             "narration_listening": "pending" if voice_mode != "silent" else "not_applicable",
             "subtitle_sync_and_proofreading": "pending",
@@ -589,6 +671,20 @@ def prepare_pipeline(
         "review_required_before_render": True,
         "reviewed_by": script_review.get("reviewed_by"),
         "reviewed_at": script_review.get("reviewed_at"),
+    }
+    calculation_review = lesson.get("calculation_review", {})
+    manifest["calculation_review"] = {
+        "status": calculation_review.get("status", "draft")
+        if calculation_artifact["calculations"]
+        else "not_applicable",
+        "reviewed_by": calculation_review.get("reviewed_by"),
+        "reviewed_at": calculation_review.get("reviewed_at"),
+        "review_required_before_render": bool(calculation_artifact["calculations"]),
+    }
+    manifest["calculations"] = {
+        "status": "prepared",
+        "count": len(calculation_artifact["calculations"]),
+        "path": "calculations.json",
     }
     narration_path = payload.get("audio_path")
     manifest["narration"] = {
@@ -643,6 +739,7 @@ def prepare_pipeline(
     for relative, data, kind in (
         ("lesson.json", lesson, "lesson_artifact"),
         ("sources.json", source_artifact, "source_provenance"),
+        ("calculations.json", calculation_artifact, "derived_calculations"),
         ("scene-plan.json", scenes, "scene_plan"),
         ("captions.json", caption_artifact, "captions"),
         ("render-input.json", payload, "render_payload"),
@@ -837,23 +934,36 @@ def render_prepared(prepared: dict[str, Any]) -> dict[str, Any]:
     manifest = prepared["manifest"]
     root = prepared["artifacts_dir"]
     approval = lesson.get("script_review", {}).get("status", "draft")
+    has_calculations = bool(prepared["payload"].get("derived_calculations"))
+    calculation_status = lesson.get("calculation_review", {}).get("status", "draft")
+    blockers = []
     if approval != "approved":
+        blockers.append("script_review.status phải là approved")
+    if has_calculations and calculation_status != "approved":
+        blockers.append("calculation_review.status phải là approved")
+    if blockers:
         manifest["status"] = "running"
         manifest["script"]["status"] = approval
+        if has_calculations:
+            manifest["calculation_review"]["status"] = calculation_status
         manifest["stages"]["render"] = {
             "status": "awaiting_human",
-            "reason": "script_review.status phải là approved trước khi render.",
+            "reason": "; ".join(blockers),
         }
+        blocked_checks = []
+        if approval != "approved":
+            blocked_checks.append({"name": "script_human_approval", "status": "blocked"})
+        if has_calculations and calculation_status != "approved":
+            blocked_checks.append(
+                {"name": "calculation_human_approval", "status": "blocked"}
+            )
         report = {
             **prepared["qa_report"],
-            "status": "awaiting_script_approval",
-            "checks": prepared["qa_report"]["checks"]
-            + [{"name": "script_human_approval", "status": "blocked"}],
+            "status": "awaiting_human_approval",
+            "checks": prepared["qa_report"]["checks"] + blocked_checks,
         }
         _persist(root, manifest, report)
-        raise PermissionError(
-            "Chưa render: script_review.status phải được người dùng đổi thành 'approved'."
-        )
+        raise PermissionError("Chưa render: " + "; ".join(blockers) + ".")
 
     try:
         from tools.video.video_compose import VideoCompose

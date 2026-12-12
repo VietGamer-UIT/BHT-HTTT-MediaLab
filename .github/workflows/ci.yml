@@ -58,7 +58,7 @@ jobs:
         run: make install-dev
 
       - name: Compile local Python modules
-        run: python -m compileall -q lecture lib/observability.py tools/video/bht_lesson.py tools/video/bht_explainer_pipeline.py
+        run: python -m compileall -q lecture lib/observability.py tools/video/bht_lesson.py tools/video/bht_explainer_pipeline.py tools/video/bht_accuracy.py
 
       - name: Validate YAML and JSON contracts
         run: |

@@ -317,7 +317,8 @@
                     "stat_card",
                     "vocabulary",
                     "recap",
-                    "code"
+                    "code",
+                    "network_delay"
                   ]
                 },
                 "description": {
@@ -627,6 +628,109 @@
       }
     },
     "script_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "approved",
+            "changes_requested"
+          ]
+        },
+        "reviewed_by": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "reviewed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        }
+      }
+    },
+    "worked_examples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "inputs"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "type": {
+            "const": "network_delay"
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "total_delay_ms",
+              "bitrate_mbps",
+              "distance_km",
+              "propagation_speed_m_s"
+            ],
+            "properties": {
+              "total_delay_ms": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "bitrate_mbps": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "distance_km": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "propagation_speed_m_s": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          },
+          "fact_refs": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "source_refs": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "calculation_review": {
       "type": "object",
       "additionalProperties": false,
       "required": [
