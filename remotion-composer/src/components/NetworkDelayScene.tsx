@@ -84,18 +84,18 @@ export const NetworkDelayScene: React.FC<NetworkDelaySceneProps> = (props) => {
 
         <div style={{ position: "relative", width: "100%", height: vertical ? "31%" : "38%", minHeight: Math.round(260 * unit), borderRadius: Math.round(24 * unit), background: "#FFFFFF", border: "2px solid #E4EAF0", overflow: "hidden" }}>
           <div style={{ position: "absolute", left: "18%", right: "18%", top: "49%", height: Math.max(7, Math.round(10 * unit)), background: "#DCE7EF", borderRadius: 999 }} />
-          <div style={{ position: "absolute", left: "18%", width: `\${Math.max(0, packetProgress * 64)}%`, top: "49%", height: Math.max(7, Math.round(10 * unit)), background: "#4CC2FF", borderRadius: 999 }} />
+          <div style={{ position: "absolute", left: "18%", width: `${Math.max(0, packetProgress * 64)}%`, top: "49%", height: Math.max(7, Math.round(10 * unit)), background: "#4CC2FF", borderRadius: 999 }} />
           <div style={{ position: "absolute", left: "4%", top: "30%", width: "18%", minWidth: 78, height: "38%", borderRadius: 18, background: "#0B1B33", color: "#FFFFFF", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 7, border: "3px solid #4CC2FF" }}>
             <div style={{ fontSize: Math.round(26 * unit), fontWeight: 800 }}>A</div>
             <div style={{ fontSize: small, fontWeight: 700 }}>Router</div>
           </div>
-          <div style={{ position: "absolute", right: "4%", top: "30%", width: "18%", minWidth: 78, height: "38%", borderRadius: 18, background: "#0B1B33", color: "#FFFFFF", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 7, border: `3px solid \${transmitting ? "#D9E8F2" : "#FFB84D"}` }}>
+          <div style={{ position: "absolute", right: "4%", top: "30%", width: "18%", minWidth: 78, height: "38%", borderRadius: 18, background: "#0B1B33", color: "#FFFFFF", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 7, border: `3px solid ${transmitting ? "#D9E8F2" : "#FFB84D"}` }}>
             <div style={{ fontSize: Math.round(26 * unit), fontWeight: 800 }}>B</div>
             <div style={{ fontSize: small, fontWeight: 700 }}>Router</div>
           </div>
-          <div style={{ position: "absolute", left: `\${packetLeft}%`, top: "49%", transform: "translate(-50%, -50%)", width: Math.round(30 * unit), height: Math.round(30 * unit), borderRadius: 7, background: "#FFB84D", border: "4px solid #0B1B33", boxShadow: "0 0 0 8px rgba(255,184,77,0.20)" }} />
+          <div style={{ position: "absolute", left: `${packetLeft}%`, top: "49%", transform: "translate(-50%, -50%)", width: Math.round(30 * unit), height: Math.round(30 * unit), borderRadius: 7, background: "#FFB84D", border: "4px solid #0B1B33", boxShadow: "0 0 0 8px rgba(255,184,77,0.20)" }} />
           <div style={{ position: "absolute", left: "25%", right: "25%", top: "12%", textAlign: "center", fontSize: body, color: transmitting ? "#0B1B33" : "#536174", fontWeight: 800 }}>
-            {transmitting ? `TRANSMISSION DELAY · \${fmt(props.transmissionDelayMs)} ms` : `PROPAGATION DELAY · \${fmt(props.propagationDelayMs)} ms`}
+            {transmitting ? `TRANSMISSION DELAY · ${fmt(props.transmissionDelayMs)} ms` : `PROPAGATION DELAY · ${fmt(props.propagationDelayMs)} ms`}
           </div>
           <div style={{ position: "absolute", left: "25%", right: "25%", bottom: "10%", textAlign: "center", fontSize: small, color: "#536174" }}>
             {transmitting ? "Đưa toàn bộ bit của packet lên đường truyền" : "Tín hiệu truyền qua khoảng cách giữa hai router"}
