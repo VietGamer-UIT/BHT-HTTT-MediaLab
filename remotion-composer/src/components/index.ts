@@ -20,3 +20,6 @@ export type { ScreenshotStep, Region, Point } from "./ScreenshotScene";
 
 export { NetworkDelayScene } from "./NetworkDelayScene";
 export type { NetworkDelaySceneProps } from "./NetworkDelayScene";
+
+export { AlgorithmSimulatorScene } from "./AlgorithmSimulatorScene";
+export type { AlgorithmSimulatorSceneProps } from "./AlgorithmSimulatorScene";

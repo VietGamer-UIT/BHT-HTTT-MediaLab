@@ -20,7 +20,7 @@ from typing import Any
 
 import jsonschema
 
-from tools.video.bht_accuracy import calculate_network_delay
+from tools.video.bht_algorithms import calculate_worked_example
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -302,6 +302,20 @@ def _cue_cut(
             "packetLengthKb": results["packet_length_kB"],
         }
 
+    if cue_type in {"paging", "bankers"}:
+        calculation = worked_example_lookup.get(str(source_id))
+        if calculation is None or calculation.get("type") != cue_type:
+            raise ValueError(
+                f"{cue_type} cue ở section {section['id']} phải tham chiếu worked example cùng loại."
+            )
+        return {
+            **base,
+            "type": "algorithm_simulator_scene",
+            "algorithmMode": cue_type,
+            "algorithmTitle": "FIFO · OPT · LRU" if cue_type == "paging" else "Banker's Algorithm",
+            "algorithmData": calculation,
+        }
+
     if source_id and str(source_id) in asset_lookup:
         asset = asset_lookup[str(source_id)]
         return {**base, "type": "image", "source": asset["id"], "title": description}
@@ -427,12 +441,7 @@ def build_render_inputs(
     facts = _fact_lookup(lesson)
     charts = {chart["id"]: chart for chart in lesson.get("charts", [])}
     worked_examples = {
-        item["id"]: calculate_network_delay(
-            item["inputs"],
-            example_id=item["id"],
-            fact_refs=item.get("fact_refs", []),
-            source_refs=item.get("source_refs", []),
-        )
+        item["id"]: calculate_worked_example(item)
         for item in lesson.get("worked_examples", [])
     }
 

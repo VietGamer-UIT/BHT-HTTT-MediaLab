@@ -318,7 +318,9 @@
                     "vocabulary",
                     "recap",
                     "code",
-                    "network_delay"
+                    "network_delay",
+                    "paging",
+                    "bankers"
                   ]
                 },
                 "description": {
@@ -675,59 +677,243 @@
           "type",
           "inputs"
         ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[a-zA-Z0-9_-]+$"
-          },
-          "type": {
-            "const": "network_delay"
-          },
-          "inputs": {
+        "oneOf": [
+          {
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "total_delay_ms",
-              "bitrate_mbps",
-              "distance_km",
-              "propagation_speed_m_s"
+              "id",
+              "type",
+              "inputs"
             ],
             "properties": {
-              "total_delay_ms": {
-                "type": "number",
-                "exclusiveMinimum": 0
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]+$"
               },
-              "bitrate_mbps": {
-                "type": "number",
-                "exclusiveMinimum": 0
+              "type": {
+                "const": "network_delay"
               },
-              "distance_km": {
-                "type": "number",
-                "exclusiveMinimum": 0
+              "inputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "total_delay_ms",
+                  "bitrate_mbps",
+                  "distance_km",
+                  "propagation_speed_m_s"
+                ],
+                "properties": {
+                  "total_delay_ms": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "bitrate_mbps": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "distance_km": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "propagation_speed_m_s": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                }
               },
-              "propagation_speed_m_s": {
-                "type": "number",
-                "exclusiveMinimum": 0
+              "fact_refs": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "source_refs": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
               }
             }
           },
-          "fact_refs": {
-            "type": "array",
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "minLength": 1
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "type",
+              "inputs"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]+$"
+              },
+              "type": {
+                "const": "paging"
+              },
+              "inputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reference_string",
+                  "frame_count"
+                ],
+                "properties": {
+                  "reference_string": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32
+                        }
+                      ]
+                    }
+                  },
+                  "frame_count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 32
+                  },
+                  "algorithms": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "FIFO",
+                        "OPT",
+                        "LRU"
+                      ]
+                    }
+                  }
+                }
+              },
+              "fact_refs": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "source_refs": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
             }
           },
-          "source_refs": {
-            "type": "array",
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "minLength": 1
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "type",
+              "inputs"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]+$"
+              },
+              "type": {
+                "const": "bankers"
+              },
+              "inputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "available",
+                  "allocation",
+                  "maximum"
+                ],
+                "properties": {
+                  "available": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "maxItems": 16
+                  },
+                  "allocation": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "items": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  "maximum": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "items": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  "request": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "process_index": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "fact_refs": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "source_refs": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
             }
           }
-        }
+        ]
       }
     },
     "calculation_review": {

@@ -1,0 +1,305 @@
+"""Local prompt/document intake with offline extraction and Ollama-only loopback generation."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+from typing import Any
+from xml.etree import ElementTree as ET
+
+import jsonschema
+from lecture.ingest import extract_script_text
+
+ROOT = Path(__file__).resolve().parents[2]
+SCHEMA = ROOT / "schemas" / "artifacts" / "bht-lesson.schema.json"
+MAX_CHARS = 120_000
+MAX_BYTES = 64 * 1024 * 1024
+
+
+def _source_id(path: Path) -> str:
+    return "doc-" + hashlib.sha256(str(path).casefold().encode("utf-8")).hexdigest()[:10]
+
+
+def _document_units(path: Path, text: str) -> list[dict[str, str]]:
+    if path.suffix.casefold() == ".pdf":
+        matches = list(re.finditer(r"(?m)^\[Trang (\d+)\]\s*$", text))
+        if matches:
+            result = []
+            for i, match in enumerate(matches):
+                end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+                value = text[match.end():end].strip()
+                if value:
+                    result.append({"locator": "page " + match.group(1), "text": value})
+            return result
+    if path.suffix.casefold() == ".pptx":
+        ns = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+        with zipfile.ZipFile(path) as archive:
+            names = sorted(
+                (n for n in archive.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
+                key=lambda n: int(re.search(r"slide(\d+)", n).group(1)),
+            )
+            if len(names) > 500:
+                raise ValueError("PPTX vượt quá 500 slides.")
+            total_uncompressed = 0
+            for name in names:
+                info = archive.getinfo(name)
+                total_uncompressed += info.file_size
+                if info.file_size > 8 * 1024 * 1024:
+                    raise ValueError("Slide XML vượt giới hạn 8 MiB.")
+                if info.compress_size and info.file_size / info.compress_size > 250:
+                    raise ValueError("Slide XML có tỷ lệ nén bất thường.")
+            if total_uncompressed > 256 * 1024 * 1024:
+                raise ValueError("Tổng XML slide vượt giới hạn giải nén 256 MiB.")
+            result = []
+            for name in names:
+                root = ET.fromstring(archive.read(name))
+                value = " ".join(node.text or "" for node in root.iter(ns + "t")).strip()
+                if value:
+                    number = re.search(r"slide(\d+)", name).group(1)
+                    result.append({"locator": "slide " + number, "text": value})
+            if result:
+                return result
+    return [{"locator": "document-level", "text": text}]
+
+
+def _ocr_local(path: Path) -> tuple[str | None, str]:
+    tesseract = shutil.which("tesseract")
+    if not tesseract:
+        return None, "Tesseract chưa cài; không tự tải OCR."
+    langs = subprocess.run([tesseract, "--list-langs"], capture_output=True, text=True,
+                           timeout=15, encoding="utf-8", errors="replace")
+    present = set(re.findall(r"(?m)^[a-z]{2,3}$", langs.stdout))
+    language = "+".join(item for item in ("vie", "eng") if item in present)
+    if not language:
+        return None, "Tesseract thiếu traineddata vie/eng."
+    if path.suffix.casefold() in {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}:
+        proc = subprocess.run([tesseract, str(path), "stdout", "-l", language, "--psm", "6"],
+                              capture_output=True, text=True, timeout=90, encoding="utf-8", errors="replace")
+        return (proc.stdout.strip() if proc.returncode == 0 else None), "tesseract:" + language
+    if path.suffix.casefold() != ".pdf":
+        return None, "OCR chỉ hỗ trợ PDF và ảnh."
+    pdftoppm = shutil.which("pdftoppm")
+    if not pdftoppm:
+        return None, "OCR PDF cần Poppler pdftoppm."
+    with tempfile.TemporaryDirectory(prefix="bht-ocr-") as temp:
+        prefix = Path(temp) / "page"
+        proc = subprocess.run([pdftoppm, "-f", "1", "-l", "10", "-r", "160", "-png", str(path), str(prefix)],
+                              capture_output=True, timeout=120)
+        if proc.returncode:
+            return None, "Poppler không render được PDF."
+        output = []
+        for index, image in enumerate(
+            sorted(Path(temp).glob("page-*.png"), key=lambda item: int(item.stem.rsplit("-", 1)[1])),
+            1,
+        ):
+            result = subprocess.run([tesseract, str(image), "stdout", "-l", language, "--psm", "6"],
+                                    capture_output=True, text=True, timeout=90, encoding="utf-8", errors="replace")
+            if result.returncode == 0 and result.stdout.strip():
+                output.append("[Trang " + str(index) + "]\n" + result.stdout.strip())
+        return ("\n\n".join(output) if output else None), "tesseract:" + language + "+poppler"
+
+
+def collect_intake(prompt: str = "", documents: list[Path] | None = None,
+                   *, enable_ocr: bool = False) -> dict[str, Any]:
+    prompt = str(prompt or "").strip()
+    if not prompt and not documents:
+        raise ValueError("Cần prompt hoặc ít nhất một tài liệu.")
+    sources: list[dict[str, Any]] = []
+    excerpts: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    if prompt:
+        sources.append({"id": "user-prompt", "title": "Đề bài do người dùng nhập",
+                        "kind": "other", "locator": "prompt"})
+        excerpts.append({"source_id": "user-prompt", "locator": "prompt", "text": prompt})
+    for raw_path in documents or []:
+        path = Path(raw_path).expanduser().resolve()
+        if not path.is_file():
+            raise FileNotFoundError("Không tìm thấy tài liệu: " + str(path))
+        if path.stat().st_size > MAX_BYTES:
+            raise ValueError(path.name + ": file vượt 64 MB.")
+        if path.suffix.casefold() in {".doc", ".ppt", ".xls", ".pages", ".key", ".indd"}:
+            raise ValueError(path.name + ": chuyển sang DOCX, PPTX, PDF hoặc TXT.")
+        source_id = _source_id(path)
+        extraction = "text_layer"
+        try:
+            extracted = extract_script_text(path)
+        except ValueError as exc:
+            extracted = ""
+            warnings.append(path.name + ": " + str(exc))
+        if enable_ocr and path.suffix.casefold() in {
+            ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"
+        }:
+            ocr_text, ocr_engine = _ocr_local(path)
+            if ocr_text:
+                extracted, extraction = ocr_text, ocr_engine
+                if path.suffix.casefold() == ".pdf":
+                    warnings.append(path.name + ": OCR xử lý tối đa 10 trang đầu.")
+            elif extracted.strip():
+                warnings.append(path.name + ": OCR không khả dụng; dùng text layer đã trích xuất.")
+            else:
+                warnings.append(path.name + ": " + ocr_engine)
+                continue
+        if not extracted.strip():
+            warnings.append(path.name + ": không có text layer hoặc OCR output.")
+            continue
+        units = _document_units(path, extracted)
+        sources.append({"id": source_id, "title": path.name, "kind": "user_document",
+                        "locator": "; ".join(item["locator"] for item in units[:12])})
+        for unit in units:
+            excerpts.append({"source_id": source_id, **unit, "extraction": extraction})
+    total = sum(len(row["text"]) for row in excerpts)
+    if total > MAX_CHARS:
+        remaining = MAX_CHARS
+        clipped = []
+        for row in excerpts:
+            if remaining <= 0:
+                break
+            value = row["text"][:remaining]
+            clipped.append({**row, "text": value, "truncated": len(value) < len(row["text"])})
+            remaining -= len(value)
+        excerpts = clipped
+        warnings.append("Nội dung đã được giới hạn ở 120.000 ký tự.")
+    if not excerpts:
+        raise ValueError("Không trích xuất được nội dung tài liệu.")
+    return {"schema_version": "1.0", "sources": sources, "excerpts": excerpts,
+            "warnings": warnings, "total_characters": sum(len(row["text"]) for row in excerpts),
+            "privacy": {"processing": "local_only", "raw_source_files_copied": False,
+                        "cloud_generation": False, "ocr_requested": enable_ocr}}
+
+
+def _local_ollama_url(url: str) -> str:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
+        raise ValueError("Ollama endpoint chỉ được dùng HTTP loopback; từ chối URL remote.")
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("Ollama URL không được chứa credentials, query hoặc fragment.")
+    return url.rstrip("/")
+
+
+def _ollama_json(url: str, model: str, prompt: str) -> dict[str, Any]:
+    base = _local_ollama_url(url)
+    try:
+        request = urllib.request.Request(base + "/api/tags", headers={"Accept": "application/json"})
+        with urllib.request.urlopen(request, timeout=5) as response:
+            tags = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        raise RuntimeError("Ollama local unavailable: " + type(exc).__name__ + ": " + str(exc)) from exc
+    installed = {row.get("name") for row in tags.get("models", [])}
+    if model not in installed:
+        raise RuntimeError("Model " + model + " chưa cài; không tự pull model.")
+    body = json.dumps({"model": model, "stream": False, "format": "json",
+                       "messages": [{"role": "user", "content": prompt}],
+                       "options": {"temperature": 0.1}}).encode("utf-8")
+    request = urllib.request.Request(base + "/api/chat", data=body,
+        headers={"Content-Type": "application/json", "Accept": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=1200) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        raise RuntimeError("Ollama generation failed: " + type(exc).__name__ + ": " + str(exc)) from exc
+    content = payload.get("message", {}).get("content", "")
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("Ollama không trả JSON content.")
+    content = content.strip()
+    fence = chr(96) * 3
+    content = re.sub(r"^\s*" + re.escape(fence) + r"(?:json)?\s*|\s*" + re.escape(fence) + r"\s*$", "", content, flags=re.I)
+    result = json.loads(content)
+    if not isinstance(result, dict):
+        raise ValueError("Lesson response phải là JSON object.")
+    return result
+
+
+def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
+                             base_url: str = "http://127.0.0.1:11434",
+                             output_profile: str = "vertical_9_16") -> dict[str, Any]:
+    allowed = {row["id"]: row for row in intake["sources"]}
+    context = json.dumps(intake["excerpts"], ensure_ascii=False)
+    prompt = (
+        "Soạn bài giảng JSON bằng tiếng Việt cho sinh viên BHT HTTT. Chỉ dùng dữ liệu được cung cấp; "
+        "không tạo URL/tên sách/tác giả/số liệu/trích dẫn. Fact đầu vào dùng user_supplied; mọi suy luận "
+        "dùng ai_inference kèm note để người duyệt xác minh. Trả object gồm title,language=vi,audience,"
+        "learning_objectives,target_duration_seconds,output_profile,voice_mode=silent,"
+        "brand_profile=ban-hoc-tap-httt,sources,facts,glossary,sections,script_review={status:draft}. "
+        "Mỗi section có id,label,narration,estimated_duration_seconds,fact_refs,source_refs,visual_cues. "
+        "Cue type hợp lệ: title,step,diagram,chart,formula,worked_example,stat_card,vocabulary,recap,code,"
+        "network_delay,paging,bankers. Chỉ tạo worked_examples nếu có đủ dữ kiện, không tự bịa dữ liệu. "
+        "Cấu trúc 3-8 section từ hook đến recap. Chỉ được dùng source IDs: "
+        + json.dumps(list(allowed.keys())) + "\nPROFILE=" + output_profile + "\nSOURCE_EXCERPTS=" + context
+    )
+    lesson = _ollama_json(base_url, model, prompt)
+    lesson["language"] = "vi"
+    lesson["output_profile"] = output_profile
+    lesson["voice_mode"] = "silent"
+    lesson["brand_profile"] = "ban-hoc-tap-httt"
+    lesson["sources"] = list(allowed.values())
+    lesson["script_review"] = {"status": "draft",
+        "notes": "Bản nháp local LLM; cần người duyệt học thuật kiểm tra."}
+    if lesson.get("worked_examples"):
+        # The model cannot approve its own calculations.
+        lesson["calculation_review"] = {
+            "status": "draft",
+            "notes": "Cần người duyệt xác nhận công thức, đơn vị và kết quả tính.",
+        }
+        for example in lesson["worked_examples"]:
+            if not example.get("fact_refs") and not example.get("source_refs"):
+                raise ValueError(
+                    "Worked example do local LLM tạo phải trace về ít nhất một fact/source đầu vào."
+                )
+    else:
+        lesson.pop("calculation_review", None)
+    if not isinstance(lesson.get("facts"), list) or not isinstance(lesson.get("sections"), list):
+        raise ValueError("Local LLM phải trả facts và sections dạng mảng.")
+    for fact in lesson["facts"]:
+        refs = fact.get("source_ids", [])
+        if any(ref not in allowed for ref in refs):
+            raise ValueError("Local LLM tạo source_id không có trong intake.")
+        # The local model cannot self-certify external verification: intake sources
+        # are supplied by the user, not independent fact-checks.
+        fact.pop("source_title", None)
+        fact.pop("source_url", None)
+        fact.pop("source_date", None)
+        if fact.get("provenance_type") == "verified_source":
+            fact["provenance_type"] = "user_supplied" if refs else "ai_inference"
+            if not refs:
+                fact["note"] = "Không có nguồn user-supplied; cần xác minh độc lập."
+        if fact.get("provenance_type") in {"ai_inference", "unverified"} and not fact.get("note"):
+            fact["note"] = "Nội dung suy luận; cần người duyệt xác minh."
+    jsonschema.validate(lesson, json.loads(SCHEMA.read_text(encoding="utf-8")))
+    return lesson
+
+
+def build_intake_scaffold(intake: dict[str, Any], *, output_profile: str = "vertical_9_16") -> dict[str, Any]:
+    sections = []
+    facts = []
+    selected_excerpts = intake["excerpts"][:8]
+    section_duration = max(8, min(15, 60 // max(1, len(selected_excerpts))))
+    for index, excerpt in enumerate(selected_excerpts, 1):
+        source = next(row for row in intake["sources"] if row["id"] == excerpt["source_id"])
+        sentence = re.split(r"(?<=[.!?])\s+", excerpt["text"].strip())[0][:700]
+        fact_id = "input-" + str(index)
+        facts.append({"id": fact_id, "claim": sentence or "Nội dung trích từ " + source["title"],
+                      "provenance_type": "user_supplied", "source_ids": [source["id"]]})
+        sections.append({"id": "section-" + str(index), "label": "Phần " + str(index),
+            "narration": "Tài liệu " + source["title"] + " nêu: " + sentence
+                + ". Cần biên tập thành lời giảng và duyệt trước khi sản xuất.",
+            "estimated_duration_seconds": section_duration, "fact_refs": [fact_id], "source_refs": [source["id"]],
+            "visual_cues": [{"type": "step",
+                "description": "Nội dung trích từ tài liệu nguồn; cần người soạn chọn cách minh họa.",
+                "fact_refs": [fact_id], "source_refs": [source["id"]]}]})
+    lesson = {"title": "Bản nháp bài giảng từ tài liệu đầu vào", "language": "vi",
+        "audience": "Sinh viên UIT; cần xác nhận trình độ đầu vào.",
+        "learning_objectives": ["Biên tập và xác nhận mục tiêu học tập trước khi sản xuất."],
+        "target_duration_seconds": max(15, min(120, section_duration * len(sections))),
+        "output_profile": output_profile, "voice_mode": "silent",
+        "brand_profile": "ban-hoc-tap-httt", "sources": intake["sources"],
+        "facts": facts, "sections": sections,
+        "script_review": {"status": "draft", "notes": "Scaffold trích dẫn, không phải script hoàn chỉnh."}}
+    jsonschema.validate(lesson, json.loads(SCHEMA.read_text(encoding="utf-8")))
+    return lesson

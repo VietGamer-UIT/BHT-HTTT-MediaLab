@@ -26,6 +26,7 @@ import { HeroTitle } from "./components/HeroTitle";
 import { AnimeScene } from "./components/AnimeScene";
 import type { CameraMotion } from "./components/AnimeScene";
 import { NetworkDelayScene } from "./components/NetworkDelayScene";
+import { AlgorithmSimulatorScene } from "./components/AlgorithmSimulatorScene";
 import { TerminalScene } from "./components/TerminalScene";
 import type { TerminalStep } from "./components/TerminalScene";
 import { ScreenshotScene } from "./components/ScreenshotScene";
@@ -270,6 +271,9 @@ interface Cut {
   packetLengthBytes?: number;
   packetLengthKb?: number;
   calculationId?: string;
+  algorithmMode?: "paging" | "bankers";
+  algorithmData?: Record<string, any>;
+  algorithmTitle?: string;
   // Terminal scene props (type: "terminal_scene")
   steps?: TerminalStep[];
   terminalTitle?: string;
@@ -701,6 +705,21 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
         packetLengthBits={cut.packetLengthBits as number}
         packetLengthBytes={cut.packetLengthBytes as number}
         packetLengthKb={cut.packetLengthKb as number}
+      />
+    );
+  }
+
+  if (
+    cut.type === "algorithm_simulator_scene" &&
+    (cut.algorithmMode === "paging" || cut.algorithmMode === "bankers") &&
+    cut.algorithmData &&
+    typeof cut.algorithmData === "object"
+  ) {
+    return maybeWrapWithBg(
+      <AlgorithmSimulatorScene
+        algorithmMode={cut.algorithmMode}
+        algorithmData={cut.algorithmData}
+        algorithmTitle={cut.algorithmTitle}
       />
     );
   }

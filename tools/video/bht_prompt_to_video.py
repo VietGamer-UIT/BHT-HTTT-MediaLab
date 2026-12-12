@@ -1,0 +1,86 @@
+"""Local prompt/document-to-lesson entry point for BHT Explainer.
+
+The command creates a draft and review artifacts only. It never renders,
+publishes, uploads, downloads a model, or approves content.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from tools.video.bht_explainer_pipeline import prepare_pipeline
+from tools.video.bht_intake import (
+    build_intake_scaffold,
+    collect_intake,
+    draft_lesson_with_ollama,
+)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Create a source-traceable local BHT Explainer draft from a prompt and documents."
+    )
+    parser.add_argument("--prompt", default="", help="User-supplied brief or problem statement.")
+    parser.add_argument("--input", action="append", type=Path, default=[],
+                        help="PDF/DOCX/PPTX/TXT etc.; may be repeated.")
+    parser.add_argument("--ocr", action="store_true",
+                        help="Use already-installed local Tesseract/Poppler when text extraction fails.")
+    parser.add_argument("--use-ollama", action="store_true",
+                        help="Draft narration with a model already installed in local Ollama.")
+    parser.add_argument("--ollama-model", default="qwen3:4b")
+    parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    parser.add_argument("--profile", choices=["vertical_9_16", "landscape_16_9", "square_1_1"],
+                        default="vertical_9_16")
+    parser.add_argument("--output", type=Path, required=True,
+                        help="Future MP4 target path; this command does not render.")
+    parser.add_argument("--artifacts-dir", type=Path, required=True)
+    parser.add_argument("--render-runtime", choices=["remotion"], default="remotion")
+    parser.add_argument("--require-forced-alignment", action="store_true",
+                        help="Fail preparation if offline WhisperX Vietnamese alignment is unavailable.")
+    args = parser.parse_args()
+
+    if not args.prompt.strip() and not args.input:
+        parser.error("Cần --prompt hoặc ít nhất một --input.")
+    root = args.artifacts_dir.expanduser().resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    try:
+        intake = collect_intake(args.prompt, args.input, enable_ocr=args.ocr)
+        (root / "intake.json").write_text(
+            json.dumps(intake, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        if args.use_ollama:
+            lesson = draft_lesson_with_ollama(
+                intake, model=args.ollama_model, base_url=args.ollama_url,
+                output_profile=args.profile,
+            )
+        else:
+            lesson = build_intake_scaffold(intake, output_profile=args.profile)
+        lesson_path = root / "lesson.json"
+        lesson_path.write_text(
+            json.dumps(lesson, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        prepared = prepare_pipeline(
+            lesson_path,
+            args.output.expanduser(),
+            root,
+            render_runtime=args.render_runtime,
+            require_forced_alignment=args.require_forced_alignment,
+        )
+        print("Intake:", root / "intake.json")
+        print("Lesson draft:", lesson_path)
+        print("Scene plan:", root / "scene-plan.json")
+        print("QA report:", root / "qa-report.json")
+        print("Review UI: python -m tools.video.bht_review_server --lesson", lesson_path,
+              "--artifacts-dir", root)
+        print("Render remains blocked until a human approves script and any calculations.")
+        print("The fallback scaffold is not final narration; verify every claim and source.")
+        return 0
+    except Exception as exc:
+        print("BHT prompt intake failed:", type(exc).__name__ + ":", str(exc), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
