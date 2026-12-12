@@ -20,6 +20,8 @@ from typing import Any
 
 import jsonschema
 
+from tools.video.bht_algorithms import calculate_worked_example
+
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = ROOT / "schemas" / "artifacts" / "bht-lesson.schema.json"
@@ -264,6 +266,7 @@ def _cue_cut(
     chart_lookup: dict[str, dict[str, Any]],
     fact_lookup: dict[str, dict[str, Any]],
     asset_lookup: dict[str, dict[str, Any]],
+    worked_example_lookup: dict[str, dict[str, Any]],
 ) -> dict[str, Any]:
     cue_type = cue["type"]
     description = cue["description"]
@@ -275,6 +278,43 @@ def _cue_cut(
         if chart is None:
             raise ValueError(f"Chart cue ở section {section['id']} phải tham chiếu chart id hợp lệ.")
         return {**base, **_chart_cut(chart, start, end)}
+
+    if cue_type == "network_delay":
+        calculation = worked_example_lookup.get(str(source_id))
+        if calculation is None or calculation.get("type", "network_delay") != "network_delay":
+            raise ValueError(
+                f"Network delay cue ở section {section['id']} phải tham chiếu worked example network delay hợp lệ."
+            )
+        inputs = calculation["inputs"]
+        results = calculation["results"]
+        return {
+            **base,
+            "type": "network_delay_scene",
+            "calculationId": calculation["id"],
+            "totalDelayMs": results["total_delay_ms"],
+            "transmissionDelayMs": results["transmission_delay_ms"],
+            "propagationDelayMs": results["propagation_delay_ms"],
+            "bitrateMbps": inputs["bitrate_mbps"]["value"],
+            "distanceKm": inputs["distance_km"]["value"],
+            "propagationSpeedMps": inputs["propagation_speed_m_s"]["value"],
+            "packetLengthBits": results["packet_length_bits"],
+            "packetLengthBytes": results["packet_length_bytes"],
+            "packetLengthKb": results["packet_length_kB"],
+        }
+
+    if cue_type in {"paging", "bankers"}:
+        calculation = worked_example_lookup.get(str(source_id))
+        if calculation is None or calculation.get("type") != cue_type:
+            raise ValueError(
+                f"{cue_type} cue ở section {section['id']} phải tham chiếu worked example cùng loại."
+            )
+        return {
+            **base,
+            "type": "algorithm_simulator_scene",
+            "algorithmMode": cue_type,
+            "algorithmTitle": "FIFO · OPT · LRU" if cue_type == "paging" else "Banker's Algorithm",
+            "algorithmData": calculation,
+        }
 
     if source_id and str(source_id) in asset_lookup:
         asset = asset_lookup[str(source_id)]
@@ -400,6 +440,10 @@ def build_render_inputs(
     assets, asset_lookup = _source_assets(lesson, lesson_dir)
     facts = _fact_lookup(lesson)
     charts = {chart["id"]: chart for chart in lesson.get("charts", [])}
+    worked_examples = {
+        item["id"]: calculate_worked_example(item)
+        for item in lesson.get("worked_examples", [])
+    }
 
     cuts: list[dict[str, Any]] = []
     section_start = 0.0
@@ -410,7 +454,14 @@ def build_render_inputs(
             cue_start = section_start + cue_index * cue_share
             cue_end = section_start + (cue_index + 1) * cue_share
             cut = _cue_cut(
-                cue, section, cue_start, cue_end, charts, facts, asset_lookup
+                cue,
+                section,
+                cue_start,
+                cue_end,
+                charts,
+                facts,
+                asset_lookup,
+                worked_examples,
             )
             cut["id"] = f"{section['id']}-{cue_index + 1}"
             cuts.append(cut)
@@ -475,6 +526,7 @@ def build_render_inputs(
         "operation": "render",
         "edit_decisions": decision,
         "scene_plan": scene_plan,
+        "derived_calculations": list(worked_examples.values()),
         "asset_manifest": {"version": "1.0", "assets": assets},
         "output_path": str(output_path),
         "script_text": "\n\n".join(section["narration"] for section in lesson["sections"]),

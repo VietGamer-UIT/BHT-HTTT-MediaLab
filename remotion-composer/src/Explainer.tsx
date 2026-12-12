@@ -25,6 +25,8 @@ import { StatReveal } from "./components/StatReveal";
 import { HeroTitle } from "./components/HeroTitle";
 import { AnimeScene } from "./components/AnimeScene";
 import type { CameraMotion } from "./components/AnimeScene";
+import { NetworkDelayScene } from "./components/NetworkDelayScene";
+import { AlgorithmSimulatorScene } from "./components/AlgorithmSimulatorScene";
 import { TerminalScene } from "./components/TerminalScene";
 import type { TerminalStep } from "./components/TerminalScene";
 import { ScreenshotScene } from "./components/ScreenshotScene";
@@ -258,6 +260,20 @@ interface Cut {
   vignette?: boolean;
   lightingFrom?: string;
   lightingTo?: string;
+  // Network-delay worked example values are calculated by the Python accuracy engine.
+  totalDelayMs?: number;
+  transmissionDelayMs?: number;
+  propagationDelayMs?: number;
+  bitrateMbps?: number;
+  distanceKm?: number;
+  propagationSpeedMps?: number;
+  packetLengthBits?: number;
+  packetLengthBytes?: number;
+  packetLengthKb?: number;
+  calculationId?: string;
+  algorithmMode?: "paging" | "bankers";
+  algorithmData?: Record<string, any>;
+  algorithmTitle?: string;
   // Terminal scene props (type: "terminal_scene")
   steps?: TerminalStep[];
   terminalTitle?: string;
@@ -659,6 +675,51 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
         steps={cut.screenshotSteps as ScreenshotStep[]}
         accentColor={accent}
         cursorStartAt={cut.cursorStartAt}
+      />
+    );
+  }
+
+  // --- Deterministic domain visualizers ---
+  if (
+    cut.type === "network_delay_scene" &&
+    [
+      cut.totalDelayMs,
+      cut.transmissionDelayMs,
+      cut.propagationDelayMs,
+      cut.bitrateMbps,
+      cut.distanceKm,
+      cut.propagationSpeedMps,
+      cut.packetLengthBits,
+      cut.packetLengthBytes,
+      cut.packetLengthKb,
+    ].every((value) => typeof value === "number" && Number.isFinite(value))
+  ) {
+    return maybeWrapWithBg(
+      <NetworkDelayScene
+        totalDelayMs={cut.totalDelayMs as number}
+        transmissionDelayMs={cut.transmissionDelayMs as number}
+        propagationDelayMs={cut.propagationDelayMs as number}
+        bitrateMbps={cut.bitrateMbps as number}
+        distanceKm={cut.distanceKm as number}
+        propagationSpeedMps={cut.propagationSpeedMps as number}
+        packetLengthBits={cut.packetLengthBits as number}
+        packetLengthBytes={cut.packetLengthBytes as number}
+        packetLengthKb={cut.packetLengthKb as number}
+      />
+    );
+  }
+
+  if (
+    cut.type === "algorithm_simulator_scene" &&
+    (cut.algorithmMode === "paging" || cut.algorithmMode === "bankers") &&
+    cut.algorithmData &&
+    typeof cut.algorithmData === "object"
+  ) {
+    return maybeWrapWithBg(
+      <AlgorithmSimulatorScene
+        algorithmMode={cut.algorithmMode}
+        algorithmData={cut.algorithmData}
+        algorithmTitle={cut.algorithmTitle}
       />
     );
   }

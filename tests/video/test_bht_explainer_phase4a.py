@@ -379,13 +379,18 @@ def test_render_qa_checks_duration_audio_and_subtitle_bounds(monkeypatch, tmp_pa
     )
     prepared["output_path"].parent.mkdir(parents=True, exist_ok=True)
     prepared["output_path"].write_bytes(b"mock mp4")
+    expected_duration = (
+        float(prepared["payload"]["edit_decisions"]["metadata"]["estimated_duration_seconds"])
+        + pipeline._branding_padding_seconds(prepared["payload"]["edit_decisions"])
+        + float(prepared["payload"].get("tailPaddingSeconds", 1.0))
+    )
     monkeypatch.setattr(
         pipeline,
         "_probe_render",
         lambda _: {
-            "duration_seconds": 30.5,
-            "video_duration_seconds": 30.5,
-            "audio_duration_seconds": 30.5,
+            "duration_seconds": expected_duration,
+            "video_duration_seconds": expected_duration,
+            "audio_duration_seconds": expected_duration,
             "width": 1080,
             "height": 1920,
             "video_codec": "h264",
@@ -400,6 +405,7 @@ def test_render_qa_checks_duration_audio_and_subtitle_bounds(monkeypatch, tmp_pa
     checks = {item["name"]: item for item in report["checks"]}
     assert report["status"] == "needs_human_review"
     assert checks["rendered_duration"]["status"] == "passed"
+    assert checks["rendered_duration"]["expected_seconds"] == expected_duration
     assert checks["audio_video_duration_delta"]["status"] == "passed"
     assert checks["subtitle_video_bounds"]["status"] == "passed"
 

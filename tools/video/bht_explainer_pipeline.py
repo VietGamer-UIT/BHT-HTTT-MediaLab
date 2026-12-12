@@ -9,6 +9,7 @@ human aligns and reviews them against the final narration.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -19,6 +20,9 @@ from pathlib import Path
 from typing import Any
 
 import jsonschema
+
+from tools.video.bht_algorithms import calculate_worked_example
+from tools.video.bht_alignment import align_vietnamese_audio, write_aligned_srt
 
 from lecture.job_manifest import new_manifest, safe_artifact_path, save_manifest
 from tools.video.bht_lesson import (
@@ -202,6 +206,28 @@ def validate_lesson_contract(lesson: dict[str, Any]) -> dict[str, dict[str, Any]
                         f"{owner} loại chart phải tham chiếu chart id hợp lệ."
                     )
 
+    worked_example_index: dict[str, dict[str, Any]] = {}
+    for example in lesson.get("worked_examples", []):
+        example_id = example["id"]
+        if example_id in worked_example_index:
+            raise ValueError(f"Worked example id bị trùng: {example_id}")
+        check_fact_refs(
+            f"Worked example {example_id}", example.get("fact_refs", [])
+        )
+        check_source_refs(
+            f"Worked example {example_id}", example.get("source_refs", [])
+        )
+        worked_example_index[example_id] = calculate_worked_example(example)
+
+    for section in lesson.get("sections", []):
+        for cue in section.get("visual_cues", []):
+            if cue["type"] in {"network_delay", "paging", "bankers"}:
+                example_id = cue.get("source_id")
+                if not example_id or example_id not in worked_example_index:
+                    raise ValueError(
+                        f"Visual cue worked example không tồn tại: {example_id!r}."
+                    )
+
     return sources
 
 
@@ -245,6 +271,12 @@ def build_scene_plan(
 
     facts = {item["id"]: item for item in lesson.get("facts", [])}
     charts = {item["id"]: item for item in lesson.get("charts", [])}
+    worked_examples = {
+        item["id"]: item for item in lesson.get("worked_examples", [])
+    }
+    calculations = {
+        item["id"]: item for item in payload.get("derived_calculations", [])
+    }
     scene_plan: list[dict[str, Any]] = []
     cut_index = 0
     previous_end = 0.0
@@ -264,12 +296,25 @@ def build_scene_plan(
             fact_refs = set(section.get("fact_refs", []))
             fact_refs.update(cue.get("fact_refs", []))
             chart_id = cue.get("source_id") if cue["type"] == "chart" else None
+            calculation_id = (
+                cue.get("source_id")
+                if cue["type"] in {"network_delay", "paging", "bankers"}
+                else None
+            )
             if chart_id:
                 fact_refs.update(charts[chart_id].get("fact_refs", []))
+            if calculation_id:
+                fact_refs.update(
+                    worked_examples[calculation_id].get("fact_refs", [])
+                )
             refs = set(section.get("source_refs", []))
             refs.update(cue.get("source_refs", []))
             if chart_id:
                 refs.update(charts[chart_id].get("source_refs", []))
+            if calculation_id:
+                refs.update(
+                    worked_examples[calculation_id].get("source_refs", [])
+                )
 
             fact_provenance = []
             for fact_id in sorted(fact_refs):
@@ -315,12 +360,22 @@ def build_scene_plan(
                     "end_seconds": round(end, 4),
                     "duration_seconds": round(end - start, 4),
                     "narration_cue": section["narration"],
-                    "narration_timing": "section_level_estimate_not_forced_alignment",
+                    "narration_timing": (
+                        "word_level_forced_alignment"
+                        if payload["edit_decisions"]["subtitles"]["timing_quality"] == "forced_alignment_whisperx_local"
+                        else "section_level_estimate_not_forced_alignment"
+                    ),
                     "visual_purpose": cue["description"],
                     "visual_type": cue["type"],
                     "chart_id": chart_id,
+                    "calculation_id": calculation_id,
+                    "calculation_provenance": (
+                        calculations[calculation_id]["provenance_type"]
+                        if calculation_id
+                        else None
+                    ),
                     "asset_source_id": cue.get("source_id")
-                    if cue["type"] != "chart"
+                    if cue["type"] not in {"chart", "network_delay", "paging", "bankers"}
                     else None,
                     "fact_refs": sorted(fact_refs),
                     "fact_provenance": fact_provenance,
@@ -479,6 +534,7 @@ def prepare_pipeline(
     *,
     render_runtime: str,
     srt_path: Path | None = None,
+    require_forced_alignment: bool = False,
 ) -> dict[str, Any]:
     """Validate and prepare a complete, reviewable BHT lesson render package."""
     if render_runtime not in SUPPORTED_RENDER_RUNTIMES:
@@ -505,15 +561,49 @@ def prepare_pipeline(
         render_runtime=render_runtime,
         srt_path=subtitle_output,
     )
+    narration_text = "\n\n".join(
+        section["narration"] for section in lesson["sections"]
+    )
+    alignment: dict[str, Any] = {
+        "status": "not_requested",
+        "provider": None,
+        "reason": "Lesson không có audio; caption timing ước lượng từ script.",
+        "words": [],
+    }
+    audio_path = payload.get("audio_path")
+    if audio_path:
+        alignment = align_vietnamese_audio(Path(audio_path), narration_text)
+        if alignment.get("status") == "aligned":
+            payload["edit_decisions"]["captions"] = alignment["words"]
+            payload["edit_decisions"]["subtitles"]["timing_quality"] = "forced_alignment_whisperx_local"
+            payload["edit_decisions"]["subtitles"]["alignment_provider"] = alignment.get("provider")
+            payload["edit_decisions"]["subtitles"]["human_sync_required"] = True
+            write_aligned_srt(alignment["words"], subtitle_output)
+        else:
+            payload["edit_decisions"]["subtitles"]["alignment_status"] = "unavailable"
+            payload["edit_decisions"]["subtitles"]["alignment_reason"] = alignment.get("reason")
+    if require_forced_alignment and alignment.get("status") != "aligned":
+        raise RuntimeError(
+            "Bắt buộc forced alignment nhưng WhisperX/local Vietnamese alignment model chưa khả dụng: "
+            + str(alignment.get("reason") or alignment.get("status"))
+        )
     scenes = build_scene_plan(lesson, payload, sources)
     payload["scene_plan"] = scenes
+    calculation_artifact = {
+        "provenance_type": "derived_calculation",
+        "calculations": payload.get("derived_calculations", []),
+    }
 
     caption_artifact = {
         "language": "vi",
         "cues": payload["edit_decisions"]["captions"],
         "timing_provenance": payload["edit_decisions"]["subtitles"]["timing_quality"],
-        "alignment": "estimated_from_section_and_sentence_duration",
-        "word_level_alignment_exact": False,
+        "alignment": alignment.get("provider") if alignment.get("status") == "aligned" else "estimated_from_section_and_sentence_duration",
+        "alignment_status": alignment.get("status"),
+        "alignment_reason": alignment.get("reason"),
+        "aligned_word_count": alignment.get("aligned_word_count", 0),
+        "expected_word_count": alignment.get("expected_word_count", 0),
+        "word_level_alignment_exact": alignment.get("status") == "aligned",
         "human_sync_required": True,
     }
     subtitle_cues = validate_srt(subtitle_output)
@@ -535,13 +625,38 @@ def prepare_pipeline(
     script_review = lesson.get("script_review", {})
     script_status = script_review.get("status", "draft")
     voice_mode = lesson.get("voice_mode", "supplied_audio")
+    calculations_approved = (
+        not calculation_artifact["calculations"]
+        or lesson.get("calculation_review", {}).get("status") == "approved"
+    )
     qa_report = {
         "schema_version": "1.0",
-        "status": "prepared" if script_status == "approved" else "needs_review",
+        "status": (
+            "prepared"
+            if script_status == "approved" and calculations_approved
+            else "needs_review"
+        ),
         "checks": [
             {"name": "lesson_schema", "status": "passed"},
             {"name": "source_and_fact_references", "status": "passed"},
             {"name": "chart_values_and_shape", "status": "passed"},
+            {
+                "name": "derived_calculations_recomputed",
+                "status": "passed" if calculation_artifact["calculations"] else "not_applicable",
+                "calculation_count": len(calculation_artifact["calculations"]),
+            },
+            {
+                "name": "calculation_human_approval",
+                "status": (
+                    "not_applicable"
+                    if not calculation_artifact["calculations"]
+                    else (
+                        "passed"
+                        if lesson.get("calculation_review", {}).get("status") == "approved"
+                        else "needs_review"
+                    )
+                ),
+            },
             {"name": "scene_plan_coverage", "status": "passed"},
             {"name": "subtitle_structure", "status": "passed", "cue_count": len(subtitle_cues)},
             {
@@ -555,6 +670,15 @@ def prepare_pipeline(
         ],
         "human_review": {
             "script_accuracy": "approved" if script_status == "approved" else "pending",
+            "calculation_accuracy": (
+                "not_applicable"
+                if not calculation_artifact["calculations"]
+                else (
+                    "approved"
+                    if lesson.get("calculation_review", {}).get("status") == "approved"
+                    else "pending"
+                )
+            ),
             "technical_terms": "pending",
             "narration_listening": "pending" if voice_mode != "silent" else "not_applicable",
             "subtitle_sync_and_proofreading": "pending",
@@ -562,9 +686,11 @@ def prepare_pipeline(
             "source_and_permissions_review": "pending",
         },
         "timing_limitations": [
-            "Caption/SRT timing is estimated from script section and sentence lengths.",
-            "No forced alignment or exact word-level audio alignment is claimed.",
-            "Human synchronization and proofreading are required before publication.",
+            *([] if alignment.get("status") == "aligned" else [
+                "Caption/SRT timing is estimated from script section and sentence lengths.",
+                "Local forced alignment is unavailable for this render.",
+            ]),
+            "Even forced alignment requires human subtitle proofreading before publication.",
         ],
     }
 
@@ -590,6 +716,20 @@ def prepare_pipeline(
         "reviewed_by": script_review.get("reviewed_by"),
         "reviewed_at": script_review.get("reviewed_at"),
     }
+    calculation_review = lesson.get("calculation_review", {})
+    manifest["calculation_review"] = {
+        "status": calculation_review.get("status", "draft")
+        if calculation_artifact["calculations"]
+        else "not_applicable",
+        "reviewed_by": calculation_review.get("reviewed_by"),
+        "reviewed_at": calculation_review.get("reviewed_at"),
+        "review_required_before_render": bool(calculation_artifact["calculations"]),
+    }
+    manifest["calculations"] = {
+        "status": "prepared",
+        "count": len(calculation_artifact["calculations"]),
+        "path": "calculations.json",
+    }
     narration_path = payload.get("audio_path")
     manifest["narration"] = {
         "status": "not_requested" if voice_mode == "silent" else "prepared",
@@ -613,6 +753,8 @@ def prepare_pipeline(
         "path": str(subtitle_output),
         "cue_count": len(subtitle_cues),
         "timing_provenance": caption_artifact["timing_provenance"],
+        "alignment_status": caption_artifact["alignment_status"],
+        "alignment_provider": alignment.get("provider"),
     }
     manifest["rendering"] = {
         "status": "prepared",
@@ -643,6 +785,7 @@ def prepare_pipeline(
     for relative, data, kind in (
         ("lesson.json", lesson, "lesson_artifact"),
         ("sources.json", source_artifact, "source_provenance"),
+        ("calculations.json", calculation_artifact, "derived_calculations"),
         ("scene-plan.json", scenes, "scene_plan"),
         ("captions.json", caption_artifact, "captions"),
         ("render-input.json", payload, "render_payload"),
@@ -664,6 +807,8 @@ def prepare_pipeline(
         "output_path": output,
         "manifest": manifest,
         "qa_report": qa_report,
+        "caption_artifact": caption_artifact,
+        "alignment": alignment,
         "scene_plan": scenes,
         "subtitle_path": subtitle_output,
     }
@@ -736,6 +881,14 @@ def _decode_render(path: Path) -> None:
         raise RuntimeError("FFmpeg full-decode QA thất bại.")
 
 
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def run_render_qa(prepared: dict[str, Any]) -> dict[str, Any]:
     """Probe and fully decode the real output; this is machine QA, not human approval."""
     output = Path(prepared["output_path"])
@@ -746,9 +899,15 @@ def run_render_qa(prepared: dict[str, Any]) -> dict[str, Any]:
     info = _probe_render(output)
     _decode_render(output)
     expected_size = PROFILE_DIMS[lesson["output_profile"]]
-    expected_duration = float(
+    content_duration = float(
         prepared["payload"]["edit_decisions"]["metadata"]["estimated_duration_seconds"]
     )
+    edit_decisions = prepared["payload"]["edit_decisions"]
+    branding_padding = _branding_padding_seconds(edit_decisions)
+    # Root.tsx appends a one-second tail by default for the final fade;
+    # brand intro/outro cards are then concatenated around the content render.
+    render_tail_padding = float(prepared["payload"].get("tailPaddingSeconds", 1.0))
+    expected_duration = content_duration + branding_padding + render_tail_padding
     duration_tolerance = max(2.0, expected_duration * 0.10)
     duration_delta = abs(info["duration_seconds"] - expected_duration)
     audio_required = lesson.get("voice_mode", "supplied_audio") != "silent"
@@ -770,7 +929,10 @@ def run_render_qa(prepared: dict[str, Any]) -> dict[str, Any]:
         {
             "name": "rendered_duration",
             "status": "passed" if duration_delta <= duration_tolerance else "needs_review",
-            "expected_seconds": expected_duration,
+            "expected_seconds": round(expected_duration, 3),
+            "content_seconds": round(content_duration, 3),
+            "branding_padding_seconds": round(branding_padding, 3),
+            "render_tail_padding_seconds": round(render_tail_padding, 3),
             "actual_seconds": info["duration_seconds"],
             "tolerance_seconds": duration_tolerance,
         },
@@ -811,6 +973,15 @@ def run_render_qa(prepared: dict[str, Any]) -> dict[str, Any]:
     machine_failed = any(check["status"] == "failed" for check in checks)
     human_review = {
         "script_accuracy": "pending",
+        "calculation_accuracy": (
+            "not_applicable"
+            if not prepared["payload"].get("derived_calculations")
+            else (
+                "approved"
+                if lesson.get("calculation_review", {}).get("status") == "approved"
+                else "pending"
+            )
+        ),
         "technical_terms": "pending",
         "narration_listening": "pending" if info["audio_present"] else "not_applicable",
         "subtitle_sync_and_proofreading": "pending",
@@ -821,14 +992,35 @@ def run_render_qa(prepared: dict[str, Any]) -> dict[str, Any]:
         "schema_version": "1.0",
         "status": "failed" if machine_failed else "needs_human_review",
         "output": str(output),
+        "output_sha256": _file_sha256(output),
         "media": info,
         "checks": checks,
         "human_review": human_review,
         "timing_limitations": [
             "A successful full decode does not verify that the visuals teach the intended concept.",
-            "Caption timing remains estimated; no forced alignment is claimed.",
+            *([] if prepared.get("caption_artifact", {}).get("alignment_status") == "aligned"
+              else ["Caption timing remains estimated; local forced alignment was unavailable."]),
+            "Human subtitle proofreading remains required.",
         ],
     }
+
+
+def _branding_padding_seconds(edit_decisions: dict[str, Any]) -> float:
+    """Return the configured BHT intro/outro time added after the content render."""
+    from lib.branding import load_brand
+
+    brand = load_brand(edit_decisions)
+    if brand is None:
+        return 0.0
+    total = 0.0
+    for name in ("intro", "outro"):
+        section = brand.get(name) or {}
+        if section.get("enabled"):
+            seconds = float(section.get("seconds") or 0.0)
+            if not math.isfinite(seconds) or seconds < 0:
+                raise ValueError(f"Brand {name} duration must be a finite non-negative number.")
+            total += seconds
+    return total
 
 
 def render_prepared(prepared: dict[str, Any]) -> dict[str, Any]:
@@ -837,23 +1029,36 @@ def render_prepared(prepared: dict[str, Any]) -> dict[str, Any]:
     manifest = prepared["manifest"]
     root = prepared["artifacts_dir"]
     approval = lesson.get("script_review", {}).get("status", "draft")
+    has_calculations = bool(prepared["payload"].get("derived_calculations"))
+    calculation_status = lesson.get("calculation_review", {}).get("status", "draft")
+    blockers = []
     if approval != "approved":
+        blockers.append("script_review.status phải là approved")
+    if has_calculations and calculation_status != "approved":
+        blockers.append("calculation_review.status phải là approved")
+    if blockers:
         manifest["status"] = "running"
         manifest["script"]["status"] = approval
+        if has_calculations:
+            manifest["calculation_review"]["status"] = calculation_status
         manifest["stages"]["render"] = {
             "status": "awaiting_human",
-            "reason": "script_review.status phải là approved trước khi render.",
+            "reason": "; ".join(blockers),
         }
+        blocked_checks = []
+        if approval != "approved":
+            blocked_checks.append({"name": "script_human_approval", "status": "blocked"})
+        if has_calculations and calculation_status != "approved":
+            blocked_checks.append(
+                {"name": "calculation_human_approval", "status": "blocked"}
+            )
         report = {
             **prepared["qa_report"],
-            "status": "awaiting_script_approval",
-            "checks": prepared["qa_report"]["checks"]
-            + [{"name": "script_human_approval", "status": "blocked"}],
+            "status": "awaiting_human_approval",
+            "checks": prepared["qa_report"]["checks"] + blocked_checks,
         }
         _persist(root, manifest, report)
-        raise PermissionError(
-            "Chưa render: script_review.status phải được người dùng đổi thành 'approved'."
-        )
+        raise PermissionError("Chưa render: " + "; ".join(blockers) + ".")
 
     try:
         from tools.video.video_compose import VideoCompose
@@ -950,6 +1155,7 @@ def run_pipeline(
     render_runtime: str,
     render: bool = False,
     srt_path: Path | None = None,
+    require_forced_alignment: bool = False,
 ) -> dict[str, Any]:
     prepared = prepare_pipeline(
         lesson_path,
@@ -957,6 +1163,7 @@ def run_pipeline(
         artifacts_dir,
         render_runtime=render_runtime,
         srt_path=srt_path,
+        require_forced_alignment=require_forced_alignment,
     )
     if not render:
         return prepared
@@ -983,6 +1190,11 @@ def main() -> int:
     )
     parser.add_argument("--srt", type=Path, help="Optional SRT destination")
     parser.add_argument(
+        "--require-forced-alignment",
+        action="store_true",
+        help="Fail preparation if installed offline WhisperX alignment is unavailable.",
+    )
+    parser.add_argument(
         "--render",
         action="store_true",
         help="Render only after script_review.status is approved",
@@ -995,6 +1207,7 @@ def main() -> int:
         render_runtime=args.render_runtime,
         render=args.render,
         srt_path=args.srt,
+        require_forced_alignment=args.require_forced_alignment,
     )
     print(f"Artifacts: {result['artifacts_dir']}")
     print(f"Scene count: {len(result['scene_plan'])}")
