@@ -64,7 +64,10 @@ def calculate_network_delay(
     transmission_s = transmission_ms / Decimal("1000")
     packet_bits_decimal = rate_bps * transmission_s
     if packet_bits_decimal != packet_bits_decimal.to_integral_value():
-        raise ValueError("Kích thước gói tin không phải số nguyên bit; không tự làm tròn.")
+        raise ValueError(
+            "Kích thước gói tin không ra số nguyên bit (thường do độ trễ lan truyền là số thập phân vô hạn); "
+            "không tự làm tròn. Kiểm tra lại khoảng cách, tốc độ lan truyền và tổng độ trễ."
+        )
     packet_bits = int(packet_bits_decimal)
     packet_bytes = Decimal(packet_bits) / Decimal("8")
     packet_kb = packet_bytes / Decimal("1000")

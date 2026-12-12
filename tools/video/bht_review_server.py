@@ -8,8 +8,9 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
@@ -69,6 +70,24 @@ def create_review_app(lesson_path: Path, artifacts_dir: Path | None = None) -> F
         raise FileNotFoundError("Không tìm thấy lesson JSON: " + str(lesson_file))
     app = FastAPI(title="BHT Explainer Review", docs_url=None, redoc_url=None, openapi_url=None)
 
+    @app.middleware("http")
+    async def local_only(request: Request, call_next):
+        # Blocks DNS rebinding and cross-site posts: the page shows lesson content and local paths.
+        if request.url.hostname not in ("127.0.0.1", "localhost"):
+            return JSONResponse({"detail": "Chỉ dùng trên máy này."}, 403)
+        origin = request.headers.get("origin")
+        if request.method == "POST":
+            if origin and urlsplit(origin).hostname not in ("127.0.0.1", "localhost"):
+                return JSONResponse({"detail": "Yêu cầu không hợp lệ."}, 403)
+            if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
+                return JSONResponse({"detail": "Yêu cầu không hợp lệ."}, 415)
+        return await call_next(request)
+
+    def reviewed_lesson() -> Path:
+        # Export checks the artifacts copy, so the approval must hash that same file.
+        copy = root / "lesson.json"
+        return copy if copy.is_file() else lesson_file
+
     @app.get("/", response_class=HTMLResponse)
     async def index() -> str:
         return REVIEW_HTML
@@ -80,7 +99,7 @@ def create_review_app(lesson_path: Path, artifacts_dir: Path | None = None) -> F
         output_path = _read_json(root / "manifest.json", {}).get("rendering", {}).get("output_path")
         if final_review.get("status") == "approved" and output_path and Path(output_path).is_file():
             if (final_review.get("video_sha256") != _sha256(Path(output_path))
-                    or final_review.get("lesson_sha256") != _sha256(lesson_file)):
+                    or final_review.get("lesson_sha256") != _sha256(reviewed_lesson())):
                 final_review = {**final_review, "status": "stale"}
         return JSONResponse({
             "lesson": lesson,
@@ -156,6 +175,8 @@ def create_review_app(lesson_path: Path, artifacts_dir: Path | None = None) -> F
         if not video or not Path(video).is_file():
             raise HTTPException(status_code=409, detail="Chưa có video render để xem duyệt.")
         qa = _read_json(root / "qa-report.json", {})
+        if qa.get("output_sha256") != _sha256(Path(video)):
+            raise HTTPException(status_code=409, detail="Video đã thay đổi sau lần kiểm tra máy. Chạy lại kiểm tra rồi mới duyệt.")
         qa_checks = qa.get("checks", [])
         check_names = {item.get("name") for item in qa_checks if isinstance(item, dict)}
         missing_machine_checks = sorted(REQUIRED_MACHINE_QA_CHECKS - check_names)
@@ -187,7 +208,7 @@ def create_review_app(lesson_path: Path, artifacts_dir: Path | None = None) -> F
             "reviewed_at": datetime.now(timezone.utc).isoformat(),
             "notes": request.notes.strip() or None,
             "video_sha256": _sha256(Path(video)),
-            "lesson_sha256": _sha256(lesson_file),
+            "lesson_sha256": _sha256(reviewed_lesson()),
             "checks": resolved_checks,
         }
         _atomic_json(root / "final_review.json", result)

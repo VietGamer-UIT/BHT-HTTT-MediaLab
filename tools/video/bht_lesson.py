@@ -281,9 +281,9 @@ def _cue_cut(
 
     if cue_type == "network_delay":
         calculation = worked_example_lookup.get(str(source_id))
-        if calculation is None:
+        if calculation is None or calculation.get("type", "network_delay") != "network_delay":
             raise ValueError(
-                f"Network delay cue ở section {section['id']} phải tham chiếu worked example hợp lệ."
+                f"Network delay cue ở section {section['id']} phải tham chiếu worked example network delay hợp lệ."
             )
         inputs = calculation["inputs"]
         results = calculation["results"]

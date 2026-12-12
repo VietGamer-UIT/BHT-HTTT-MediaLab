@@ -233,10 +233,11 @@ def test_review_ui_requires_named_human_approval(tmp_path: Path) -> None:
     (tmp_path / "demo.mp4").write_bytes(b"synthetic mp4 placeholder")
     (tmp_path / "qa-report.json").write_text(json.dumps({
         "status": "needs_human_review",
+        "output_sha256": hashlib.sha256(b"synthetic mp4 placeholder").hexdigest(),
         "checks": [{"name": name, "status": "passed"} for name in REQUIRED_MACHINE_QA_CHECKS],
         "human_review": {},
     }), encoding="utf-8")
-    client = TestClient(create_review_app(lesson_path, tmp_path))
+    client = TestClient(create_review_app(lesson_path, tmp_path), base_url="http://127.0.0.1:8765")
     response = client.post("/api/approve", json={
         "reviewer_name": "Reviewer", "script_approved": True, "calculation_approved": True,
     })
@@ -251,13 +252,33 @@ def test_review_ui_requires_named_human_approval(tmp_path: Path) -> None:
     assert response.status_code == 200
     assert json.loads((tmp_path / "final_review.json").read_text(encoding="utf-8"))["status"] == "approved"
 
+    # A video changed after machine QA cannot be approved.
+    (tmp_path / "demo.mp4").write_bytes(b"re-rendered without QA")
+    response = client.post("/api/final-review", json={
+        "reviewer_name": "Reviewer", "checks": {name: True for name in FINAL_CHECKS},
+    })
+    assert response.status_code == 409
+
+
+def test_review_server_only_answers_this_machine(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    lesson_path = tmp_path / "lesson.json"
+    lesson_path.write_text(json.dumps({"script_review": {"status": "draft"}}), encoding="utf-8")
+    client = TestClient(create_review_app(lesson_path, tmp_path), base_url="http://127.0.0.1:8765")
+    assert client.get("/api/state").status_code == 200
+    assert client.get("/api/state", headers={"host": "attacker.example"}).status_code == 403
+    body = {"reviewer_name": "Reviewer", "script_approved": True}
+    assert client.post("/api/approve", json=body, headers={"origin": "http://attacker.example"}).status_code == 403
+    assert client.post("/api/approve", content=json.dumps(body), headers={"content-type": "text/plain"}).status_code == 415
+
 
 def test_final_review_cannot_skip_required_checks(tmp_path: Path) -> None:
     from fastapi.testclient import TestClient
 
     lesson_path = tmp_path / "lesson.json"
     lesson_path.write_text(json.dumps({"script_review": {"status": "draft"}}), encoding="utf-8")
-    client = TestClient(create_review_app(lesson_path, tmp_path))
+    client = TestClient(create_review_app(lesson_path, tmp_path), base_url="http://127.0.0.1:8765")
     response = client.post("/api/final-review", json={"reviewer_name": "Reviewer", "checks": {}})
     assert response.status_code == 400
 
