@@ -563,7 +563,7 @@ def prepare_pipeline(
     narration_text = "\n\n".join(
         section["narration"] for section in lesson["sections"]
     )
-    alignment = {
+    alignment: dict[str, Any] = {
         "status": "not_requested",
         "provider": None,
         "reason": "Lesson không có audio; caption timing ước lượng từ script.",
