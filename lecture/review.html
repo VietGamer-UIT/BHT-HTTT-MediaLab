@@ -166,8 +166,7 @@ footer{position:sticky;bottom:0;z-index:2;background:var(--bg);border-top:1px so
   try{localStorage.setItem("medialab-theme",t)}catch(e){}};
  let saved="system";try{saved=localStorage.getItem("medialab-theme")||"system"}catch(e){}
  set(saved);addEventListener("resize",knob);seg.onclick=e=>{const b=e.target.closest("button");if(b)set(b.dataset.t)}}
-</script>
-<script>
+
 const NAMES={ingest:"Chọn video",analyze:"Máy phân tích",cuts:"Xem chỗ cắt",privacy:"Che riêng tư",render:"Xem bản dựng",clips:"Clip ngắn",package:"Gói đăng"};
 const $=id=>document.getElementById(id),app=$("app");
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==="style")Object.assign(e.style,v);else if(k in e&&k!=="list")e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(k=>k!=null&&k!==false));return e};
