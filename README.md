@@ -51,7 +51,7 @@ Phase 2 bổ sung quy trình nhập đề bài/tài liệu tại máy để tạ
 **Lệnh bắt đầu trên Windows**
 
 ```powershell
-python -m tools.video.bht_prompt_to_video --prompt "Giải thích chủ đề cần dạy" --input "D:\\BHT\\lesson.pdf" --input "D:\\BHT\\slides.pptx" --output "D:\\BHT\\lesson.mp4" --artifacts-dir "D:\\BHT\\artifacts"
+python -m tools.video.bht_prompt_to_video --prompt "Giải thích chủ đề cần dạy" --input "D:\BHT\lesson.pdf" --input "D:\BHT\slides.pptx" --output "D:\BHT\lesson.mp4" --artifacts-dir "D:\BHT\artifacts"
 ```
 
 Muốn dùng model Ollama đã cài sẵn, thêm `--use-ollama --ollama-model qwen3:4b`. Muốn OCR tài liệu scan, thêm `--ocr`. Chỉ bỏ lời đọc khi chủ đích bằng `--voice-mode silent`.
@@ -59,10 +59,10 @@ Muốn dùng model Ollama đã cài sẵn, thêm `--use-ollama --ollama-model qw
 Sau khi chỉnh và duyệt lesson tại review UI, kết xuất bằng lệnh:
 
 ```powershell
-python -m tools.video.bht_explainer_pipeline "D:\\BHT\\artifacts\\lesson.json" --output "D:\\BHT\\lesson.mp4" --artifacts-dir "D:\\BHT\\artifacts" --render-runtime remotion --render
+python -m tools.video.bht_explainer_pipeline "D:\BHT\artifacts\lesson.json" --output "D:\BHT\lesson.mp4" --artifacts-dir "D:\BHT\artifacts" --render-runtime remotion --render
 ```
 
-Mở review UI bằng `python -m tools.video.bht_review_server --lesson "D:\\BHT\\artifacts\\lesson.json" --artifacts-dir "D:\\BHT\\artifacts"`; tạo bundle sau final review bằng `python -m tools.video.bht_export --artifacts-dir "D:\\BHT\\artifacts" --video "D:\\BHT\\lesson.mp4"`.
+Mở review UI bằng `python -m tools.video.bht_review_server --lesson "D:\BHT\artifacts\lesson.json" --artifacts-dir "D:\BHT\artifacts"`; tạo bundle sau final review bằng `python -m tools.video.bht_export --artifacts-dir "D:\BHT\artifacts" --video "D:\BHT\lesson.mp4"`.
 
 Pipeline không tự tạo kiến thức có nguồn đáng tin cậy từ một câu lệnh bất kỳ. Người soạn vẫn chịu trách nhiệm xác minh fact, nguồn, công thức, thuật ngữ, quyền sử dụng, narration và timing phụ đề; chỉ người có trách nhiệm mới được duyệt bản cuối.
 ## Cài đặt trên Windows
