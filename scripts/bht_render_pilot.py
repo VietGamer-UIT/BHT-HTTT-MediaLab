@@ -64,9 +64,9 @@ def main() -> int:
     try:
         fixture = ROOT / "examples" / "lessons" / "network-delay-routers.lesson.json"
         lesson = json.loads(fixture.read_text(encoding="utf-8"))
-        # BHT branded composition includes the 4.5 s opener and 4.5 s closer;
-        # 15 s of lesson content therefore yields ~24 s of final MP4.
-        lesson["target_duration_seconds"] = 24
+        # target_duration_seconds is content-only; QA separately accounts for
+        # branding intro/outro and the one-second Remotion final-fade tail.
+        lesson["target_duration_seconds"] = 15
         lesson["output_profile"] = "square_1_1"
         lesson["voice_mode"] = "silent"
         lesson["sections"][0]["estimated_duration_seconds"] = 15

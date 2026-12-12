@@ -890,9 +890,15 @@ def run_render_qa(prepared: dict[str, Any]) -> dict[str, Any]:
     info = _probe_render(output)
     _decode_render(output)
     expected_size = PROFILE_DIMS[lesson["output_profile"]]
-    expected_duration = float(
+    content_duration = float(
         prepared["payload"]["edit_decisions"]["metadata"]["estimated_duration_seconds"]
     )
+    edit_decisions = prepared["payload"]["edit_decisions"]
+    branding_padding = _branding_padding_seconds(edit_decisions)
+    # Root.tsx appends a one-second tail by default for the final fade;
+    # brand intro/outro cards are then concatenated around the content render.
+    render_tail_padding = float(prepared["payload"].get("tailPaddingSeconds", 1.0))
+    expected_duration = content_duration + branding_padding + render_tail_padding
     duration_tolerance = max(2.0, expected_duration * 0.10)
     duration_delta = abs(info["duration_seconds"] - expected_duration)
     audio_required = lesson.get("voice_mode", "supplied_audio") != "silent"
@@ -914,7 +920,10 @@ def run_render_qa(prepared: dict[str, Any]) -> dict[str, Any]:
         {
             "name": "rendered_duration",
             "status": "passed" if duration_delta <= duration_tolerance else "needs_review",
-            "expected_seconds": expected_duration,
+            "expected_seconds": round(expected_duration, 3),
+            "content_seconds": round(content_duration, 3),
+            "branding_padding_seconds": round(branding_padding, 3),
+            "render_tail_padding_seconds": round(render_tail_padding, 3),
             "actual_seconds": info["duration_seconds"],
             "tolerance_seconds": duration_tolerance,
         },
@@ -984,6 +993,24 @@ def run_render_qa(prepared: dict[str, Any]) -> dict[str, Any]:
             "Human subtitle proofreading remains required.",
         ],
     }
+
+
+def _branding_padding_seconds(edit_decisions: dict[str, Any]) -> float:
+    """Return the configured BHT intro/outro time added after the content render."""
+    from lib.branding import load_brand
+
+    brand = load_brand(edit_decisions)
+    if brand is None:
+        return 0.0
+    total = 0.0
+    for name in ("intro", "outro"):
+        section = brand.get(name) or {}
+        if section.get("enabled"):
+            seconds = float(section.get("seconds") or 0.0)
+            if not math.isfinite(seconds) or seconds < 0:
+                raise ValueError(f"Brand {name} duration must be a finite non-negative number.")
+            total += seconds
+    return total
 
 
 def render_prepared(prepared: dict[str, Any]) -> dict[str, Any]:

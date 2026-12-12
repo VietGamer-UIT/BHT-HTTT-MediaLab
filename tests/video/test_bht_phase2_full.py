@@ -10,7 +10,11 @@ from jsonschema import Draft202012Validator
 
 from tools.video.bht_algorithms import calculate_bankers, calculate_paging
 from tools.video.bht_alignment import write_aligned_srt
-from tools.video.bht_explainer_pipeline import build_scene_plan, validate_lesson_contract
+from tools.video.bht_explainer_pipeline import (
+    _branding_padding_seconds,
+    build_scene_plan,
+    validate_lesson_contract,
+)
 from tools.video.bht_export import create_export_bundle, REQUIRED_MACHINE_QA_CHECKS
 from tools.video.bht_intake import (
     _local_ollama_url,
@@ -20,6 +24,17 @@ from tools.video.bht_intake import (
 )
 from tools.video.bht_lesson import build_render_inputs
 from tools.video.bht_review_server import FINAL_CHECKS, create_review_app
+
+
+def test_brand_duration_accounting_includes_intro_outro_and_remotion_tail() -> None:
+    profile = "assets/branding/ban-hoc-tap-httt/brand.yaml"
+    padding = _branding_padding_seconds({"metadata": {"branding": profile}})
+    assert padding == 8.0
+    assert _branding_padding_seconds({"metadata": {"branding": False}}) == 0.0
+    content_duration = 15.0
+    remotion_tail = 1.0
+    expected_final_duration = content_duration + padding + remotion_tail
+    assert expected_final_duration == 24.0
 
 
 def test_fifo_opt_lru_reference_trace_and_accounting() -> None:

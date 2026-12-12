@@ -69,6 +69,8 @@ export const NetworkDelayScene: React.FC<NetworkDelaySceneProps> = (props) => {
         padding: vertical ? "14% 8% 23%" : "10% 8% 17%",
         display: "flex", flexDirection: "column", justifyContent: "space-around",
         gap: Math.round(22 * unit),
+        transform: vertical ? undefined : "scale(0.82)",
+        transformOrigin: "top center",
       }}>
         <div>
           <div style={{ display: "inline-block", color: "#0B1B33", background: "#E8F7FF", border: "2px solid #4CC2FF", borderRadius: 999, padding: "8px 16px", fontSize: small, fontWeight: 700 }}>

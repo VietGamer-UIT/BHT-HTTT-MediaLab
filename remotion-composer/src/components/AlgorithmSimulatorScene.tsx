@@ -50,6 +50,8 @@ export const AlgorithmSimulatorScene: React.FC<AlgorithmSimulatorSceneProps> = (
       <div style={{
         position: "absolute", inset: 0, padding: vertical ? "12% 7% 20%" : "8% 7% 13%",
         display: "flex", flexDirection: "column", justifyContent: "space-around", gap: 18 * fontScale,
+        transform: vertical ? undefined : "scale(0.82)",
+        transformOrigin: "top center",
       }}>
         <div>
           <div style={{ fontSize: Math.max(13, 17 * fontScale), fontWeight: 700, color: "#0B1B33" }}>
