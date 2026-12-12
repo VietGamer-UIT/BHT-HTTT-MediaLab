@@ -61,7 +61,7 @@ def main() -> int:
         lesson_path.write_text(
             json.dumps(lesson, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
-        prepared = prepare_pipeline(
+        prepare_pipeline(
             lesson_path,
             args.output.expanduser(),
             root,

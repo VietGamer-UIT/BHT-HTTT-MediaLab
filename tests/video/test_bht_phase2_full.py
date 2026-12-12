@@ -336,7 +336,9 @@ def test_export_bundle_ready_only_for_matching_final_review_hashes(tmp_path: Pat
     for name, value in values.items():
         (root / name).write_text(json.dumps(value), encoding="utf-8")
     (root / "subtitles.vi.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nReviewed\n", encoding="utf-8")
-    digest = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+    def digest(path: Path) -> str:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
     (root / "final_review.json").write_text(json.dumps({
         "status": "approved", "video_sha256": digest(video),
         "lesson_sha256": digest(root / "lesson.json"),
