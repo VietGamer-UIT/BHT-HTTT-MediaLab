@@ -9,7 +9,7 @@ MediaLab giúp Ban Truyền thông hậu kỳ video do Ban Học tập bàn giao
 - Người giảng: đọc [Hướng dẫn ghi hình và bàn giao](../docs/TRAINER_QUICKSTART_BHT.md).
 - Người vận hành thuộc Ban Truyền thông: đọc [Hướng dẫn vận hành](../docs/MEDIALAB_OPERATOR_GUIDE.md).
 - Người duyệt học thuật: dùng [Danh sách kiểm tra trước khi đăng](../docs/CHECKLIST_TRUOC_KHI_DANG.md) và xem toàn bộ video.
-- Người phụ trách kỹ thuật: xem [Báo cáo kiểm tra repository](../docs/BAO_CAO_AUDIT_MEDIALAB.md).
+- Người phụ trách kỹ thuật: xem [Bàn giao MediaLab](../docs/BAN_GIAO_MEDIALAB.md) và [Quyết định kiến trúc](../docs/QUYET_DINH_KIEN_TRUC.md).
 
 ## Cài đặt trên Windows
 
@@ -45,4 +45,3 @@ Trong giao diện, người vận hành kiểm tra tư liệu, duyệt biên t�
 
 - [Hướng dẫn người giảng](../docs/TRAINER_QUICKSTART_BHT.md)
 - [Hướng dẫn người vận hành](../docs/MEDIALAB_OPERATOR_GUIDE.md)
-- [Kế hoạch thử nghiệm nội bộ](../docs/PILOT_NOI_BO.md)

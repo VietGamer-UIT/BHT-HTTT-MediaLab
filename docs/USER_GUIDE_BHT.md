@@ -36,16 +36,13 @@ Nếu model chưa được cài hoặc máy không đủ tài nguyên, liên h�
 
 ## Pilot và nghiệm thu
 
-Dùng [Phase 5 Pilot Acceptance Plan](engineering/PHASE_5_PILOT_ACCEPTANCE.md) để chạy các tình huống A–F, ghi thời gian ingest/transcription/render, RAM/VRAM, dung lượng workspace, encoder thực tế, lỗi silence, transcript, audio/subtitle sync và playback trên Windows/mobile.
+Khi chạy thử trên máy mới, ghi lại thời gian phiên âm và dựng, RAM/VRAM, encoder thực tế, lỗi phụ đề lệch và kết quả phát trên điện thoại, rồi báo cho người phụ trách kỹ thuật.
 
 **Không ghi số benchmark ước lượng.** Khi chưa chạy trên máy thật, điền `NOT MEASURED`. Không commit footage, audio, transcript cá nhân hoặc dữ liệu lớp học lên repository công khai.
 
 ## Tài liệu kỹ thuật
 
 - [Known limitations](engineering/KNOWN_LIMITATIONS.md)
-- [Production readiness](engineering/PRODUCTION_READINESS.md)
-- [Final test report](engineering/FINAL_TEST_REPORT.md)
-- [Phase 5 pilot acceptance](engineering/PHASE_5_PILOT_ACCEPTANCE.md)
 - [Checklist trước khi đăng](CHECKLIST_TRUOC_KHI_DANG.md)
 
 GitHub CI xanh không có nghĩa video đã đạt chất lượng thực tế. Mỗi output vẫn cần được kiểm tra toàn bộ, được người có chuyên môn duyệt nội dung và được Operator xác nhận trước khi bàn giao đăng.

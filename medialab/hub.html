@@ -417,7 +417,7 @@ section.view[hidden]{display:none}
      <div class="arow"><label class="btn small" for="gpick">Đính kèm tệp</label><input id="gpick" type="file" multiple class="sr"><span class="muted">PDF, PowerPoint, Word, ảnh, văn bản</span></div>
      <ul class="fchips" id="gfiles"></ul></div>
     <label class="field" style="display:block;margin-top:18px"><span>Khung hình</span>
-     <select id="gprof"><option value="vertical_9_16">Dọc 9:16 (điện thoại)</option><option value="landscape_16_9">Ngang 16:9</option><option value="square_1_1">Vuông 1:1</option></select></label>
+     <select id="gprof"><option value="vertical_9_16">Dọc 9:16 (điện thoại)</option><option value="landscape_16_9">Ngang 16:9 (YouTube)</option></select></label>
     <label class="tick"><input type="checkbox" id="gollama" checked> Dùng Ollama trên máy để viết lời giảng nháp</label>
     <label class="tick"><input type="checkbox" id="gocr"> Đọc ảnh chụp và PDF quét (cần Tesseract)</label>
     <label class="tick"><input type="checkbox" id="gsilent"> Video không lời đọc</label>
@@ -526,7 +526,7 @@ $$(".ex").forEach(b=>b.onclick=()=>{$$(".ex").forEach(x=>x.setAttribute("aria-pr
 
 async function start(k){const w=W[k],err=$(w.err);err.hidden=true;$(w.go).disabled=true;
  try{let body;if(k==="lecture"){const name=$("#ename").value.trim()||w.files[0].name.replace(/\.[^.]+$/,"");body={name,kind:k}}
-  else{const t=$("#prob").value.trim();body={name:(t||w.files[0].name).slice(0,60),kind:k,prompt:t,profile:$("#gprof").value,use_ollama:$("#gollama").checked,ocr:$("#gocr").checked,voice_mode:$("#gsilent").checked?"silent":"local_piper"}}
+  else{const t=$("#prob").value.trim();body={name:(t||w.files[0].name).slice(0,60),kind:k,prompt:t,profile:$("#gprof").value,use_ollama:$("#gollama").checked,ocr:$("#gocr").checked,voice_mode:$("#gsilent").checked?"silent":"local_tts"}}
   const p=await api("/api/projects",body);
   for(const [i,f] of w.files.entries()){$(w.go).textContent=`Đang chép tệp ${i+1}/${w.files.length}...`;
    const r=await fetch(`/api/projects/${p.id}/files?name=${encodeURIComponent(f.name)}`,{method:"POST",body:f});if(!r.ok)throw new Error("Không chép được "+f.name)}

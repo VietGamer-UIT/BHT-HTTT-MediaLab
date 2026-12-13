@@ -134,7 +134,7 @@ def build_argv(store: Store, project: dict[str, Any]) -> list[str]:
     argv = [py, "-m", "tools.video.bht_prompt_to_video", "--prompt", prompt,
             "--output", str(pdir / "video.mp4"), "--artifacts-dir", str(pdir / "artifacts"),
             "--profile", str(p.get("profile") or "vertical_9_16"),
-            "--voice-mode", str(p.get("voice_mode") or "local_piper")]
+            "--voice-mode", str(p.get("voice_mode") or "local_tts"), "--render"]
     for item in inputs:
         argv += ["--input", item]
     if p.get("ocr"):

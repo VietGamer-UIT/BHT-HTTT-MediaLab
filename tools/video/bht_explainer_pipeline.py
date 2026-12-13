@@ -419,7 +419,8 @@ def _resolve_piper_model(lesson: dict[str, Any]) -> str:
             if brand_path.is_file()
             else {}
         )
-        model = str((brand or {}).get("narration", {}).get("voice") or "").strip()
+        narration = (brand or {}).get("narration", {})
+        model = str(narration.get("piper_voice") or narration.get("voice") or "").strip()
 
     if not model:
         raise RuntimeError(
@@ -735,7 +736,7 @@ def prepare_pipeline(
         "status": "not_requested" if voice_mode == "silent" else "prepared",
         "language": "vi",
         "mode": voice_mode,
-        "provider": "piper" if voice_mode == "local_piper" else (
+        "provider": "vieneu" if voice_mode == "local_tts" else "piper" if voice_mode == "local_piper" else (
             "supplied" if voice_mode == "supplied_audio" else None
         ),
         "voice_model": voice_model,

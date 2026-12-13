@@ -73,3 +73,13 @@ Việt chốt: mặc định người dùng có laptop có GPU. `setup.ps1` tự
 ## Q13. Dựng video trên máy chủ đám mây: BLOCKED (13/12/2026)
 
 Máy chủ cài được thư viện Python và `npm ci`, `tsc --noEmit` của remotion-composer đạt. Nhưng mạng máy chủ chặn `remotion.media` (trình duyệt nền của Remotion) và `huggingface.co` (giọng Piper), nên không dựng được video ở đây. Dựng trên máy Việt bằng `scripts\windows\dung-series-ch8.cmd`. `setup.ps1` giờ cài `piper-tts` và tải giọng `vi_VN-vais1000-medium` (khoảng 60 MB) nếu chưa có; marker đổi thành `setup-v4-done`.
+
+## Giọng đọc, linh vật và khung dọc (13/12/2026)
+
+- **Giọng đọc:** chuyển từ Piper (giọng nữ) sang VieNeu-TTS v3 Turbo, giọng nam Hải Đăng. Mã nguồn và model đều Apache-2.0, cho phép dùng thương mại khi ghi công. Chạy ONNX trên CPU, không cần PyTorch hay API. Mỗi câu đọc riêng rồi ghép, nên biết chính xác câu nào bắt đầu lúc nào; phụ đề và cảnh bám theo mốc đó. Câu đã đọc được lưu cache theo mã băm.
+- **Linh vật:** Bít, người que đội mũ cử nhân, vẽ bằng SVG trong Remotion. Mỗi cảnh mang một động tác (vẫy tay, chỉ, giảng, suy nghĩ, ăn mừng) do `bht_lesson.py` chọn theo loại cảnh.
+- **Bố cục:** `bhtLayout` tính vùng an toàn dưới logo và trên phụ đề cho từng khung hình. Mọi cảnh đặt nội dung trong vùng này nên logo không che chữ.
+- **Khung hình:** chỉ giữ dọc 9:16 (mặc định) và ngang 16:9 trong ứng dụng.
+- **Câu hỏi ngắn ra video:** Ollama trên máy viết kịch bản theo khuôn năm phần của BHT, rồi dựng thẳng bản nháp MP4. Bản nháp vẫn cần người soạn kiểm tra.
+- **Outro:** đoạn kết dùng `outro.mp4` với độ dài và âm thanh của chính tệp, thiếu tệp thì dùng lại intro.
+- **Chưa kiểm:** dung lượng model VieNeu tải về lần đầu; dựng thử trên máy không có GPU.

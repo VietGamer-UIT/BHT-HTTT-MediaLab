@@ -9,7 +9,9 @@ MediaLab là công cụ làm video của Ban Học tập. Mã nguồn phát tri�
 MediaLab có hai quy trình:
 
 - **Biên tập video có sẵn** (`lecture-edit`): nhận video đã quay, đề xuất chỗ cắt, che thông tin riêng tư, dựng bản hoàn chỉnh có logo, intro, outro, phụ đề, rồi xuất gói đăng.
-- **Tạo video giải bài** (`bht-explainer`): nhận đề bài và tài liệu, tính lời giải, dựng video giải thích theo nhận diện Ban Học tập. Phần nhập đề bài, máy tính lời giải và trang duyệt bài giải nằm trong PR #25.
+- **Tạo video giải bài** (`bht-explainer`): nhận một câu hỏi ngắn, đề bài hoặc tài liệu, tính lời giải khi có số liệu, rồi dựng video giải thích theo khuôn BHT với giọng nam đọc tiếng Việt, linh vật Bít và phụ đề. Mặc định khung dọc 9:16.
+
+Cả hai quy trình mở từ một ứng dụng chung: bấm đúp `MediaLab.cmd`, trình duyệt mở `http://127.0.0.1:8760`.
 
 ## 2. Trong repo có gì
 
@@ -210,7 +212,7 @@ sequenceDiagram
   DH->>DB: Duyệt lời giảng
   DH->>DB: Duyệt phép tính
   NS->>DV: Dựng video từ bài đã duyệt
-  DV->>RM: Cảnh, lời đọc Piper, phụ đề, logo, intro, outro
+  DV->>RM: Cảnh, lời đọc VieNeu-TTS, phụ đề, linh vật, logo, intro, outro
   RM-->>DV: Video MP4
   DV->>DV: Kiểm tra hình, tiếng, thời lượng, phụ đề
   DH->>DB: Xem hết video, đánh dấu đủ bảy mục duyệt bản cuối
@@ -236,11 +238,11 @@ Không đẩy thẳng lên `main`, không xóa nhánh của người khác, khô
 ## 8. Việc còn dang dở
 
 - MediaLab chưa chạy thử đầy đủ trên máy Windows của thành viên và chưa nghiệm thu với một bài giảng thật được phép dùng.
-- Trang duyệt bài giải của PR #25 vẫn dùng giao diện cũ, chưa theo giao diện mới của trang duyệt biên tập.
-- Logo trong video đang rộng 20% khung hình (`width_ratio` trong `brand.yaml`). Bản thử với 7 tập video dọc có ý kiến logo che chữ. Cần dựng thử vài cỡ rồi chốt một con số.
-- Màu trong `brand.yaml` vẫn là xanh đậm, xanh sáng và cam. Giao diện mới đã dùng xanh chàm của logo; video chưa đổi.
-- Video kết đang dùng lại video intro. Khi Ban có video kết riêng, thay tệp và sửa mục `outro` trong `brand.yaml`.
-- Khuôn hình video giải bài theo [quy chuẩn video](QUY_CHUAN_VIDEO_BHT.md) mới là bản thiết kế, chưa làm trong Remotion.
+- Trang duyệt bài giải riêng (`bht_review_server`) vẫn dùng giao diện cũ, chưa theo giao diện của ứng dụng chung.
+- Video kết `outro.mp4` chưa có trong repo. Chép tệp vào `assets/branding/ban-hoc-tap-httt/`; khi thiếu, MediaLab dùng lại intro.
+- Kịch bản viết từ câu hỏi ngắn phụ thuộc chất lượng mô hình Ollama trên máy. Cần thử thêm nhiều môn để chỉnh khuôn kịch bản.
+- Giọng VieNeu-TTS chạy bằng CPU, mỗi câu mất khoảng nửa thời lượng câu đó. Lần dựng sau dùng lại câu đã đọc nên nhanh hơn.
+- Linh vật Bít mới có sáu động tác. Nếu Ban muốn nhân vật khác, thay `remotion-composer/src/components/BhtMascot.tsx`.
 
 ## 9. Liên hệ
 

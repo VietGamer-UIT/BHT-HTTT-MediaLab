@@ -2,7 +2,7 @@
 
 MediaLab là bộ công cụ hỗ trợ Ban Học tập – Khoa Hệ thống Thông tin, Trường Đại học Công nghệ Thông tin làm video. Trước mắt, thành viên Ban Truyền thông dùng chương trình để nhận tư liệu từ người giảng, biên tập, kiểm tra và đóng gói video.
 
-**Tình trạng:** bản thử nghiệm nội bộ. Phase 5 đã có trong nhánh `main`, nhưng MediaLab chưa được chạy thử đầy đủ trên máy Windows của các thành viên và chưa có bài giảng thật được BHT cho phép sử dụng để nghiệm thu.
+**Tình trạng:** bản thử nghiệm nội bộ. Đã dựng thử ba video Hệ điều hành Chương 8 trên một máy Windows (RTX 4060). Chưa nghiệm thu với bài giảng thật được BHT cho phép sử dụng.
 
 ## Mở MediaLab
 
@@ -35,7 +35,11 @@ Những khoảng dừng để đọc trang chiếu, xem công thức, theo dõi 
 
 ### 2. Tạo video giải thích — `bht-explainer`
 
-Quy trình này nhận đề bài và tài liệu, tạo bản nháp bài học có ghi nguồn, cho người duyệt nội dung, dựng video bằng Remotion rồi đóng gói. Nó chạy riêng, không thay đổi `lecture-edit`.
+Quy trình này nhận một câu hỏi, đề bài hoặc tài liệu và dựng video giải thích theo khuôn BHT: câu hỏi mở đầu, giải thích từng bước, ví dụ, mẹo nhớ, tóm tắt. Mặc định khung dọc 9:16 cho TikTok và Reels; chọn ngang 16:9 khi đăng YouTube. Nó chạy riêng, không thay đổi `lecture-edit`.
+
+Trong ứng dụng, chọn **Video giải bài**, gõ câu hỏi ngắn (ví dụ "Thrashing là gì, vì sao máy chậm?"), chọn khung dọc hoặc ngang rồi bấm tạo. Nếu máy có Ollama (khuyên dùng `qwen3:8b`), mô hình trên máy tự viết kịch bản theo khuôn BHT, rồi MediaLab đọc lời, dựng hình và xuất bản nháp MP4. Video này là bản nháp: người soạn vẫn phải xem hết và kiểm tra nội dung trước khi đăng.
+
+Hình ảnh trong video: nền xanh đậm có lưới, chữ và công thức chuyển động, biểu đồ có cột nổi bật, bảng thuật toán tự trượt cột khi chuỗi dài, và linh vật Bít (người que đội mũ cử nhân) đổi động tác theo từng cảnh. Logo BHT nằm giữa phía trên; nội dung luôn bắt đầu bên dưới logo. Phụ đề hiện trọn câu trong khung an toàn.
 
 **Đầu vào**
 
@@ -48,7 +52,8 @@ Quy trình này nhận đề bài và tài liệu, tạo bản nháp bài học 
 - Không bật Ollama, máy chỉ tạo khung bài gồm các đoạn trích kèm nguồn. Người soạn phải viết lại thành lời giảng.
 - Thêm `--use-ollama` để mô hình Ollama đã cài trên máy viết lời giảng nháp. Chương trình chỉ gọi Ollama trên chính máy đó, không tải mô hình, không gọi dịch vụ trên mạng. Lời giảng nháp luôn cần người đọc lại.
 - Ba dạng bài được tính chính xác bằng Python: độ trễ trong mạng máy tính, thay trang FIFO, OPT, LRU và giải thuật Banker. Remotion chỉ hiển thị kết quả đã tính. Lời giảng và phép tính được duyệt riêng.
-- Giọng đọc mặc định là Piper tiếng Việt khai báo trong hồ sơ nhận diện BHT, phải cài sẵn. Thiếu giọng thì chương trình dừng. Chỉ dùng `--voice-mode silent` khi muốn video không lời.
+- Giọng đọc mặc định là giọng nam Hải Đăng của [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) (Apache-2.0, chạy bằng CPU, không cần API). `setup.cmd` cài thư viện và tải model ở lần đầu. Thuật ngữ tiếng Anh được đọc nguyên văn; cách đọc ký hiệu như Δ hay FIFO khai báo trong `assets/branding/ban-hoc-tap-httt/pronunciation.yaml`. Giọng Piper cũ vẫn dùng được với `--voice-mode local_piper`; `--voice-mode silent` cho video không lời.
+- Khi có giọng đọc, máy đo thời lượng từng câu nên phụ đề và cảnh khớp với lời theo từng câu.
 - Nếu đã cài WhisperX và mô hình căn chỉnh tiếng Việt, phụ đề được khớp theo từng từ. Nếu chưa, phụ đề dùng thời gian ước lượng; người duyệt vẫn phải nghe và sửa.
 
 **Duyệt, dựng và đóng gói**
@@ -64,7 +69,14 @@ Quy trình này nhận đề bài và tài liệu, tạo bản nháp bài học 
 python -m tools.video.bht_prompt_to_video --prompt "Giải thích chủ đề cần dạy" --input "D:\BHT\lesson.pdf" --input "D:\BHT\slides.pptx" --output "D:\BHT\lesson.mp4" --artifacts-dir "D:\BHT\artifacts"
 ```
 
-Muốn dùng Ollama, thêm `--use-ollama --ollama-model qwen3:4b`. Muốn đọc tài liệu quét, thêm `--ocr`. Muốn video không lời, thêm `--voice-mode silent`.
+Muốn dùng Ollama, thêm `--use-ollama --ollama-model qwen3:8b`. Muốn dựng luôn bản nháp MP4, thêm `--render`. Khung ngang: `--profile landscape_16_9`. Muốn đọc tài liệu quét, thêm `--ocr`. Muốn video không lời, thêm `--voice-mode silent`.
+
+Dựng lại ba video mẫu Hệ điều hành Chương 8 (dọc mặc định, thêm `ngang` để dựng khung ngang):
+
+```bat
+scripts\windows\dung-series-ch8.cmd
+scripts\windows\dung-series-ch8.cmd ngang
+```
 
 Mở trang duyệt:
 
@@ -230,17 +242,18 @@ sequenceDiagram
 Tài nguyên đang được cấu hình trong `assets/branding/ban-hoc-tap-httt/`:
 
 - `logo.png`: logo BHT.
-- `intro.mp4`: video nhận diện đang được dùng cho cả đoạn mở đầu và đoạn kết.
-- `brand.yaml`: tên đơn vị, màu sắc, kiểu chữ, thời lượng và vị trí logo.
+- `intro.mp4`: đoạn mở đầu.
+- `outro.mp4`: đoạn kết, phát đúng độ dài và âm thanh của tệp. Khi thư mục chưa có tệp này, MediaLab dùng lại `intro.mp4`.
+- `brand.yaml`: tên đơn vị, màu sắc, kiểu chữ, giọng đọc, thời lượng và vị trí logo.
+- `pronunciation.yaml`: cách đọc ký hiệu và từ viết tắt trong lời thoại.
 - `glossary.yaml`: thuật ngữ và cách viết thống nhất.
-
-Chưa có tệp đoạn kết riêng. Nếu BHT muốn đoạn kết khác đoạn mở đầu, cần bổ sung video đã được duyệt rồi cập nhật cấu hình.
 
 ## Giới hạn cần nhớ
 
 - MediaLab vẫn là bản thử nghiệm nội bộ; chưa được xác nhận sẵn sàng vận hành chính thức.
 - Chưa chạy thử đầy đủ trên máy Windows của các thành viên.
-- Mô hình Whisper và Piper cần được cài trước; mô hình lớn có thể tốn nhiều tài nguyên.
+- Mô hình Whisper và giọng đọc VieNeu-TTS được tải ở lần cài đầu; mô hình lớn có thể tốn nhiều tài nguyên.
+- Kịch bản do Ollama viết có thể sai kiến thức. Video tạo từ câu hỏi ngắn luôn là bản nháp cần người soạn kiểm tra.
 - Mốc thời gian phụ đề do nhận dạng giọng nói hoặc ước lượng từ lời giảng cần được người xem kiểm tra và sửa.
 - Đề xuất video ngắn dựa trên từ khóa và mốc thời gian, chưa hiểu đầy đủ ngữ cảnh học thuật.
 - Tính năng che thông tin chỉ hỗ trợ rà soát, không bảo đảm đã ẩn danh.
@@ -256,8 +269,6 @@ Chưa có tệp đoạn kết riêng. Nếu BHT muốn đoạn kết khác đo�
 - [Hướng dẫn người vận hành thuộc Ban Truyền thông](docs/MEDIALAB_OPERATOR_GUIDE.md)
 - [Hướng dẫn sử dụng](docs/USER_GUIDE_BHT.md)
 - [Danh sách kiểm tra trước khi đăng](docs/CHECKLIST_TRUOC_KHI_DANG.md)
-- [Kế hoạch thử nghiệm nội bộ](docs/PILOT_NOI_BO.md)
-- [Thông tin dự án dành cho ChatGPT và thành viên mới](docs/BHT_CONTEXT.md)
-- [Báo cáo kiểm tra repository](docs/BAO_CAO_AUDIT_MEDIALAB.md)
-- [Đánh giá mức độ sẵn sàng](docs/engineering/PRODUCTION_READINESS.md)
-- [Báo cáo kiểm thử](docs/engineering/FINAL_TEST_REPORT.md)
+- [Quyết định kiến trúc](docs/QUYET_DINH_KIEN_TRUC.md)
+- [Khắc phục sự cố](docs/KHAC_PHUC_SU_CO.md)
+- [Giới hạn đã biết](docs/engineering/KNOWN_LIMITATIONS.md)

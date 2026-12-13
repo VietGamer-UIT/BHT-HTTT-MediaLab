@@ -34,6 +34,8 @@ import { ScreenshotScene } from "./components/ScreenshotScene";
 import type { ScreenshotStep } from "./components/ScreenshotScene";
 import { ProviderChip } from "./components/ProviderChip";
 import { resolveAsset } from "./lib/resolveAsset";
+import { BhtScene } from "./components/BhtScenes";
+import { BhtMascotLayer } from "./components/BhtMascot";
 import type { ParticleType } from "./components/ParticleOverlay";
 import { resolveTheme, type ThemeConfig, DEFAULT_THEME } from "./Root";
 
@@ -279,6 +281,9 @@ interface Cut {
   caption?: string;
   // Flow scene props (type: "flow_scene")
   flowSteps?: string[];
+  kicker?: string;
+  mascotPose?: "idle" | "wave" | "point" | "explain" | "think" | "cheer";
+  bhtKind?: string;
   // Terminal scene props (type: "terminal_scene")
   steps?: TerminalStep[];
   terminalTitle?: string;
@@ -727,12 +732,17 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
         algorithmTitle={cut.algorithmTitle}
         algorithmFilter={cut.algorithmFilter}
         caption={cut.caption}
+        kicker={cut.kicker}
       />
     );
   }
 
+  if (cut.type === "bht_scene" && cut.bhtKind) {
+    return <BhtScene cut={cut as any} />;
+  }
+
   if (cut.type === "flow_scene" && cut.flowSteps && cut.flowSteps.length > 0) {
-    return maybeWrapWithBg(<FlowScene title={cut.title} steps={cut.flowSteps} caption={cut.caption} />);
+    return maybeWrapWithBg(<FlowScene title={cut.title} kicker={cut.kicker} steps={cut.flowSteps} caption={cut.caption} />);
   }
 
   // --- Chart types — use theme.chartColors as default palette ---
@@ -956,6 +966,9 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
           </Sequence>
         );
       })}
+
+      {/* Layer 2b: BHT mascot, one figure for the whole video */}
+      {(props as { mascot?: { enabled?: boolean } }).mascot?.enabled && <BhtMascotLayer cuts={cuts as any} />}
 
       {/* Layer 3: Captions (word-by-word highlight) */}
       {captions && captions.length > 0 && (

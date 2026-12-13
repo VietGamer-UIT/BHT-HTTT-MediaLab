@@ -169,7 +169,7 @@ def test_prepare_builds_contiguous_scenes_provenance_srt_and_manifest(tmp_path):
     assert any(item["provenance_type"] == "unverified" for item in scenes[0]["fact_provenance"])
 
     assert prepared["payload"]["edit_decisions"]["renderer_family"] == "bht-explainer-vertical"
-    assert prepared["payload"]["edit_decisions"]["cuts"][1]["chartData"] == [
+    assert prepared["payload"]["edit_decisions"]["cuts"][1]["bars"] == [
         {"label": "A", "value": 12},
         {"label": "B", "value": 8},
     ]

@@ -1,8 +1,8 @@
 {
   "language": "vi",
   "audience": "Sinh viên UIT đang học môn Hệ điều hành.",
-  "output_profile": "landscape_16_9",
-  "voice_mode": "local_piper",
+  "output_profile": "vertical_9_16",
+  "voice_mode": "local_tts",
   "brand_profile": "ban-hoc-tap-httt",
   "sources": [
     {
@@ -21,6 +21,7 @@
     "notes": "Đáp án đã được kiểm bằng hai cách tính độc lập; cần người duyệt xác nhận."
   },
   "title": "Giải bài toán thay trang: FIFO, LRU và OPT",
+  "kicker": "Học HĐH qua bài tập · Chương 8",
   "target_duration_seconds": 285,
   "learning_objectives": [
     "Phân tích chuỗi tham chiếu trang và số khung trang.",
@@ -128,7 +129,8 @@
         "f-fifo",
         "f-lru",
         "f-opt"
-      ]
+      ],
+      "highlight": "min"
     }
   ],
   "sections": [

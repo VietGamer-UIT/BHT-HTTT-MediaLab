@@ -118,9 +118,10 @@ def _probe(path: Path) -> dict[str, Any]:
 
 def render_card(kind: str, brand: dict[str, Any], width: int, height: int, seconds: float = 1.0) -> Path:
     """One brand card: the brand's own file when it has one, else drawn by Remotion."""
-    own = (brand.get(kind) or {}).get("video")
-    if own and (path := Path(brand["profile_path"]).parent / own).is_file():
-        return path
+    section = brand.get(kind) or {}
+    for own in (section.get("video"), section.get("fallback_video")):
+        if own and (path := Path(brand["profile_path"]).parent / own).is_file():
+            return path
     if kind == "watermark" and brand["logo_path"] and not brand["logo_path"].lower().endswith(".svg"):
         source = Path(brand["logo_path"])
         key = hashlib.sha256(source.read_bytes() + str(width).encode()).hexdigest()[:16]
@@ -217,7 +218,16 @@ def apply_branding(video: Path, edit_decisions: Optional[dict[str, Any]] = None)
         if not section.get("enabled"):
             return 0.0
         seconds = float(section["seconds"])
-        index = add_input("-i", str(render_card(kind, brand, width, height, seconds)))
+        card = render_card(kind, brand, width, height, seconds)
+        index = add_input("-i", str(card))
+        own = card.suffix.lower() == ".mp4" and Path(brand["profile_path"]).parent in card.parents
+        if own:
+            # The club's own clip keeps its length and its sound.
+            info = _probe(card)
+            seconds = info["duration"]
+            if info["has_audio"]:
+                add_part(index, f"[{index}:a]apad,atrim=0:{seconds},")
+                return seconds
         add_part(index, f"aevalsrc={CHIME}:d={seconds}:s=48000,")
         return seconds
 

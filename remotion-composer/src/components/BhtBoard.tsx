@@ -8,32 +8,124 @@ export const BHT = {
   font: "'Be Vietnam Pro', 'Segoe UI', 'Noto Sans', sans-serif",
 };
 
-/** Navy board with a moving grid; leaves the top-center band free for the logo watermark. */
-export const BhtBoard: React.FC<{ title?: string; kicker?: string; children: React.ReactNode }> = ({ title, kicker, children }) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
+/**
+ * Where content may go. The logo watermark sits top-center (lib/branding.py: 20% of the width,
+ * 4.5% margin), subtitles sit low, the mascot takes a bottom corner. Everything here keeps clear.
+ */
+export type BhtLayout = {
+  vertical: boolean; unit: number; width: number; height: number;
+  top: number; bottom: number; left: number; right: number;
+  mascot: { x: number; y: number; size: number; mirror: boolean };
+};
+
+export const bhtLayout = (width: number, height: number): BhtLayout => {
+  const vertical = height > width;
   const unit = Math.min(width, height) / 1080;
-  const enter = spring({ frame, fps, config: { damping: 18 } });
-  const drift = (frame * 0.4) % 60;
+  const logoBottom = Math.round(width * 0.045) + Math.round((width * 0.2 * 346) / 1221);
+  if (vertical) {
+    // Captions start near 63% of the height; the mascot stands between the content and them.
+    return {
+      vertical, unit, width, height,
+      top: logoBottom + 70 * unit, bottom: height * 0.555, left: width * 0.06, right: width * 0.06,
+      mascot: { x: width * 0.05, y: height * 0.555, size: 250 * unit, mirror: false },
+    };
+  }
+  return {
+    vertical, unit, width, height,
+    top: logoBottom + 36 * unit, bottom: height * 0.80, left: width * 0.06, right: width * 0.06,
+    mascot: { x: width - 230 * unit, y: height - 290 * unit, size: 250 * unit, mirror: true },
+  };
+};
+
+export const useBhtLayout = (): BhtLayout => {
+  const { width, height } = useVideoConfig();
+  return bhtLayout(width, height);
+};
+
+/** Navy stage: drifting grid, two slow glows and a few rising bits. Keeps every frame moving. */
+export const BhtBackdrop: React.FC = () => {
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
+  const drift = (frame * 0.35) % 60;
+  const t = frame / 30;
+  const bits = Array.from({ length: 14 }, (_, i) => {
+    const speed = 18 + (i * 7) % 23;
+    const y = height - ((t * speed + i * 137) % (height + 80));
+    const x = (((i * 389) % 1000) / 1000) * width;
+    return { x, y, char: i % 3 === 0 ? "1" : i % 3 === 1 ? "0" : "▢", size: 18 + (i % 4) * 6, o: 0.08 + (i % 5) * 0.025 };
+  });
   return (
-    <AbsoluteFill style={{ background: BHT.bg, color: BHT.text, fontFamily: BHT.font }}>
+    <AbsoluteFill style={{ background: BHT.bg, overflow: "hidden" }}>
       <AbsoluteFill style={{
         backgroundImage: `linear-gradient(${BHT.line} 1px, transparent 1px), linear-gradient(90deg, ${BHT.line} 1px, transparent 1px)`,
-        backgroundSize: "60px 60px", backgroundPosition: `${drift}px ${drift}px`, opacity: 0.55,
+        backgroundSize: "60px 60px", backgroundPosition: `${drift}px ${drift}px`, opacity: 0.5,
       }} />
-      <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 40%, rgba(76,194,255,0.10), transparent 65%)" }} />
       <div style={{
-        position: "absolute", left: "6%", right: "6%", top: height > width ? "13%" : "15%", bottom: "17%",
-        display: "flex", flexDirection: "column", gap: 22 * unit,
-        opacity: enter, transform: `translateY(${interpolate(enter, [0, 1], [24, 0])}px)`,
+        position: "absolute", width: width * 0.7, height: width * 0.7, borderRadius: "50%",
+        left: width * (0.1 + 0.08 * Math.sin(t * 0.3)), top: height * (0.15 + 0.06 * Math.cos(t * 0.25)),
+        background: "radial-gradient(circle, rgba(76,194,255,0.16), transparent 65%)",
+      }} />
+      <div style={{
+        position: "absolute", width: width * 0.55, height: width * 0.55, borderRadius: "50%",
+        left: width * (0.45 + 0.07 * Math.cos(t * 0.22)), top: height * (0.45 + 0.05 * Math.sin(t * 0.31)),
+        background: "radial-gradient(circle, rgba(255,184,77,0.09), transparent 65%)",
+      }} />
+      {bits.map((b, i) => (
+        <div key={i} style={{
+          position: "absolute", left: b.x, top: b.y, fontSize: b.size, fontWeight: 800,
+          color: i % 2 ? BHT.primary : BHT.accent, opacity: b.o, fontFamily: "monospace",
+        }}>{b.char}</div>
+      ))}
+    </AbsoluteFill>
+  );
+};
+
+/** Enter by sliding up out of a light blur, leave by fading; used by every BHT scene. */
+export const useSceneMotion = () => {
+  const frame = useCurrentFrame();
+  const { fps, durationInFrames } = useVideoConfig();
+  const enter = spring({ frame, fps, config: { damping: 16, stiffness: 110 } });
+  const exit = interpolate(frame, [durationInFrames - 9, durationInFrames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return {
+    enter, exit,
+    style: {
+      opacity: Math.min(enter, exit),
+      transform: `translateY(${interpolate(enter, [0, 1], [46, 0])}px) scale(${interpolate(exit, [0, 1], [0.97, 1])})`,
+      filter: `blur(${interpolate(enter, [0, 1], [8, 0])}px)`,
+    } as React.CSSProperties,
+  };
+};
+
+/** Kicker + title under the logo band, content in the safe box. */
+export const BhtBoard: React.FC<{ title?: string; kicker?: string; children: React.ReactNode; align?: "center" | "start" }> = ({ title, kicker, children, align = "center" }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const L = useBhtLayout();
+  const { style } = useSceneMotion();
+  const bar = spring({ frame: frame - 6, fps, config: { damping: 20 } });
+  return (
+    <AbsoluteFill style={{ color: BHT.text, fontFamily: BHT.font }}>
+      <BhtBackdrop />
+      <div style={{
+        position: "absolute", left: L.left, right: L.right, top: L.top, height: L.bottom - L.top,
+        display: "flex", flexDirection: "column", gap: 22 * L.unit, ...style,
       }}>
         {(kicker || title) && (
-          <div>
-            {kicker && <div style={{ color: BHT.primary, fontWeight: 700, letterSpacing: 2, fontSize: 20 * unit }}>{kicker}</div>}
-            {title && <div style={{ fontWeight: 800, fontSize: 52 * unit, lineHeight: 1.15, marginTop: 6 * unit }}>{title}</div>}
+          <div style={{ textAlign: L.vertical ? "center" : "left" }}>
+            {kicker && (
+              <div style={{ display: "inline-block", color: BHT.primary, fontWeight: 800, letterSpacing: 2, fontSize: (L.vertical ? 24 : 20) * L.unit, textTransform: "uppercase" }}>{kicker}</div>
+            )}
+            {title && (
+              <div style={{ fontWeight: 800, fontSize: (L.vertical ? 58 : 50) * L.unit, lineHeight: 1.18, marginTop: 6 * L.unit }}>{title}</div>
+            )}
+            <div style={{
+              height: 5 * L.unit, borderRadius: 3, background: `linear-gradient(90deg, ${BHT.primary}, ${BHT.accent})`,
+              width: `${interpolate(bar, [0, 1], [0, L.vertical ? 40 : 18])}%`, marginTop: 12 * L.unit,
+              marginLeft: L.vertical ? "auto" : 0, marginRight: L.vertical ? "auto" : 0,
+            }} />
           </div>
         )}
-        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", justifyContent: "center" }}>{children}</div>
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", justifyContent: align === "center" ? "center" : "flex-start" }}>{children}</div>
       </div>
     </AbsoluteFill>
   );

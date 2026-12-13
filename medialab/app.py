@@ -26,7 +26,7 @@ class NewProject(BaseModel):
     prompt: str = ""
     inputs: list[str] = Field(default_factory=list)
     profile: str = "vertical_9_16"
-    voice_mode: str = "local_piper"
+    voice_mode: str = "local_tts"
     ocr: bool = False
     use_ollama: bool = False
     ollama_model: str = "qwen3:4b"

@@ -24,7 +24,8 @@ intro:
   seconds: 4.0
 outro:
   enabled: true
-  video: intro.mp4
+  video: outro.mp4            # the club's outro, played at its own length with its own sound
+  fallback_video: intro.mp4   # used while outro.mp4 is not in the folder
   seconds: 4.0
   text: Cảm ơn bạn đã theo dõi
 watermark:
@@ -37,5 +38,7 @@ watermark:
 # Defaults for agents choosing narration (local only).
 narration:
   language: vi
-  provider: piper
-  voice: vi_VN-vais1000-medium   # found under OPENMONTAGE_MODELS_DIR
+  provider: vieneu          # VieNeu-TTS, Apache-2.0, runs on CPU, no API key
+  voice: Hải Đăng           # male, northern accent; list others with: python -m tools.video.bht_voice --list
+  piper_voice: vi_VN-vais1000-medium   # older Piper voice, used with voice_mode local_piper
+  pronunciation: pronunciation.yaml

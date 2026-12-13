@@ -55,6 +55,12 @@ if (-not (Get-ChildItem -LiteralPath $piperDir -Recurse -Filter 'vi_VN-vais1000-
     New-Item -ItemType Directory -Force -Path $piperDir | Out-Null
     Invoke-Checked 'Tải giọng vi_VN-vais1000-medium' { & $venv -m piper.download_voices --download-dir $piperDir 'vi_VN-vais1000-medium' }
 }
+# Giọng nam đọc tiếng Việt cho video giải bài (VieNeu-TTS, Apache-2.0, chạy bằng CPU, không cần API).
+# Lần đầu tải model giọng đọc từ Hugging Face. Đặt MEDIALAB_SKIP_VIENEU=1 để bỏ qua và dùng giọng Piper cũ.
+if ($env:MEDIALAB_SKIP_VIENEU -ne '1') {
+    Invoke-Checked 'Cài giọng đọc VieNeu-TTS' { & $venv -m pip install --disable-pip-version-check -q 'vieneu>=3.8,<4' }
+    Invoke-Checked 'Tải model giọng đọc và thử một câu (chỉ tải lần đầu)' { & $venv -m tools.video.bht_voice --warmup }
+}
 # Mặc định máy có GPU NVIDIA thì cài thư viện tăng tốc phiên âm. Đặt MEDIALAB_INSTALL_CUDA=0 để bỏ qua.
 if ((Get-Command nvidia-smi -ErrorAction SilentlyContinue) -and $env:MEDIALAB_INSTALL_CUDA -ne '0') {
     Invoke-Checked 'Cài thư viện tăng tốc phiên âm CUDA (khoảng 600 MB, chỉ tải lần đầu)' { & $venv -m pip install --disable-pip-version-check -q 'nvidia-cublas-cu12' }
@@ -78,5 +84,5 @@ if (Get-Command npm -ErrorAction SilentlyContinue) {
 }
 Invoke-Checked 'Kiểm tra công cụ và cấu hình (không tự tải model lớn)' { & $venv -m lecture doctor }
 Set-Content -LiteralPath (Join-Path $PSScriptRoot '.venv\setup-done') -Value (Get-Date)
-Set-Content -LiteralPath (Join-Path $PSScriptRoot '.venv\setup-v4-done') -Value (Get-Date)
+Set-Content -LiteralPath (Join-Path $PSScriptRoot '.venv\setup-v5-done') -Value (Get-Date)
 Write-Host "`nXong. Bấm đúp MediaLab.cmd để mở MediaLab." -ForegroundColor Green

@@ -55,6 +55,7 @@
       "type": "string",
       "enum": [
         "supplied_audio",
+        "local_tts",
         "local_piper",
         "silent"
       ],
@@ -471,6 +472,13 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "highlight": {
+            "enum": [
+              "min",
+              "max"
+            ],
+            "description": "Which bar to mark as the answer, e.g. min for fewest page faults."
           }
         }
       }
@@ -1052,6 +1060,21 @@
           "maxLength": 2000
         }
       }
+    },
+    "voice_name": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "VieNeu-TTS preset voice when voice_mode=local_tts; default comes from brand.yaml (Hải Đăng, male)."
+    },
+    "mascot": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show the BHT mascot Bít beside the explanation."
+    },
+    "kicker": {
+      "type": "string",
+      "maxLength": 60,
+      "description": "Short series label shown above each scene title, e.g. 'Học HĐH qua bài tập · Chương 8'."
     }
   },
   "allOf": [

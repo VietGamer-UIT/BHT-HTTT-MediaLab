@@ -89,7 +89,7 @@ visual inspection of a complete render.
 ## BHT Windows pilot
 
 Use only footage with documented permission. The pilot procedure and privacy
-rules are in `docs/PILOT_NOI_BO.md`. Cover at least:
+rules are in `docs/CHECKLIST_TRUOC_KHI_DANG.md`. Cover at least:
 - One Teams/screen-recording case with slide animation.
 - One presenter-at-board/podium case, if consent and suitable footage exist.
 - A low-resource Windows machine as well as the development machine.

@@ -113,4 +113,4 @@ MediaLab không tự đăng lên YouTube, Facebook, TikTok hoặc website BHT. S
 - Che tên tài khoản Windows, đường dẫn cá nhân và dữ liệu lớp học trước khi gửi nhật ký.
 - Không gửi video, âm thanh, bản chép lời, tệp `.env`, mã truy cập hoặc toàn bộ thư mục `projects/` lên GitHub.
 
-Dùng [Kế hoạch thử nghiệm nội bộ](PILOT_NOI_BO.md) để ghi nhận kết quả trên máy thật và [Danh sách kiểm tra trước khi đăng](CHECKLIST_TRUOC_KHI_DANG.md) cho mỗi video.
+Dùng [Danh sách kiểm tra trước khi đăng](CHECKLIST_TRUOC_KHI_DANG.md) cho mỗi video.

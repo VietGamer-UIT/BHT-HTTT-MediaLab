@@ -69,11 +69,13 @@ def test_build_render_inputs_maps_lesson_to_bht_remotion_family_and_chart(tmp_pa
     assert decision["render_runtime"] == "remotion"
     assert decision["renderer_family"] == "bht-explainer-vertical"
     assert decision["playbook"] == "bht-educational-motion"
-    assert [cut["type"] for cut in decision["cuts"]] == ["callout", "bar_chart"]
-    assert decision["cuts"][0]["callout_type"] == "info"
-    assert decision["cuts"][1]["chartData"] == [
+    assert [cut["type"] for cut in decision["cuts"]] == ["bht_scene", "bht_scene"]
+    assert decision["cuts"][1]["bhtKind"] == "bars"
+    assert decision["cuts"][1]["bars"] == [
         {"label": "A", "value": 10}, {"label": "B", "value": 15}
     ]
+    assert decision["mascot"]["enabled"] is True
+    assert all(cut.get("mascotPose") for cut in decision["cuts"])
     assert payload["scene_plan"][0]["shot_intent"]
     assert len(decision["captions"]) > 3
     assert any(word["pageBreakAfter"] for word in decision["captions"])
@@ -114,32 +116,39 @@ def test_supplied_audio_requires_an_existing_file(tmp_path):
         build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4", render_runtime="remotion")
 
 
+def _write_test_wav(path, seconds=1.0):
+    import wave
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(22050)
+        handle.writeframes(b"\x00\x00" * int(22050 * seconds))
+
+
 def test_local_piper_generates_vietnamese_voice_without_cloud(monkeypatch, tmp_path):
     from types import SimpleNamespace
 
     from tools.audio.piper_tts import PiperTTS
-    from tools.video import bht_lesson
 
     lesson = lesson_template()
     lesson["voice_mode"] = "local_piper"
     lesson["voice_model"] = "vi_VN-vais1000-medium"
 
-    generated = {}
+    generated = []
 
     def fake_execute(self, inputs):
-        generated.update(inputs)
-        output = Path(inputs["output_path"])
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_bytes(b"RIFF-test")
+        generated.append(inputs)
+        _write_test_wav(Path(inputs["output_path"]))
         return SimpleNamespace(success=True, error=None)
 
     monkeypatch.setattr(PiperTTS, "execute", fake_execute)
-    monkeypatch.setattr(bht_lesson, "_audio_duration", lambda path: 18.0)
 
     payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4", render_runtime="remotion")
 
-    assert generated["model"] == "vi_VN-vais1000-medium"
-    assert "Hãy đọc dữ liệu trước." in generated["text"]
+    assert {item["model"] for item in generated} == {"vi_VN-vais1000-medium"}
+    assert any("Hãy đọc dữ liệu trước." in item["text"] for item in generated)
+    assert payload["edit_decisions"]["subtitles"]["human_sync_required"] is False
     assert payload["audio_path"].endswith("medialab-work/narration-vi.wav")
     assert payload["edit_decisions"]["metadata"]["voice_mode"] == "local_piper"
 
@@ -189,9 +198,11 @@ def test_title_cue_maps_to_the_hero_title_component_contract(tmp_path):
     payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4", render_runtime="remotion")
     title = payload["edit_decisions"]["cuts"][0]
 
-    assert title["type"] == "hero_title"
-    assert title["text"] == "Mở đầu"
-    assert title["heroSubtitle"] == "Mục tiêu của buổi học"
+    assert title["type"] == "bht_scene"
+    assert title["bhtKind"] == "hero"
+    assert title["title"] == "Mở đầu"
+    assert title["subtitle"] == "Mục tiêu của buổi học"
+    assert title["opening"] is True
 
 
 def test_render_payload_calls_the_existing_video_compose_tool(monkeypatch):
@@ -218,7 +229,6 @@ def test_local_piper_defaults_to_the_official_bht_brand_voice(monkeypatch, tmp_p
     from types import SimpleNamespace
 
     from tools.audio.piper_tts import PiperTTS
-    from tools.video import bht_lesson
 
     lesson = lesson_template()
     lesson["voice_mode"] = "local_piper"
@@ -226,12 +236,10 @@ def test_local_piper_defaults_to_the_official_bht_brand_voice(monkeypatch, tmp_p
 
     def fake_execute(self, inputs):
         captured.update(inputs)
-        Path(inputs["output_path"]).parent.mkdir(parents=True, exist_ok=True)
-        Path(inputs["output_path"]).write_bytes(b"RIFF-test")
+        _write_test_wav(Path(inputs["output_path"]))
         return SimpleNamespace(success=True, error=None)
 
     monkeypatch.setattr(PiperTTS, "execute", fake_execute)
-    monkeypatch.setattr(bht_lesson, "_audio_duration", lambda path: 18.0)
 
     payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4", render_runtime="remotion")
 
@@ -259,3 +267,32 @@ def test_render_payload_refuses_missing_or_unsupported_runtime(monkeypatch, runt
     with pytest.raises(ValueError, match="Không tự chuyển renderer"):
         render_payload({"edit_decisions": {"render_runtime": runtime}})
     assert called is False
+
+
+def test_local_tts_uses_the_brand_male_voice_and_measures_each_sentence(monkeypatch, tmp_path):
+    from tools.video import bht_voice
+
+    lesson = lesson_template()
+    lesson["voice_mode"] = "local_tts"
+    spoken = []
+
+    def fake_synth(text, engine, voice, target, piper_options):
+        spoken.append((engine, voice, text))
+        _write_test_wav(target.with_suffix(".raw.wav"), 1.5)
+        bht_voice._to_pcm(target.with_suffix(".raw.wav"), target)
+
+    monkeypatch.setattr(bht_voice, "_synth_one", fake_synth)
+    payload = build_render_inputs(lesson, tmp_path, tmp_path / "video.mp4", render_runtime="remotion")
+
+    assert {(engine, voice) for engine, voice, _ in spoken} == {("vieneu", "Hải Đăng")}
+    decision = payload["edit_decisions"]
+    assert decision["metadata"]["voice_mode"] == "local_tts"
+    assert decision["subtitles"]["human_sync_required"] is False
+    assert payload["audio_path"].endswith("narration-vi.wav")
+
+
+def test_spoken_form_reads_symbols_but_keeps_words():
+    from tools.video.bht_voice import spoken_form
+
+    assert "đen ta" in spoken_form("Cửa sổ Δ = 10")
+    assert spoken_form("page fault xảy ra") == "page fault xảy ra"
