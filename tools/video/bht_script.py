@@ -76,7 +76,9 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
                 needed.append(part["image"])
                 assets.append({"path": part["image"].name, "purpose": part["label"], "permission": "user_owned"})
         elif index == 0:
-            cue = {"type": "title", "description": title}
+            # The opening card shows the video's own name in large type, not the part's label.
+            cue = {"type": "title", "description": part["label"]}
+            part["label"] = title[:60]
         elif last and part["items"]:
             cue = {"type": "recap", "description": part["label"]}
         elif len(part["items"]) >= 2:
