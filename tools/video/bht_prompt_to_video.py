@@ -56,14 +56,20 @@ def main() -> int:
         )
         lesson = None
         if args.use_ollama:
-            try:
-                lesson = draft_lesson_with_ollama(
-                    intake, model=args.ollama_model, base_url=args.ollama_url,
-                    output_profile=args.profile, voice_mode=args.voice_mode,
-                )
-            except RuntimeError as exc:
-                # No Ollama on this machine (or it failed): keep going with the offline scaffold.
-                print("Ollama không dùng được, chuyển sang khung bài offline: " + str(exc), file=sys.stderr)
+            for attempt in (1, 2):
+                try:
+                    lesson = draft_lesson_with_ollama(
+                        intake, model=args.ollama_model, base_url=args.ollama_url,
+                        output_profile=args.profile, voice_mode=args.voice_mode,
+                    )
+                    break
+                except RuntimeError as exc:
+                    # No Ollama on this machine: keep going with the offline scaffold.
+                    print("Ollama không dùng được, chuyển sang khung bài offline: " + str(exc), file=sys.stderr)
+                    break
+                except Exception as exc:  # the model wrote JSON we cannot use; ask once more
+                    print(f"Kịch bản Ollama viết lần {attempt} chưa dùng được ({type(exc).__name__}: {exc})",
+                          file=sys.stderr)
         if lesson is None:
             lesson = build_intake_scaffold(
                 intake, output_profile=args.profile, voice_mode=args.voice_mode

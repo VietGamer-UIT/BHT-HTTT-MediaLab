@@ -19,3 +19,16 @@ def test_prompt_to_lesson_keeps_going_when_ollama_is_missing(tmp_path):
     assert "Ollama không dùng được" in result.stderr
     lesson = json.loads((tmp_path / "art" / "lesson.json").read_text(encoding="utf-8"))
     assert lesson["sections"]
+
+
+def test_loose_llm_json_is_tidied_instead_of_failing():
+    from tools.video.bht_intake import _tidy_llm_lesson
+
+    lesson = _tidy_llm_lesson({
+        "title": "Deadlock", "facts": ["Deadlock cần đủ bốn điều kiện", {"claim": ""}],
+        "sections": ["rác", {"label": "Mở bài", "narration": "Deadlock là gì?", "visual_cues": ["title", "hình vui"]}],
+    })
+    assert lesson["facts"] == [{"claim": "Deadlock cần đủ bốn điều kiện", "id": "fact-1", "source_ids": []}]
+    [section] = lesson["sections"]
+    assert [c["type"] for c in section["visual_cues"]] == ["title", "title"]
+    assert section["id"] == "s2" and section["fact_refs"] == []

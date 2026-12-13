@@ -236,6 +236,47 @@ def _validate_voice_mode(voice_mode: str) -> str:
     return voice_mode
 
 
+CUE_TYPES = {"title", "step", "diagram", "chart", "formula", "worked_example", "stat_card", "vocabulary",
+             "recap", "code", "network_delay", "paging", "bankers", "working_set", "flow"}
+
+
+def _tidy_llm_lesson(lesson: Any) -> dict[str, Any]:
+    """Small local models often return a fact or a cue as a bare string. Turn those into the objects
+    the schema expects instead of failing the whole video after minutes of generation."""
+    if not isinstance(lesson, dict):
+        raise ValueError("Local LLM không trả về một object bài học.")
+    facts = []
+    for index, fact in enumerate(lesson.get("facts") or [], 1):
+        if isinstance(fact, str):
+            fact = {"claim": fact}
+        if isinstance(fact, dict) and str(fact.get("claim") or "").strip():
+            fact.setdefault("id", f"fact-{index}")
+            fact["source_ids"] = [x for x in fact.get("source_ids") or [] if isinstance(x, str)]
+            facts.append(fact)
+    lesson["facts"] = facts
+    sections = []
+    for index, section in enumerate(lesson.get("sections") or [], 1):
+        if not isinstance(section, dict) or not str(section.get("narration") or "").strip():
+            continue
+        section.setdefault("id", f"s{index}")
+        section["label"] = str(section.get("label") or section["id"])
+        cues = []
+        for cue in section.get("visual_cues") or []:
+            if isinstance(cue, str):
+                cue = {"type": cue if cue in CUE_TYPES else "title", "description": cue}
+            if isinstance(cue, dict) and cue.get("type") in CUE_TYPES:
+                cue["description"] = str(cue.get("description") or cue.get("text") or section["label"])
+                cues.append(cue)
+        section["visual_cues"] = cues or [{"type": "title", "description": section["label"]}]
+        for key in ("fact_refs", "source_refs"):
+            section[key] = [x for x in section.get(key) or [] if isinstance(x, str)]
+        sections.append(section)
+    lesson["sections"] = sections
+    if not isinstance(lesson.get("learning_objectives"), list):
+        lesson["learning_objectives"] = [str(lesson.get("learning_objectives") or lesson.get("title") or "")]
+    return lesson
+
+
 def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
                              base_url: str = "http://127.0.0.1:11434",
                              output_profile: str = "vertical_9_16",
@@ -266,7 +307,7 @@ def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
         "Cấu trúc 5-7 section từ hook đến recap. Nếu chỉ có một câu hỏi ngắn, tự nghĩ một ví dụ minh họa đơn giản trong lời thoại và nói rõ đó là ví dụ minh họa. Chỉ được dùng source IDs: "
         + json.dumps(list(allowed.keys())) + "\nPROFILE=" + output_profile + "\nSOURCE_EXCERPTS=" + context
     )
-    lesson = _ollama_json(base_url, model, prompt)
+    lesson = _tidy_llm_lesson(_ollama_json(base_url, model, prompt))
     lesson["language"] = "vi"
     lesson["output_profile"] = output_profile
     lesson["voice_mode"] = _validate_voice_mode(voice_mode)
