@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
+from medialab import VERSION
 from medialab.assistant import answer as assistant_answer
 from medialab.jobs import REPO_ROOT, Runner, Store, build_argv, default_home, read_log
 
@@ -80,6 +81,10 @@ def create_app(home: Path | None = None, start_runner: bool = True) -> FastAPI:
     @app.get("/brand/logo.png")
     def logo() -> FileResponse:
         return FileResponse(LOGO)
+
+    @app.get("/api/health")
+    def health() -> dict[str, str]:
+        return {"app": "medialab", "version": VERSION}
 
     @app.post("/api/assistant")
     def assistant(body: AskMediaLab) -> dict[str, Any]:

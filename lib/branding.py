@@ -203,18 +203,20 @@ def apply_branding(video: Path, edit_decisions: Optional[dict[str, Any]] = None)
     body = _probe(video)
     width, height = body["width"], body["height"]
     inputs, graph, joined = [], [], []
+    lengths: list[float] = []
 
     def add_input(*args: str) -> int:
         inputs.extend(args)
         return inputs.count("-i") - 1
 
-    def add_part(index: int, audio: str, video_label: Optional[str] = None) -> None:
+    def add_part(index: int, audio: str, video_label: Optional[str] = None, seconds: float = 0.0) -> None:
         n = len(joined)
+        lengths.append(seconds)
         graph.append(
             f"{video_label or f'[{index}:v]'}scale={width}:{height}"
             f":force_original_aspect_ratio=decrease:out_range=tv:out_color_matrix=bt709,"
             f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=white,fps={body['fps']},"
-            f"setsar=1,format=yuv420p[v{n}]"
+            f"setsar=1,format=yuv420p,settb=AVTB[v{n}]"
         )
         graph.append(f"{audio}aresample=48000,aformat=channel_layouts=stereo[a{n}]")
         joined.append(f"[v{n}][a{n}]")
@@ -243,19 +245,22 @@ def apply_branding(video: Path, edit_decisions: Optional[dict[str, Any]] = None)
                 )
                 label = f"[{kind}v]"
             if info["has_audio"]:
-                add_part(index, f"[{index}:a]apad,atrim=0:{seconds},", label)
+                add_part(index, f"[{index}:a]apad,atrim=0:{seconds},", label, seconds)
                 return seconds
-        add_part(index, f"aevalsrc={CHIME}:d={seconds}:s=48000,", label)
+        add_part(index, f"aevalsrc={CHIME}:d={seconds}:s=48000,", label, seconds)
         return seconds
 
     intro = add_card("intro")
     body_index = add_input("-i", str(video))
     mark = brand.get("watermark") or {}
     label = None
+    vertical = height > width
     if mark.get("enabled"):
-        mark_width = round(width * mark["width_ratio"] / 2) * 2
+        # 9:16 videos get a larger logo placed a little lower (phone apps draw over the very top).
+        ratio = mark.get("vertical_width_ratio", mark["width_ratio"]) if vertical else mark["width_ratio"]
+        mark_width = round(width * ratio / 2) * 2
         mark_index = add_input("-i", str(render_card("watermark", brand, mark_width, mark_width)))
-        margin = round(width * mark["margin_ratio"])
+        margin = round(width * (mark.get("vertical_margin_ratio", mark["margin_ratio"]) if vertical else mark["margin_ratio"]))
         position = str(mark.get("position", "top-right"))
         x, y = _watermark_position(position, margin)
         graph.append(f"[{mark_index}:v]format=rgba,colorchannelmixer=aa={mark['opacity']}[wm]")
@@ -267,9 +272,22 @@ def apply_branding(video: Path, edit_decisions: Optional[dict[str, Any]] = None)
         f"[{body_index}:a]apad,atrim=0:{duration}," if body["has_audio"]
         else f"anullsrc=r=48000:cl=stereo:d={duration},",
         label,
+        duration,
     )
     outro = add_card("outro")
-    graph.append(f"{''.join(joined)}concat=n={len(joined)}:v=1:a=1[v][a]")
+    # Soft cross-fades between intro, lesson and outro instead of hard cuts.
+    fade = float(brand.get("transition_seconds", 0.5))
+    fade = max(0.0, min(fade, min(lengths) / 3)) if len(lengths) > 1 else 0.0
+    if fade <= 0:
+        graph.append(f"{''.join(joined)}concat=n={len(joined)}:v=1:a=1[v][a]")
+    else:
+        video_label, audio_label, total = "[v0]", "[a0]", lengths[0]
+        for n in range(1, len(joined)):
+            last = n == len(joined) - 1
+            out_v, out_a = ("[v]", "[a]") if last else (f"[x{n}]", f"[y{n}]")
+            graph.append(f"{video_label}[v{n}]xfade=transition=fade:duration={fade}:offset={total - fade:.3f}{out_v}")
+            graph.append(f"{audio_label}[a{n}]acrossfade=d={fade}{out_a}")
+            video_label, audio_label, total = out_v, out_a, total + lengths[n] - fade
 
     branded = video.with_name(video.stem + ".branded.mp4")
     _run([
@@ -284,7 +302,8 @@ def apply_branding(video: Path, edit_decisions: Optional[dict[str, Any]] = None)
     sidecar = None
     if source and Path(source).suffix.lower() == ".srt" and Path(source).is_file():
         sidecar = video.with_suffix(".srt")
-        sidecar.write_text(shift_srt(Path(source).read_text(encoding="utf-8"), intro), encoding="utf-8")
+        start = intro - fade if intro else 0.0
+        sidecar.write_text(shift_srt(Path(source).read_text(encoding="utf-8"), start), encoding="utf-8")
     return {
         "profile": brand["profile_path"],
         "identity": "logo" if brand["logo_path"] else "temporary text identity (logo file missing)",

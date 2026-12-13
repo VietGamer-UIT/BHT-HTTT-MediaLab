@@ -282,7 +282,8 @@ interface Cut {
   // Flow scene props (type: "flow_scene")
   flowSteps?: string[];
   kicker?: string;
-  mascotPose?: "idle" | "wave" | "point" | "explain" | "think" | "cheer";
+  mascotPose?: "idle" | "wave" | "point" | "explain" | "think" | "surprise" | "cheer";
+  mascotThen?: "idle" | "wave" | "point" | "explain" | "think" | "surprise" | "cheer";
   bhtKind?: string;
   // Terminal scene props (type: "terminal_scene")
   steps?: TerminalStep[];

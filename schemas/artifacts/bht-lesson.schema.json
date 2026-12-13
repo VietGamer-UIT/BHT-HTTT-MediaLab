@@ -1074,7 +1074,7 @@
     "kicker": {
       "type": "string",
       "maxLength": 60,
-      "description": "Short series label shown above each scene title, e.g. 'Học HĐH qua bài tập · Chương 8'."
+      "description": "Short series label shown above each scene title, e.g. 'Hệ điều hành · Bộ nhớ ảo'."
     }
   },
   "allOf": [

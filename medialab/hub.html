@@ -94,7 +94,7 @@ button,input,textarea,select{font:inherit;color:inherit}
 
 /* vùng thả file */
 .drop{border:2.5px dashed var(--blue);border-radius:18px;background:var(--pale);padding:clamp(24px,4vw,44px);text-align:center;display:grid;gap:14px;justify-items:center}
-.drop svg{width:84px;height:84px}
+
 .drop p.big{font-size:20px;font-weight:700}
 .drop.drag{background:light-dark(#cacce4,#232870)}
 .film{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x mandatory}
@@ -362,6 +362,27 @@ body{padding-bottom:112px}
 .ml-panel form{display:flex;gap:8px;padding:10px;border-top:1.5px solid var(--line)}
 .ml-panel input{flex:1;min-height:42px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg)}
 @media (max-width:560px){.ml-tip{display:none}}
+
+/* mascot MediaLab: drawn by mascot() in the script below */
+.mascot-head{display:block;width:46px;height:50px;margin-right:2px}
+.mascot-foot{display:block;width:56px;height:60px}
+.credit .pline{display:flex;gap:12px;align-items:center}
+.mascot-drop{display:block;width:130px;height:140px}
+.drop .mascot-drop svg,.mascot-head svg,.mascot-foot svg,.ml-fab svg,.ml-panel header svg{width:100%;height:100%}
+.ml-panel header [data-mascot]{display:block;width:40px;height:43px}
+.ml-fab [data-mascot]{display:block;width:62px;height:66px}
+.m-bob{animation:m-bob 2.4s ease-in-out infinite;transform-origin:100px 205px}
+.m-wave{animation:m-wave .9s ease-in-out infinite;transform-box:fill-box;transform-origin:20% 80%}
+.m-blink{animation:m-blink 4s infinite;transform-box:fill-box;transform-origin:center}
+.m-tassel{animation:m-tassel 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0}
+.m-float{animation:m-float 2s ease-in-out infinite}
+.drop:hover .m-bob,.drop.drag .m-bob{animation-duration:.8s}
+@keyframes m-bob{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-6px) scale(.98,1.02)}}
+@keyframes m-wave{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(28deg)}}
+@keyframes m-blink{0%,46%,50%,100%{transform:scaleY(1)}48%{transform:scaleY(.1)}}
+@keyframes m-tassel{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(10deg)}}
+@keyframes m-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.m-bob,.m-wave,.m-blink,.m-tassel,.m-float{animation:none}}
 </style>
 
 </head>
@@ -371,7 +392,7 @@ body{padding-bottom:112px}
   <a class="org" href="#bien-tap" aria-label="MediaLab, công cụ làm video của Ban Học tập Khoa Hệ thống Thông tin">
    <img id="lg-head" alt="Ban Học tập Hệ thống Thông tin">
    <span class="sep" aria-hidden="true"></span>
-   <span class="name"><b>MediaLab</b><small>Công cụ làm video</small></span>
+   <span class="mascot-head" data-mascot="chao" aria-hidden="true"></span><span class="name"><b>MediaLab</b><small>Công cụ làm video</small></span>
   </a>
   <nav class="tabs" aria-label="Chọn việc">
    <a href="#bien-tap" data-v="bien-tap">Biên tập video<span class="badge" id="b-edit" hidden></span></a>
@@ -392,7 +413,7 @@ body{padding-bottom:112px}
     <h2>Gửi video cần biên tập</h2>
     <p class="lead">Kéo video vào đây, có kịch bản hay slide thì kéo theo. MediaLab chép tệp vào project trên máy này rồi bắt đầu xử lý.</p>
     <div class="drop" id="drop" style="margin-top:22px">
-     <svg viewBox="0 0 84 84" aria-hidden="true"><rect x="6" y="20" width="72" height="54" rx="8" fill="none" stroke="currentColor" stroke-width="4" style="color:var(--blue)"/><path d="M6 30h30l6-10h28a8 8 0 0 1 8 8" fill="none" stroke="currentColor" stroke-width="4" style="color:var(--blue)"/><path d="M36 38l14 9-14 9z" fill="currentColor" style="color:var(--mid)"/></svg>
+     <span class="mascot-drop" data-mascot="chibang" aria-hidden="true"></span>
      <p class="big">Kéo video vào đây</p>
      <p class="muted">Video, ảnh, slide, kịch bản .docx, .pdf, .txt đều được. Tệp không gửi lên mạng.</p>
      <div class="row" style="justify-content:center"><label class="btn small" for="epick">Chọn tệp</label><input id="epick" type="file" multiple class="sr"></div>
@@ -465,7 +486,7 @@ body{padding-bottom:112px}
  <div class="wrap">
   <div class="brand">
    <img id="lg-foot" alt="Ban Học tập Hệ thống Thông tin">
-   <div><p class="pname">MediaLab</p><p class="pdesc">Công cụ làm video của Ban Học tập Khoa Hệ thống Thông tin</p></div>
+   <div class="pline"><span class="mascot-foot" data-mascot="vui" aria-hidden="true"></span><div><p class="pname">MediaLab</p><p class="pdesc">Công cụ làm video của Ban Học tập Khoa Hệ thống Thông tin</p></div></div>
   </div>
   <div>
    <h4>Người thực hiện</h4>
@@ -489,11 +510,11 @@ body{padding-bottom:112px}
 </footer>
 
 <div class="ml-panel" id="mlPanel" role="dialog" aria-label="Trợ lý MediaLab">
-<header><svg viewBox="0 0 210 225" xmlns="http://www.w3.org/2000/svg"> <defs> <radialGradient id="mlhbody" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#B8E9FF"/><stop offset=".35" stop-color="#5DB8FF"/><stop offset=".75" stop-color="#3567E8"/><stop offset="1" stop-color="#2236A8"/></radialGradient> <radialGradient id="mlhshade" cx="70%" cy="85%" r="60%"><stop offset="0" stop-color="#121C6E" stop-opacity=".55"/><stop offset="1" stop-color="#121C6E" stop-opacity="0"/></radialGradient> <radialGradient id="mlhbelly" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#CFE6FF"/></radialGradient> <radialGradient id="mlharm" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#8FD3FF"/><stop offset="1" stop-color="#2F55D6"/></radialGradient> <radialGradient id="mlheye" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#3A4FB8"/><stop offset=".55" stop-color="#1A1F55"/><stop offset="1" stop-color="#0D0F2E"/></radialGradient> <linearGradient id="mlhcap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A4FA8"/><stop offset="1" stop-color="#141B4D"/></linearGradient> <radialGradient id="mlhgold" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#FFF1B8"/><stop offset="1" stop-color="#F0A21F"/></radialGradient> <filter id="mlhsoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter> </defs> <ellipse cx="100" cy="210" rx="52" ry="8" fill="#000" opacity=".28"/> <g> <ellipse cx="76" cy="196" rx="18" ry="11" fill="url(#mlharm)"/><ellipse cx="124" cy="196" rx="18" ry="11" fill="url(#mlharm)"/> <g transform="rotate(25 32 152)"><ellipse cx="32" cy="152" rx="11.5" ry="18" fill="url(#mlharm)"/></g> <path d="M100,66 C150,66 172,104 172,140 C172,180 142,202 100,202 C58,202 28,180 28,140 C28,104 50,66 100,66Z" fill="url(#mlhbody)"/> <path d="M100,66 C150,66 172,104 172,140 C172,180 142,202 100,202 C58,202 28,180 28,140 C28,104 50,66 100,66Z" fill="url(#mlhshade)"/> <ellipse cx="70" cy="88" rx="22" ry="11" fill="#fff" opacity=".55" filter="url(#mlhsoft)" transform="rotate(-25 70 88)"/> <ellipse cx="100" cy="176" rx="34" ry="20" fill="url(#mlhbelly)" opacity=".92"/> <ellipse cx="58" cy="142" rx="12" ry="7" fill="#FF8FB1" opacity=".6"/><ellipse cx="142" cy="142" rx="12" ry="7" fill="#FF8FB1" opacity=".6"/> <g><ellipse cx="76" cy="120" rx="13.5" ry="17" fill="url(#mlheye)"/> <circle cx="81" cy="112" r="5.6" fill="#fff"/><circle cx="71" cy="127" r="2.6" fill="#fff" opacity=".9"/></g><g><ellipse cx="124" cy="120" rx="13.5" ry="17" fill="url(#mlheye)"/> <circle cx="129" cy="112" r="5.6" fill="#fff"/><circle cx="119" cy="127" r="2.6" fill="#fff" opacity=".9"/></g> <path d="M90 142 Q95 149 100 142 Q105 149 110 142" stroke="#3A1636" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/> <g transform="translate(170 116)"><g><ellipse cx="0" cy="-8" rx="11.5" ry="18" fill="url(#mlharm)" transform="rotate(30)"/></g></g> <g transform="rotate(-8 100 64)"> <path d="M68 70 Q100 52 132 70 L130 82 Q100 70 70 82Z" fill="#1B2462"/> <path d="M100 34 L152 54 L100 74 L48 54Z" fill="url(#mlhcap)"/> <path d="M100 34 L152 54 L100 46 L48 54Z" fill="#fff" opacity=".12"/> <circle cx="100" cy="54" r="5" fill="url(#mlhgold)"/> <g style="transform-origin:100px 54px"><path d="M100 54 Q128 58 140 70" stroke="#F0A21F" stroke-width="3" fill="none"/><path d="M136 68 L146 68 L148 90 L134 90Z" fill="url(#mlhgold)"/></g> </g> </g></svg><div><b>MediaLab</b><small id="mlSrc">Trợ lý chạy trên máy bạn</small></div></header>
+<header><span data-mascot="chao" data-still></span><div><b>MediaLab</b><small id="mlSrc">Trợ lý chạy trên máy bạn</small></div></header>
 <div class="ml-msgs" id="mlMsgs" aria-live="polite"><div class="ml-m">Chào bạn! Mình là MediaLab. Bạn muốn tạo video giải bài hay sửa video bài giảng?</div></div>
 <form id="mlForm"><input id="mlIn" autocomplete="off" placeholder="Hỏi MediaLab…" aria-label="Câu hỏi"><button class="btn main" style="min-height:42px;padding:8px 14px">Gửi</button></form>
 </div>
-<div class="ml-fab"><div class="ml-tip" id="mlTip">Hỏi MediaLab nè!</div><button id="mlBtn" aria-label="Mở trợ lý MediaLab" aria-expanded="false"><svg viewBox="0 0 210 225" xmlns="http://www.w3.org/2000/svg"> <defs> <radialGradient id="mlfbody" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#B8E9FF"/><stop offset=".35" stop-color="#5DB8FF"/><stop offset=".75" stop-color="#3567E8"/><stop offset="1" stop-color="#2236A8"/></radialGradient> <radialGradient id="mlfshade" cx="70%" cy="85%" r="60%"><stop offset="0" stop-color="#121C6E" stop-opacity=".55"/><stop offset="1" stop-color="#121C6E" stop-opacity="0"/></radialGradient> <radialGradient id="mlfbelly" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#CFE6FF"/></radialGradient> <radialGradient id="mlfarm" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#8FD3FF"/><stop offset="1" stop-color="#2F55D6"/></radialGradient> <radialGradient id="mlfeye" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#3A4FB8"/><stop offset=".55" stop-color="#1A1F55"/><stop offset="1" stop-color="#0D0F2E"/></radialGradient> <linearGradient id="mlfcap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A4FA8"/><stop offset="1" stop-color="#141B4D"/></linearGradient> <radialGradient id="mlfgold" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#FFF1B8"/><stop offset="1" stop-color="#F0A21F"/></radialGradient> <filter id="mlfsoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter> </defs> <ellipse cx="100" cy="210" rx="52" ry="8" fill="#000" opacity=".28"/> <g> <ellipse cx="76" cy="196" rx="18" ry="11" fill="url(#mlfarm)"/><ellipse cx="124" cy="196" rx="18" ry="11" fill="url(#mlfarm)"/> <g transform="rotate(25 32 152)"><ellipse cx="32" cy="152" rx="11.5" ry="18" fill="url(#mlfarm)"/></g> <path d="M100,66 C150,66 172,104 172,140 C172,180 142,202 100,202 C58,202 28,180 28,140 C28,104 50,66 100,66Z" fill="url(#mlfbody)"/> <path d="M100,66 C150,66 172,104 172,140 C172,180 142,202 100,202 C58,202 28,180 28,140 C28,104 50,66 100,66Z" fill="url(#mlfshade)"/> <ellipse cx="70" cy="88" rx="22" ry="11" fill="#fff" opacity=".55" filter="url(#mlfsoft)" transform="rotate(-25 70 88)"/> <ellipse cx="100" cy="176" rx="34" ry="20" fill="url(#mlfbelly)" opacity=".92"/> <ellipse cx="58" cy="142" rx="12" ry="7" fill="#FF8FB1" opacity=".6"/><ellipse cx="142" cy="142" rx="12" ry="7" fill="#FF8FB1" opacity=".6"/> <g><ellipse cx="76" cy="120" rx="13.5" ry="17" fill="url(#mlfeye)"/> <circle cx="81" cy="112" r="5.6" fill="#fff"/><circle cx="71" cy="127" r="2.6" fill="#fff" opacity=".9"/></g><g><ellipse cx="124" cy="120" rx="13.5" ry="17" fill="url(#mlfeye)"/> <circle cx="129" cy="112" r="5.6" fill="#fff"/><circle cx="119" cy="127" r="2.6" fill="#fff" opacity=".9"/></g> <path d="M90 142 Q95 149 100 142 Q105 149 110 142" stroke="#3A1636" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/> <g transform="translate(170 116)"><g><ellipse cx="0" cy="-8" rx="11.5" ry="18" fill="url(#mlfarm)" transform="rotate(30)"/></g></g> <g transform="rotate(-8 100 64)"> <path d="M68 70 Q100 52 132 70 L130 82 Q100 70 70 82Z" fill="#1B2462"/> <path d="M100 34 L152 54 L100 74 L48 54Z" fill="url(#mlfcap)"/> <path d="M100 34 L152 54 L100 46 L48 54Z" fill="#fff" opacity=".12"/> <circle cx="100" cy="54" r="5" fill="url(#mlfgold)"/> <g style="transform-origin:100px 54px"><path d="M100 54 Q128 58 140 70" stroke="#F0A21F" stroke-width="3" fill="none"/><path d="M136 68 L146 68 L148 90 L134 90Z" fill="url(#mlfgold)"/></g> </g> </g></svg></button></div>
+<div class="ml-fab"><div class="ml-tip" id="mlTip">Hỏi MediaLab nè!</div><button id="mlBtn" aria-label="Mở trợ lý MediaLab" aria-expanded="false"><span data-mascot="chao" data-still></span></button></div>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -588,10 +609,44 @@ addEventListener("hashchange",route);route();loadLists();check("lecture");check(
 const add=(t,me)=>{const d=document.createElement("div");d.className="ml-m"+(me?" ml-me":"");d.textContent=t;m.appendChild(d);m.scrollTop=m.scrollHeight;return d};
 b.onclick=()=>{const o=p.classList.toggle("open");b.setAttribute("aria-expanded",o);document.getElementById("mlTip").hidden=o;if(o)i.focus()};
 f.onsubmit=async e=>{e.preventDefault();const q=i.value.trim();if(!q)return;i.value="";add(q,true);const w=add("…");
- try{const r=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:q,history:hist})});const j=await r.json();w.textContent=j.reply;
+ try{const r=await fetch("/api/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:q,history:hist})});if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();w.textContent=j.reply;
   document.getElementById("mlSrc").textContent=j.source==="ollama"?"Đang dùng Ollama trên máy bạn":"Trả lời có sẵn, không cần Ollama";hist.push({role:"user",content:q},{role:"assistant",content:j.reply})}
- catch(err){w.textContent="Chưa kết nối được với app. Bạn thử tải lại trang nhé."}};
+ catch(err){w.textContent=String(err.message).includes("404")?"App đang chạy là bản cũ. Bạn đóng cửa sổ MediaLab đen, rồi bấm đúp MediaLab.cmd để mở lại nhé.":"Chưa kết nối được với app ("+err.message+"). Bạn kiểm tra cửa sổ MediaLab đen còn mở không, rồi tải lại trang nhé."}};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&p.classList.contains("open"))b.click()});})();
+/* Linh vật MediaLab: same drawing as remotion-composer/src/components/BhtMascot.tsx */
+let mUid=0;
+function mascot(pose,still){
+ const p="mm"+(mUid++),a=c=>still?"":c,G=n=>`url(#${p}${n})`;
+ const happy=pose==="vui",look=pose==="chibang"?6:0;
+ const eye=cx=>happy?`<path d="M${cx-12} 122 Q${cx} 108 ${cx+12} 122" stroke="#14183D" stroke-width="6" fill="none" stroke-linecap="round"/>`
+  :`<g class="${a("m-blink")}"><ellipse cx="${cx}" cy="120" rx="13.5" ry="17" fill="${G("eye")}"/><circle cx="${cx+5+look/2}" cy="112" r="5.6" fill="#fff"/><circle cx="${cx-5+look/2}" cy="127" r="2.6" fill="#fff" opacity=".9"/></g>`;
+ const mouth=happy?`<path d="M86 140 Q100 160 114 140 Z" fill="#3A1636"/><path d="M92 149 Q100 156 108 149" fill="#FF7A9A"/>`
+  :`<path d="M90 142 Q95 149 100 142 Q105 149 110 142" stroke="#3A1636" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+ const H=(cx,cy,r,rx=11.5,ry=18)=>`<g transform="rotate(${r} ${cx} ${cy})"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${G("arm")}"/></g>`;
+ const arms=happy?[H(34,100,-35),H(166,100,35)]:pose==="chibang"?[H(32,152,25),`<ellipse cx="182" cy="136" rx="19" ry="11" fill="${G("arm")}"/>`]
+  :[H(32,152,25),`<g transform="translate(170 116)"><g class="${a("m-wave")}"><ellipse cx="0" cy="-8" rx="11.5" ry="18" fill="${G("arm")}" transform="rotate(30)"/></g></g>`];
+ const body="M100,66 C150,66 172,104 172,140 C172,180 142,202 100,202 C58,202 28,180 28,140 C28,104 50,66 100,66Z";
+ const extra=happy?[[30,50,1],[176,40,.7],[184,96,.9]].map(([x,y,k])=>`<path transform="translate(${x} ${y}) scale(${k})" d="M0 -12 L3 -3 L12 0 L3 3 L0 12 L-3 3 L-12 0 L-3 -3Z" fill="#FFC95C"/>`).join("")
+  :pose==="chibang"?`<g class="${a("m-float")}"><path d="M206 136 l-12 -9 v18z" fill="#FFC95C"/></g>`:"";
+ return `<svg viewBox="0 0 210 225" xmlns="http://www.w3.org/2000/svg" style="overflow:visible"><defs>
+<radialGradient id="${p}body" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#B8E9FF"/><stop offset=".35" stop-color="#5DB8FF"/><stop offset=".75" stop-color="#3567E8"/><stop offset="1" stop-color="#2236A8"/></radialGradient>
+<radialGradient id="${p}shade" cx="70%" cy="85%" r="60%"><stop offset="0" stop-color="#121C6E" stop-opacity=".55"/><stop offset="1" stop-color="#121C6E" stop-opacity="0"/></radialGradient>
+<radialGradient id="${p}belly" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#CFE6FF"/></radialGradient>
+<radialGradient id="${p}arm" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#8FD3FF"/><stop offset="1" stop-color="#2F55D6"/></radialGradient>
+<radialGradient id="${p}eye" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#3A4FB8"/><stop offset=".55" stop-color="#1A1F55"/><stop offset="1" stop-color="#0D0F2E"/></radialGradient>
+<linearGradient id="${p}cap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A4FA8"/><stop offset="1" stop-color="#141B4D"/></linearGradient>
+<radialGradient id="${p}gold" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#FFF1B8"/><stop offset="1" stop-color="#F0A21F"/></radialGradient>
+<filter id="${p}soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter></defs>
+<ellipse cx="100" cy="210" rx="52" ry="8" fill="#000" opacity=".22"/>${extra}
+<g class="${a("m-bob")}"><ellipse cx="76" cy="196" rx="18" ry="11" fill="${G("arm")}"/><ellipse cx="124" cy="196" rx="18" ry="11" fill="${G("arm")}"/>${arms[0]}
+<path d="${body}" fill="${G("body")}"/><path d="${body}" fill="${G("shade")}"/>
+<ellipse cx="70" cy="88" rx="22" ry="11" fill="#fff" opacity=".55" filter="${G("soft")}" transform="rotate(-25 70 88)"/>
+<ellipse cx="100" cy="176" rx="34" ry="20" fill="${G("belly")}" opacity=".92"/>
+<ellipse cx="58" cy="142" rx="12" ry="7" fill="#FF8FB1" opacity=".6"/><ellipse cx="142" cy="142" rx="12" ry="7" fill="#FF8FB1" opacity=".6"/>
+${eye(76)}${eye(124)}${mouth}${arms[1]}
+<g transform="rotate(-8 100 64)"><path d="M68 70 Q100 52 132 70 L130 82 Q100 70 70 82Z" fill="#1B2462"/><path d="M100 34 L152 54 L100 74 L48 54Z" fill="${G("cap")}"/><path d="M100 34 L152 54 L100 46 L48 54Z" fill="#fff" opacity=".12"/><circle cx="100" cy="54" r="5" fill="${G("gold")}"/>
+<g class="${a("m-tassel")}"><path d="M100 54 Q128 58 140 70" stroke="#F0A21F" stroke-width="3" fill="none"/><path d="M136 68 L146 68 L148 90 L134 90Z" fill="${G("gold")}"/></g></g></g></svg>`}
+document.querySelectorAll("[data-mascot]").forEach(e=>{e.innerHTML=mascot(e.dataset.mascot,e.hasAttribute("data-still"))});
 </script>
 </body>
 </html>

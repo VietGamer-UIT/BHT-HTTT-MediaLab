@@ -74,3 +74,20 @@ def test_offline_answers_match_vietnamese_without_accents():
     assert "MediaLab.cmd" in offline_answer("cai dat the nao")
     assert "Whisper" in offline_answer("Phụ đề lấy từ đâu?")
     assert offline_answer("thời tiết hôm nay") == FALLBACK
+
+
+def test_health_reports_the_version(client):
+    from medialab import VERSION
+
+    assert client.get("/api/health").json() == {"app": "medialab", "version": VERSION}
+
+
+def test_running_version_is_none_on_a_free_port():
+    import socket
+
+    from medialab.__main__ import _running_version
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    assert _running_version(port) is None

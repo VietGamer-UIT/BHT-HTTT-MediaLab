@@ -9,8 +9,8 @@ export const BHT = {
 };
 
 /**
- * Where content may go. The logo watermark sits top-center (lib/branding.py: 20% of the width,
- * 4.5% margin), subtitles sit low, the mascot takes a bottom corner. Everything here keeps clear.
+ * Where content may go. The logo watermark sits top-center, subtitles sit low, the mascot stands
+ * under the content in 9:16 and in the bottom-right corner in 16:9. Everything here keeps clear.
  */
 export type BhtLayout = {
   vertical: boolean; unit: number; width: number; height: number;
@@ -21,19 +21,23 @@ export type BhtLayout = {
 export const bhtLayout = (width: number, height: number): BhtLayout => {
   const vertical = height > width;
   const unit = Math.min(width, height) / 1080;
-  const logoBottom = Math.round(width * 0.045) + Math.round((width * 0.2 * 346) / 1221);
   if (vertical) {
-    // Captions start near 63% of the height; the mascot stands between the content and them.
+    // 9:16, top to bottom: logo (lib/branding.py: 30% of the width, 7% margin), the content box,
+    // the mascot centred under it, then captions about 13% above the bottom edge.
+    const logoBottom = Math.round(width * 0.07) + Math.round((width * 0.3 * 346) / 1221);
+    const size = 330 * unit;
     return {
       vertical, unit, width, height,
-      top: logoBottom + 70 * unit, bottom: height * 0.555, left: width * 0.06, right: width * 0.06,
-      mascot: { x: width * 0.05, y: height * 0.555, size: 250 * unit, mirror: false },
+      top: logoBottom + 50 * unit, bottom: height * 0.6, left: width * 0.06, right: width * 0.06,
+      mascot: { x: (width - (size * 210) / 225) / 2, y: height * 0.605, size, mirror: false },
     };
   }
+  const logoBottom = Math.round(width * 0.045) + Math.round((width * 0.2 * 346) / 1221);
+  const size = 300 * unit;
   return {
     vertical, unit, width, height,
     top: logoBottom + 36 * unit, bottom: height * 0.80, left: width * 0.06, right: width * 0.06,
-    mascot: { x: width - 230 * unit, y: height - 290 * unit, size: 250 * unit, mirror: true },
+    mascot: { x: width - 290 * unit, y: height - 330 * unit, size, mirror: true },
   };
 };
 

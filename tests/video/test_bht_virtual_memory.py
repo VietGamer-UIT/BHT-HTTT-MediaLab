@@ -1,4 +1,4 @@
-"""Chương 8 Bộ nhớ ảo: kiểm tra đáp án của ba bài mẫu và đường đi tới cảnh Remotion."""
+"""Bộ nhớ ảo: kiểm tra đáp án của ba bài mẫu và đường đi tới cảnh Remotion."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,7 @@ from tools.video.bht_algorithms import calculate_paging, calculate_working_set
 from tools.video.bht_lesson import build_render_inputs
 
 ROOT = Path(__file__).resolve().parents[2]
-LESSONS = sorted((ROOT / "examples" / "lessons").glob("os-ch8-*.lesson.json"))
+LESSONS = sorted((ROOT / "tests" / "fixtures" / "lessons").glob("virtual-memory-*.lesson.json"))
 REFS = [1, 2, 3, 4, 2, 1, 5, 6, 2, 1, 2, 3, 7, 6, 3, 2, 1]
 
 

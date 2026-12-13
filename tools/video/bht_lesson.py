@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import math
 
 import subprocess
@@ -459,14 +460,29 @@ MASCOT_POSES = {
     "network_delay": "point", "chart": "point", "flow": "explain", "step": "explain",
     "formula": "explain", "worked_example": "point", "recap": "cheer", "stat_card": "cheer",
 }
+# Sections about tips or common mistakes get the surprised face ("!").
+TIP_WORDS = re.compile(r"\b(mẹo|lưu ý|chú ý|dễ sai|hay sai|nhầm|bẫy|cẩn thận|tips?)\b", re.IGNORECASE)
 
 
-def _mascot_pose(cue: dict[str, Any], section_index: int, cue_index: int, last_section: bool) -> str:
+def _mascot_poses(cue: dict[str, Any], section: dict[str, Any], section_index: int, cue_index: int,
+                  last_section: bool) -> tuple[str, str | None]:
+    """Mascot expression for one cut, plus an optional second one for its second half.
+
+    The usual arc of a BHT video uses all six: wave to open, think about the question, explain the
+    concept or formula, point at the worked example, look surprised at the tips, cheer at the recap.
+    """
+    text = " ".join(str(section.get(key) or "") for key in ("label", "narration"))
     if section_index == 0 and cue_index == 0:
-        return "wave"
-    if last_section and cue["type"] in ("recap", "title", "flow"):
-        return "cheer"
-    return MASCOT_POSES.get(cue["type"], "explain")
+        return "wave", ("think" if "?" in text else "explain")
+    if last_section and cue["type"] in ("recap", "title", "flow", "stat_card"):
+        if cue_index == 0 and TIP_WORDS.search(str(section.get("label") or "")):
+            return "surprise", "cheer"
+        return "cheer", None
+    if TIP_WORDS.search(str(section.get("label") or "")) or (cue["type"] == "flow" and TIP_WORDS.search(text)):
+        return "surprise", "explain"
+    if cue["type"] == "title" and "?" in text:
+        return "think", None
+    return MASCOT_POSES.get(cue["type"], "explain"), None
 
 
 def build_render_inputs(
@@ -532,7 +548,10 @@ def build_render_inputs(
             cut["id"] = f"{section['id']}-{cue_index + 1}"
             if cut.get("type") in ("bht_scene", "flow_scene", "algorithm_simulator_scene"):
                 cut.setdefault("kicker", str(lesson.get("kicker") or lesson.get("title") or "")[:60])
-            cut["mascotPose"] = _mascot_pose(cue, section_index, cue_index, section_index == len(sections) - 1)
+            pose, then = _mascot_poses(cue, section, section_index, cue_index, section_index == len(sections) - 1)
+            cut["mascotPose"] = pose
+            if then and then != pose:
+                cut["mascotThen"] = then
             if section_index == 0 and cue_index == 0 and cut.get("type") == "bht_scene" and cut.get("bhtKind") == "hero":
                 cut["opening"] = True
             cuts.append(cut)
@@ -565,7 +584,7 @@ def build_render_inputs(
         "backgroundColor": "rgba(11,27,51,0.90)",
         "fontFamily": "'Be Vietnam Pro', 'Segoe UI', Arial, sans-serif",
         # Vertical: above the app's bottom bar and clear of the right-hand buttons.
-        "bottomOffset": round(height * (0.21 if vertical else 0.065)),
+        "bottomOffset": round(height * (0.13 if vertical else 0.065)),
         "wordStyle": {"textShadow": "none"},
         "inactiveWordStyle": {"opacity": 0.72},
         "boxStyle": {"border": "2px solid rgba(76,194,255,0.55)", "borderRadius": 16,

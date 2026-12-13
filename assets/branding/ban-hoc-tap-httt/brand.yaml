@@ -30,11 +30,14 @@ outro:
   fallback_video: intro.mp4   # used while outro.mp4 is not in the folder
   seconds: 4.0
   text: Cảm ơn bạn đã theo dõi
+transition_seconds: 0.5   # cross-fade between intro, lesson and outro
 watermark:
   enabled: true
   opacity: 0.8
   position: top-center  # protected center-top safe zone across branded workflows
   width_ratio: 0.2      # fraction of the frame width
+  vertical_width_ratio: 0.3    # 9:16 videos: larger logo
+  vertical_margin_ratio: 0.07  # 9:16 videos: a little further from the top edge
   margin_ratio: 0.045   # top and side safe-area margin
 
 # Defaults for agents choosing narration (local only).

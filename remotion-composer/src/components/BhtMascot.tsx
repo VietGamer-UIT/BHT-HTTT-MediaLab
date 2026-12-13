@@ -7,7 +7,7 @@ import { bhtLayout } from "./BhtBoard";
  * eyes and a graduation cap. Drawn as SVG so it scales cleanly and costs nothing to render.
  * Poses follow the scene; all motion is driven by the frame number so renders are deterministic.
  */
-export type MascotPose = "idle" | "wave" | "point" | "explain" | "think" | "cheer";
+export type MascotPose = "idle" | "wave" | "point" | "explain" | "think" | "surprise" | "cheer";
 
 const ARM = "#2F55D6";
 const INK = "#14183D";
@@ -24,6 +24,7 @@ export const BhtMascotFigure: React.FC<{ pose: MascotPose; prev?: MascotPose; t:
   const id = "mlm" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
   const k = Math.min(1, Math.max(0, t));
   const happy = pose === "cheer";
+  const surprised = pose === "surprise";
   const jump = happy ? Math.abs(Math.sin(frame / 7)) : 0;
   const bob = happy ? -30 * jump * k : -5 * (0.5 + 0.5 * Math.sin(frame / 12));
   const squash = happy ? 1 + 0.05 * (1 - jump) : 1 + 0.015 * Math.sin(frame / 12);
@@ -39,6 +40,7 @@ export const BhtMascotFigure: React.FC<{ pose: MascotPose; prev?: MascotPose; t:
     point: [rest, <Hand key="r" cx={182} cy={136} id={id} rx={19} ry={11} />],
     explain: [rest, <Hand key="r" cx={174} cy={110} rot={40 + 8 * Math.sin(frame / 9)} id={id} />],
     think: [rest, <Hand key="r" cx={126} cy={160} id={id} rx={12} ry={11} />],
+    surprise: [<Hand key="l" cx={26} cy={124} rot={-55} id={id} />, <Hand key="r" cx={174} cy={124} rot={55} id={id} />],
     cheer: [<Hand key="l" cx={34} cy={100} rot={-35 - 10 * Math.sin(frame / 5)} id={id} />, <Hand key="r" cx={166} cy={100} rot={35 + 10 * Math.sin(frame / 5)} id={id} />],
   };
   const [back, front] = arms[pose] ?? arms.idle;
@@ -46,13 +48,15 @@ export const BhtMascotFigure: React.FC<{ pose: MascotPose; prev?: MascotPose; t:
     <path d={`M${cx - 12} 122 Q${cx} 108 ${cx + 12} 122`} stroke={INK} strokeWidth={6} fill="none" strokeLinecap="round" />
   ) : (
     <g transform={`translate(0 ${120 * (1 - blink)}) scale(1 ${blink})`}>
-      <ellipse cx={cx} cy={120} rx={13.5} ry={17} fill={`url(#${id}eye)`} />
+      <ellipse cx={cx} cy={120} rx={surprised ? 15 : 13.5} ry={surprised ? 18.5 : 17} fill={`url(#${id}eye)`} />
       <circle cx={cx + 5 + look / 2} cy={112 + lookY / 2} r={5.6} fill="#fff" />
       <circle cx={cx - 5 + look / 2} cy={127 + lookY / 2} r={2.6} fill="#fff" opacity={0.9} />
     </g>
   );
   const mouth = happy ? (
     <><path d="M86 140 Q100 160 114 140 Z" fill={MOUTH} /><path d="M92 149 Q100 156 108 149" fill={TONGUE} /></>
+  ) : surprised ? (
+    <><ellipse cx={100} cy={146} rx={7} ry={9} fill={MOUTH} /><ellipse cx={100} cy={150} rx={4} ry={3} fill={TONGUE} /></>
   ) : pose === "explain" || pose === "wave" ? (
     <><path d="M89 142 Q100 156 111 142 Z" fill={MOUTH} /><path d="M94 148 Q100 153 106 148" fill={TONGUE} /></>
   ) : pose === "think" ? (
@@ -88,6 +92,9 @@ export const BhtMascotFigure: React.FC<{ pose: MascotPose; prev?: MascotPose; t:
             <text x={fx(176)} y={43} textAnchor="middle" fontSize={16} fontWeight={800} fill="#2D4BD8">Δ</text>
           </g>
         )}
+        {surprised && (
+          <text x={fx(170)} y={58 + float} fontSize={44} fontWeight={900} fill="#FFC95C">!</text>
+        )}
         {happy && [[30, 50, 1], [176, 40, 0.7], [184, 96, 0.9], [22, 104, 0.6]].map(([x, y, s], i) => (
           <path key={i} transform={`translate(${x} ${y}) scale(${s * (0.5 + 0.5 * Math.abs(Math.sin(frame / 8 + i)))})`} d="M0 -12 L3 -3 L12 0 L3 3 L0 12 L-3 3 L-12 0 L-3 -3Z" fill="#FFC95C" />
         ))}
@@ -122,7 +129,7 @@ export const BhtMascotFigure: React.FC<{ pose: MascotPose; prev?: MascotPose; t:
   );
 };
 
-type CutLike = { in_seconds: number; out_seconds: number; mascotPose?: MascotPose };
+type CutLike = { in_seconds: number; out_seconds: number; mascotPose?: MascotPose; mascotThen?: MascotPose };
 
 /** One mascot for the whole video, so it changes pose instead of reappearing every scene. */
 export const BhtMascotLayer: React.FC<{ cuts: CutLike[] }> = ({ cuts }) => {
@@ -133,9 +140,13 @@ export const BhtMascotLayer: React.FC<{ cuts: CutLike[] }> = ({ cuts }) => {
   const index = cuts.findIndex((c) => now >= c.in_seconds && now < c.out_seconds);
   if (index < 0) return null;
   const cut = cuts[index];
-  const pose = cut.mascotPose ?? "idle";
-  const prev = index > 0 ? cuts[index - 1].mascotPose ?? "idle" : "idle";
-  const t = (now - cut.in_seconds) * fps / 10;
+  // A cut may change expression halfway, e.g. wave to open the video, then think about the question.
+  const half = (cut.in_seconds + cut.out_seconds) / 2;
+  const second = cut.mascotThen && now >= half;
+  const pose = (second ? cut.mascotThen : cut.mascotPose) ?? "idle";
+  const prevCut = index > 0 ? cuts[index - 1] : undefined;
+  const prev = second ? cut.mascotPose ?? "idle" : (prevCut?.mascotThen ?? prevCut?.mascotPose ?? "idle");
+  const t = (now - (second ? half : cut.in_seconds)) * fps / 10;
   const enter = spring({ frame, fps, config: { damping: 12 } });
   const end = cuts[cuts.length - 1].out_seconds * fps;
   const leave = interpolate(frame, [end - 12, end], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
@@ -145,7 +156,7 @@ export const BhtMascotLayer: React.FC<{ cuts: CutLike[] }> = ({ cuts }) => {
       position: "absolute", left: L.mascot.x, top: L.mascot.y, width: w, height: L.mascot.size,
       transform: `scale(${enter * leave})`, transformOrigin: "50% 100%",
     }}>
-      <BhtMascotFigure pose={pose} prev={index > 0 ? prev : "idle"} t={t} frame={frame} mirror={L.mascot.mirror} />
+      <BhtMascotFigure pose={pose} prev={prev} t={t} frame={frame} mirror={L.mascot.mirror} />
     </div>
   );
 };

@@ -69,6 +69,14 @@ if ((Get-Command nvidia-smi -ErrorAction SilentlyContinue) -and $env:MEDIALAB_IN
 } else {
     Write-Host '[GHI CHÚ] Không thấy GPU NVIDIA. Phiên âm chạy bằng CPU, xuất video vẫn dùng GPU AMD/Intel nếu có.' -ForegroundColor Yellow
 }
+# Video giải bài dựng bằng Remotion, cần Node.js. Máy chưa có thì tải bản Node.js chạy tại chỗ (khoảng 30 MB) vào .tools.
+$node = Join-Path $tools 'node'
+if (-not (Get-Command npm -ErrorAction SilentlyContinue) -and -not (Test-Path -LiteralPath (Join-Path $node 'npm.cmd'))) {
+    $folder = Get-Zip 'Node.js (khoảng 30 MB)' 'https://nodejs.org/dist/v22.12.0/node-v22.12.0-win-x64.zip' 'node'
+    Move-Item -LiteralPath (Get-ChildItem -LiteralPath $folder -Directory | Select-Object -First 1).FullName -Destination $node
+    Remove-Item -LiteralPath $folder -Recurse -Force
+}
+if (Test-Path -LiteralPath (Join-Path $node 'npm.cmd')) { $env:PATH = "$node;$env:PATH" }
 # Thư viện dựng video giải bài (Remotion). Chỉ cài khi chưa có, để chạy lại setup không tải lại.
 if (Get-Command npm -ErrorAction SilentlyContinue) {
     $rc = Join-Path $PSScriptRoot 'remotion-composer'
@@ -80,7 +88,7 @@ if (Get-Command npm -ErrorAction SilentlyContinue) {
         } finally { Pop-Location }
     }
 } else {
-    Write-Host '[CẢNH BÁO] Chưa có Node.js. Video giải bài cần Node.js 20 trở lên để dựng; biên tập video vẫn dùng được.' -ForegroundColor Yellow
+    Write-Host '[CẢNH BÁO] Không cài được Node.js. Video giải bài chưa dựng được; biên tập video vẫn dùng được.' -ForegroundColor Yellow
 }
 Invoke-Checked 'Kiểm tra công cụ và cấu hình (không tự tải model lớn)' { & $venv -m lecture doctor }
 Set-Content -LiteralPath (Join-Path $PSScriptRoot '.venv\setup-done') -Value (Get-Date)
