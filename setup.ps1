@@ -41,6 +41,8 @@ if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue) -and -not (Test-Path
     Move-Item -LiteralPath (Get-ChildItem -LiteralPath $folder -Directory | Select-Object -First 1).FullName -Destination (Join-Path $tools 'ffmpeg')
     Remove-Item -LiteralPath $folder -Recurse -Force
 }
+$ffbin = Join-Path $tools 'ffmpeg\bin'
+if (Test-Path -LiteralPath $ffbin) { $env:PATH = "$ffbin;$env:PATH" }
 Invoke-Checked 'Cài thư viện Python' { & $venv -m pip install --disable-pip-version-check -q -r requirements-lecture.txt }
 # Windows mới cài thường thiếu thư viện C++. Đặt cạnh python.exe thì Windows tìm thấy trước tiên.
 $base = & $venv -c "import sys; print(sys.base_prefix)"
