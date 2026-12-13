@@ -40,3 +40,13 @@ def test_validation(client):
     pid = client.post("/api/projects", json={"name": "x", "kind": "explainer", "prompt": "đề"}).json()["id"]
     assert client.post(f"/api/projects/{pid}/review", json={}).status_code == 409  # no lesson yet
     assert client.get("/api/projects/khong-co").status_code == 404
+
+
+def test_upload_then_run_uses_input_folder(client):
+    pid = client.post("/api/projects", json={"name": "Kéo thả", "kind": "lecture"}).json()["id"]
+    assert client.post(f"/api/projects/{pid}/run", json={}).status_code == 400  # nothing uploaded yet
+    r = client.post(f"/api/projects/{pid}/files", params={"name": "..\\bai 1.mp4"}, content=b"abc")
+    assert r.json() == {"name": "bai 1.mp4", "size": 3}
+    assert client.get(f"/api/projects/{pid}").json()["files"] == ["bai 1.mp4"]
+    job = client.post(f"/api/projects/{pid}/run", json={}).json()
+    assert job["argv"].endswith("input\"]") or "input" in job["argv"]

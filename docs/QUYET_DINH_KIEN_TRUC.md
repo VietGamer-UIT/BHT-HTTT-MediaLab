@@ -47,3 +47,14 @@ Chưa làm trong đợt này. Sẽ làm bản đề xuất SVG có các biểu c
 ## Q8 outro.mp4
 
 Việt có `outro.mp4` trên máy, chưa có trên GitHub. Script kiểm tra máy báo có hay không ở `assets/branding/ban-hoc-tap-httt/`. Chưa nối vào khâu dựng.
+
+## Q9 (13/12/2026) Giao diện ứng dụng chung theo đúng bản demo đã duyệt
+
+- **Quyết định:** `medialab/hub.html` dùng nguyên CSS, đầu trang, nút Sáng/Tối/Hệ thống và chân trang của bản demo Việt đã duyệt (artifact "MediaLab giao diện mới"). Phần giữa nối với backend thật: kéo thả tệp, tiến trình, nhật ký, mở trang duyệt. Bỏ dữ liệu mẫu của demo.
+- **Kéo thả:** trình duyệt không cho biết đường dẫn tệp, nên tệp được chép vào `~/MediaLab/projects/<id>/input` qua localhost, không gửi ra mạng.
+
+## Q10 (13/12/2026) Kết quả kiểm tra máy Việt và bộ mã hóa video
+
+- Máy: Ryzen 7 7735HS 16 luồng, RAM 15,2 GB (lúc đo chỉ trống 2,5 GB), RTX 4060 Laptop 8 GB với driver 566.26, Vulkan 1.3, Node 24, Ollama có qwen3 4b và 8b, chưa có Rust, LLVM, Tesseract.
+- FFmpeg 8.1.2: `libx264` và `h264_amf` dùng được; `h264_nvenc`, `hevc_nvenc` có tên nhưng chạy lỗi. Khả năng cao là driver 566.26 cũ hơn mức FFmpeg 8 cần cho NVENC; chưa kiểm chứng. Cập nhật driver NVIDIA là thay đổi trên máy Việt, chỉ làm khi Việt muốn.
+- **Quyết định:** giữ cách chọn bộ mã hóa hiện tại (doctor đang chọn `h264_amf`), dự phòng `libx264`. Mặc định Ollama dùng `qwen3:4b` vì RAM trống thấp.

@@ -53,6 +53,20 @@ if ((Get-Command nvidia-smi -ErrorAction SilentlyContinue) -and $env:MEDIALAB_IN
 } elseif (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
     Write-Host '[BỎ QUA] CUDA chưa được chọn. Đặt MEDIALAB_INSTALL_CUDA=1 nếu muốn cài thư viện tăng tốc.' -ForegroundColor Yellow
 }
+# Thư viện dựng video giải bài (Remotion). Chỉ cài khi chưa có, để chạy lại setup không tải lại.
+if (Get-Command npm -ErrorAction SilentlyContinue) {
+    $rc = Join-Path $PSScriptRoot 'remotion-composer'
+    if (-not (Test-Path -LiteralPath (Join-Path $rc 'node_modules\remotion'))) {
+        Push-Location $rc
+        try {
+            Invoke-Checked 'Cài thư viện dựng video Remotion' { npm ci --no-audit --no-fund }
+            Invoke-Checked 'Tải trình duyệt nền Remotion dùng để dựng (khoảng 100 MB)' { npx remotion browser ensure }
+        } finally { Pop-Location }
+    }
+} else {
+    Write-Host '[CẢNH BÁO] Chưa có Node.js. Video giải bài cần Node.js 20 trở lên để dựng; biên tập video vẫn dùng được.' -ForegroundColor Yellow
+}
 Invoke-Checked 'Kiểm tra công cụ và cấu hình (không tự tải model lớn)' { & $venv -m lecture doctor }
 Set-Content -LiteralPath (Join-Path $PSScriptRoot '.venv\setup-done') -Value (Get-Date)
-Write-Host "`nXong. Kéo thư mục chứa video thả vào edit.cmd để bắt đầu." -ForegroundColor Green
+Set-Content -LiteralPath (Join-Path $PSScriptRoot '.venv\setup-v2-done') -Value (Get-Date)
+Write-Host "`nXong. Bấm đúp MediaLab.cmd để mở MediaLab." -ForegroundColor Green

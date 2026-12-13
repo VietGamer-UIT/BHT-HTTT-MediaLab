@@ -116,8 +116,10 @@ class Store:
 def build_argv(store: Store, project: dict[str, Any]) -> list[str]:
     """Turn a project's saved parameters into the CLI call for its workflow."""
     p, py = project["params"], sys.executable
+    uploads = store.project_dir(project["id"]) / "input"
+    uploaded = sorted(str(f) for f in uploads.iterdir() if f.is_file()) if uploads.is_dir() else []
     if project["kind"] == "lecture":
-        source = str(p.get("source", "")).strip()
+        source = str(p.get("source", "")).strip() or (str(uploads) if uploaded else "")
         if not source:
             raise ValueError("lecture project needs a video file or folder")
         argv = [py, "-m", "lecture", "run", source, "--name", project["id"]]
@@ -125,7 +127,7 @@ def build_argv(store: Store, project: dict[str, Any]) -> list[str]:
             argv += ["--workflow", str(p["workflow"])]
         return argv
     prompt = str(p.get("prompt", "")).strip()
-    inputs = [str(x) for x in p.get("inputs", []) if str(x).strip()]
+    inputs = [str(x) for x in p.get("inputs", []) if str(x).strip()] + uploaded
     if not prompt and not inputs:
         raise ValueError("explainer project needs a prompt or at least one document")
     pdir = store.project_dir(project["id"])

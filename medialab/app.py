@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
@@ -84,9 +84,7 @@ def create_app(home: Path | None = None, start_runner: bool = True) -> FastAPI:
         params = body.model_dump(exclude={"name", "kind"})
         params["source"] = _clean_path(params["source"])
         params["inputs"] = [_clean_path(x) for x in params["inputs"] if _clean_path(x)]
-        if body.kind == "lecture" and not params["source"]:
-            raise HTTPException(400, "Cần đường dẫn tới video hoặc thư mục video")
-        if body.kind == "lecture" and not Path(params["source"]).exists():
+        if body.kind == "lecture" and params["source"] and not Path(params["source"]).exists():
             raise HTTPException(400, "Không thấy video ở đường dẫn này trên máy")
         missing = [x for x in params["inputs"] if not Path(x).exists()]
         if missing:
@@ -96,9 +94,27 @@ def create_app(home: Path | None = None, start_runner: bool = True) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
 
+    @app.post("/api/projects/{pid}/files")
+    async def upload(pid: str, name: str, request: Request) -> dict[str, Any]:
+        """Save one dropped file into the project's input folder (raw body, no multipart)."""
+        project_or_404(pid)
+        safe = Path(name.replace("\\", "/")).name.strip()
+        if not safe or safe.startswith("."):
+            raise HTTPException(400, "Tên tệp không hợp lệ")
+        dest = store.project_dir(pid) / "input" / safe
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        size = 0
+        with open(dest, "wb") as fh:
+            async for chunk in request.stream():
+                fh.write(chunk)
+                size += len(chunk)
+        return {"name": safe, "size": size}
+
     @app.get("/api/projects/{pid}")
     def get_project(pid: str) -> dict[str, Any]:
         project = project_or_404(pid)
+        inp = store.project_dir(pid) / "input"
+        project["files"] = sorted(f.name for f in inp.iterdir() if f.is_file()) if inp.is_dir() else []
         port = reviews.get(pid, (None, None))[1]
         project["review_url"] = f"http://127.0.0.1:{port}/" if port else None
         return project
@@ -134,7 +150,8 @@ def create_app(home: Path | None = None, start_runner: bool = True) -> FastAPI:
             return {"url": f"http://127.0.0.1:{old[1]}/"}
         port = _free_port()
         if project["kind"] == "lecture":
-            argv = [sys.executable, "-m", "lecture", "edit", project["params"]["source"],
+            source = project["params"].get("source") or str(store.project_dir(pid) / "input")
+            argv = [sys.executable, "-m", "lecture", "edit", source,
                     "--name", pid, "--no-browser", "--port", str(port)]
         else:
             art = store.project_dir(pid) / "artifacts"
