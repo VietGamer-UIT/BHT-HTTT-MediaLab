@@ -1,6 +1,6 @@
 # MediaLab — Hướng dẫn sử dụng BHT
 
-**Phạm vi:** Windows 10/11, sử dụng thông qua script `setup.cmd` / `edit.cmd` và giao diện review local.
+**Phạm vi:** Windows 10/11, mở bằng `MediaLab.cmd` và làm mọi việc trong giao diện chạy trên máy.
 **Người dùng:** Trainer Ban Học tập và Operator Ban Truyền thông.
 **Trạng thái:** Beta / controlled pilot; không phải xác nhận production-ready.
 
@@ -15,9 +15,9 @@ Thành viên thông thường không cần biết Git, Python hoặc terminal.
 
 1. Lấy gói MediaLab đã được Ban kỹ thuật phê duyệt và giải nén vào thư mục cố định.
 2. Đảm bảo máy Windows 64-bit có tối thiểu 6 GB ổ trống và Internet trong lần cài đầu.
-3. Nhấp đúp `setup.cmd` và chờ thông báo **Xong**.
+3. Nhấp đúp `MediaLab.cmd` và chờ cài đặt lần đầu xong.
 4. Script cài Python 3.12 riêng cho project, thư viện và FFmpeg nếu máy chưa có. Script không tự tải Whisper model lớn và không tự cài CUDA.
-5. Operator kéo folder source vào `edit.cmd` để mở trang review local.
+5. Người vận hành chọn **Biên tập video** trong ứng dụng và chọn thư mục tư liệu.
 
 Nếu model chưa được cài hoặc máy không đủ tài nguyên, liên hệ người phụ trách kỹ thuật để chọn model/device. Không tự tải model lớn trên máy yếu.
 
@@ -36,16 +36,13 @@ Nếu model chưa được cài hoặc máy không đủ tài nguyên, liên h�
 
 ## Pilot và nghiệm thu
 
-Dùng [Phase 5 Pilot Acceptance Plan](engineering/PHASE_5_PILOT_ACCEPTANCE.md) để chạy các tình huống A–F, ghi thời gian ingest/transcription/render, RAM/VRAM, dung lượng workspace, encoder thực tế, lỗi silence, transcript, audio/subtitle sync và playback trên Windows/mobile.
+Khi chạy thử trên máy mới, ghi lại thời gian phiên âm và dựng, RAM/VRAM, encoder thực tế, lỗi phụ đề lệch và kết quả phát trên điện thoại, rồi báo cho người phụ trách kỹ thuật.
 
 **Không ghi số benchmark ước lượng.** Khi chưa chạy trên máy thật, điền `NOT MEASURED`. Không commit footage, audio, transcript cá nhân hoặc dữ liệu lớp học lên repository công khai.
 
 ## Tài liệu kỹ thuật
 
 - [Known limitations](engineering/KNOWN_LIMITATIONS.md)
-- [Production readiness](engineering/PRODUCTION_READINESS.md)
-- [Final test report](engineering/FINAL_TEST_REPORT.md)
-- [Phase 5 pilot acceptance](engineering/PHASE_5_PILOT_ACCEPTANCE.md)
 - [Checklist trước khi đăng](CHECKLIST_TRUOC_KHI_DANG.md)
 
 GitHub CI xanh không có nghĩa video đã đạt chất lượng thực tế. Mỗi output vẫn cần được kiểm tra toàn bộ, được người có chuyên môn duyệt nội dung và được Operator xác nhận trước khi bàn giao đăng.

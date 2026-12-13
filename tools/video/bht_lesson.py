@@ -10,10 +10,9 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import re
+import math
 
-import yaml
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -21,6 +20,7 @@ from typing import Any
 import jsonschema
 
 from tools.video.bht_algorithms import calculate_worked_example
+from tools.video.bht_voice import brand_narration, split_sentences, synthesize_sections
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,11 +74,17 @@ def _audio_duration(path: Path) -> float:
     return duration
 
 
-def _prepare_voice(lesson: dict[str, Any], lesson_dir: Path) -> tuple[str | None, float | None]:
-    """Resolve a supplied recording or synthesize locally with a Vietnamese Piper voice."""
+def _prepare_voice(
+    lesson: dict[str, Any], lesson_dir: Path
+) -> tuple[str | None, float | None, list[list[tuple[float, float]]] | None]:
+    """Resolve a supplied recording, or speak the narration locally one sentence at a time.
+
+    Returns (audio path, duration, timeline). The timeline holds the real (start, end) of every
+    sentence per section when the voice was synthesized here, so captions and scenes follow it.
+    """
     voice_mode = lesson.get("voice_mode", "supplied_audio")
     if voice_mode == "silent":
-        return None, None
+        return None, None, None
 
     if voice_mode == "supplied_audio":
         voice_value = lesson.get("voice_path")
@@ -88,45 +94,38 @@ def _prepare_voice(lesson: dict[str, Any], lesson_dir: Path) -> tuple[str | None
         if not voice_path.is_absolute():
             voice_path = lesson_dir / voice_path
         voice_path = voice_path.resolve()
-        return str(voice_path), _audio_duration(voice_path)
+        return str(voice_path), _audio_duration(voice_path), None
 
+    if voice_mode not in ("local_tts", "local_piper"):
+        raise ValueError(f"voice_mode không hợp lệ: {voice_mode}")
+
+    settings = brand_narration()
     if voice_mode == "local_piper":
-        model = str(lesson.get("voice_model") or "").strip()
-        if not model:
-            brand_path = ROOT / "assets" / "branding" / "ban-hoc-tap-httt" / "brand.yaml"
-            brand_data = yaml.safe_load(brand_path.read_text(encoding="utf-8")) if brand_path.is_file() else {}
-            model = str((brand_data or {}).get("narration", {}).get("voice") or "").strip()
-        if not model:
-            raise ValueError("Không tìm thấy voice tiếng Việt mặc định trong BHT brand profile; khai báo voice_model trong lesson.")
+        engine = "piper"
+        voice = str(lesson.get("voice_model") or settings.get("piper_voice") or "").strip()
+        if not voice:
+            raise ValueError("Không tìm thấy giọng Piper tiếng Việt; khai báo voice_model trong lesson.")
+        if not Path(voice).name.casefold().startswith("vi_vn-"):
+            raise ValueError("MediaLab chỉ nhận Piper voice model tiếng Việt vi_VN-; không tự chuyển sang giọng tiếng Anh.")
+    else:
+        engine = str(settings.get("provider") or "vieneu")
+        voice = str(lesson.get("voice_name") or settings.get("voice") or "Hải Đăng")
 
-        model_name = Path(model).name.casefold()
-        if not model_name.startswith("vi_vn-"):
-            raise ValueError(
-                "MediaLab chỉ nhận Piper voice model tiếng Việt vi_VN-; "
-                "không tự chuyển sang giọng tiếng Anh."
-            )
-        generated_dir = lesson_dir / "medialab-work"
-        generated_dir.mkdir(parents=True, exist_ok=True)
-        narration_path = generated_dir / "narration-vi.wav"
-        from tools.audio.piper_tts import PiperTTS
-
-        result = PiperTTS().execute({
-            "text": "\n\n".join(
-                section["narration"].strip() for section in lesson["sections"]
-            ),
-            "model": model,
+    sections = [split_sentences(section["narration"]) or [section["narration"].strip()] for section in lesson["sections"]]
+    work = lesson_dir / "medialab-work"
+    work.mkdir(parents=True, exist_ok=True)
+    path, timeline = synthesize_sections(
+        sections, work, engine=engine, voice=voice,
+        piper_options={
             "length_scale": float(lesson.get("voice_length_scale", 1.0)),
-            "sentence_silence": float(lesson.get("voice_sentence_silence", 0.3)),
-            "output_path": str(narration_path),
-        })
-        if not result.success:
-            raise RuntimeError(result.error or "Piper TTS không tạo được voice.")
-        return str(narration_path), _audio_duration(narration_path)
-
-    raise ValueError(f"voice_mode không hợp lệ: {voice_mode}")
+            "sentence_silence": 0.0,
+        },
+    )
+    return str(path), _audio_duration(path), timeline
 
 
-def _section_durations(lesson: dict[str, Any], audio_duration: float | None) -> list[float]:
+def _estimated_timeline(lesson: dict[str, Any], audio_duration: float | None) -> list[list[tuple[float, float]]]:
+    """Sentence spans spread by word count when no voice was synthesized here."""
     sections = lesson["sections"]
     raw = [
         float(section.get("estimated_duration_seconds") or max(2.5, len(section["narration"].split()) / 2.6))
@@ -134,7 +133,19 @@ def _section_durations(lesson: dict[str, Any], audio_duration: float | None) -> 
     ]
     target = audio_duration or float(lesson.get("target_duration_seconds") or sum(raw))
     scale = target / max(sum(raw), 0.001)
-    return [duration * scale for duration in raw]
+    timeline, cursor = [], 0.0
+    for section, duration in zip(sections, raw):
+        duration *= scale
+        sentences = split_sentences(section["narration"]) or [section["narration"]]
+        weights = [max(1, len(sentence.split())) for sentence in sentences]
+        spans, inner = [], cursor
+        for weight in weights:
+            span = duration * weight / sum(weights)
+            spans.append((inner, inner + span))
+            inner += span
+        timeline.append(spans)
+        cursor += duration
+    return timeline
 
 
 def _source_assets(lesson: dict[str, Any], lesson_dir: Path) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
@@ -212,7 +223,11 @@ def _chart_cut(chart: dict[str, Any], start: float, end: float) -> dict[str, Any
                 values.append({"label": label, "value": value})
         if not values:
             raise ValueError(f"Bar chart {chart['id']} không có giá trị để hiển thị.")
-        return {"type": "bar_chart", "chartData": values, **base}
+        return {
+            "type": "bht_scene", "bhtKind": "bars", "title": chart["title"], "bars": values,
+            "unit": chart.get("unit"), "highlight": chart.get("highlight"),
+            "in_seconds": start, "out_seconds": end,
+        }
 
     if chart["type"] == "line":
         chart_series = []
@@ -302,31 +317,48 @@ def _cue_cut(
             "packetLengthKb": results["packet_length_kB"],
         }
 
-    if cue_type in {"paging", "bankers"}:
+    if cue_type in {"paging", "bankers", "working_set"}:
         calculation = worked_example_lookup.get(str(source_id))
         if calculation is None or calculation.get("type") != cue_type:
             raise ValueError(
                 f"{cue_type} cue ở section {section['id']} phải tham chiếu worked example cùng loại."
             )
+        if cue_type == "paging":
+            names = list(calculation["results"]["algorithms"])
+            only = cue.get("algorithm")
+            if only:
+                if only not in names:
+                    raise ValueError(f"Cue ở section {section['id']} chọn {only} nhưng worked example không tính thuật toán này.")
+                names = [only]
+            title = " · ".join(names)
+        else:
+            title = "Banker's Algorithm" if cue_type == "bankers" else "Working Set"
         return {
             **base,
             "type": "algorithm_simulator_scene",
             "algorithmMode": cue_type,
-            "algorithmTitle": "FIFO · OPT · LRU" if cue_type == "paging" else "Banker's Algorithm",
+            "algorithmTitle": title,
             "algorithmData": calculation,
+            **({"algorithmFilter": names} if cue_type == "paging" else {}),
+            "caption": description,
         }
+
+    if cue_type == "flow":
+        items = cue.get("items")
+        if not items:
+            raise ValueError(f"Flow cue ở section {section['id']} cần danh sách items.")
+        return {**base, "type": "flow_scene", "title": section["label"], "flowSteps": list(items), "caption": description}
 
     if source_id and str(source_id) in asset_lookup:
         asset = asset_lookup[str(source_id)]
         return {**base, "type": "image", "source": asset["id"], "title": description}
 
+    items = [str(item) for item in cue.get("items") or []]
     if cue_type == "title":
         return {
-            **base, "type": "hero_title",
-            "text": section.get("label") or description,
-            "heroSubtitle": description,
-            "accentColor": "#4CC2FF",
-            "textColor": "#142033",
+            **base, "type": "bht_scene", "bhtKind": "hero",
+            "title": section.get("label") or description,
+            "subtitle": description if description != section.get("label") else None,
         }
 
     if cue_type == "stat_card":
@@ -334,62 +366,80 @@ def _cue_cut(
         fact = next((fact_lookup[ref] for ref in refs if ref in fact_lookup), None)
         if fact and fact.get("value") is not None:
             return {
-                **base, "type": "stat_card",
-                "stat": str(fact["value"]) + (f" {fact['unit']}" if fact.get("unit") else ""),
-                "subtitle": fact["claim"],
-                "accentColor": "#0B1B33",
-                "backgroundColor": "#FFFFFF",
-                "color": "#142033",
+                **base, "type": "bht_scene", "bhtKind": "stat",
+                "value": str(fact["value"]), "unit": fact.get("unit"),
+                "title": section["label"], "subtitle": fact["claim"],
             }
 
-    if cue_type == "step":
-        return {
-            **base, "type": "callout", "title": section["label"],
-            "text": description, "callout_type": "info",
-            "backgroundColor": "#E8F7FF", "textColor": "#142033",
-        }
+    if cue_type == "recap" and items:
+        return {**base, "type": "bht_scene", "bhtKind": "recap", "title": section["label"], "items": items, "subtitle": description}
 
+    kind = {"formula": "formula", "step": "statement", "recap": "statement"}.get(cue_type, "statement")
     return {
-        **base, "type": "text_card",
-        "text": description,
-        "fontSize": 30 if cue_type in ("formula", "worked_example", "recap") else 26,
-        "color": "#142033",
-        "backgroundColor": "#FFFFFF",
+        **base, "type": "bht_scene", "bhtKind": kind,
+        "title": section["label"], "text": description, "items": items or None,
     }
 
 
-def _split_sentences(text: str) -> list[str]:
-    return [part.strip() for part in re.split(r"(?<=[.!?])\s+", text.strip()) if part.strip()]
+CAPTION_WORDS = {"vertical_9_16": 11, "landscape_16_9": 17, "square_1_1": 12}
 
-def _caption_words(lesson: dict[str, Any], durations: list[float]) -> list[dict[str, Any]]:
+
+def caption_pages(sentence: str, limit: int) -> list[list[str]]:
+    """Cut a sentence into subtitle pages: whole sentence when it fits, else at commas, else at the limit."""
+    tokens = sentence.split()
+    if len(tokens) <= limit:
+        return [tokens]
+    pages: list[list[str]] = []
+    current: list[str] = []
+    for token in tokens:
+        current.append(token)
+        clause = token.endswith((",", ";", ":"))
+        if (clause and len(current) >= max(4, limit // 2)) or len(current) >= limit:
+            pages.append(current)
+            current = []
+    if current:
+        if pages and len(current) <= 3 and len(pages[-1]) + len(current) <= limit + 3:
+            pages[-1].extend(current)
+        else:
+            pages.append(current)
+    return pages
+
+
+def _caption_cues(
+    lesson: dict[str, Any], timeline: list[list[tuple[float, float]]], limit: int
+) -> list[tuple[float, float, list[str]]]:
+    cues = []
+    for section, spans in zip(lesson["sections"], timeline):
+        sentences = split_sentences(section["narration"]) or [section["narration"]]
+        for sentence, (start, end) in zip(sentences, spans):
+            pages = caption_pages(sentence, limit)
+            total = sum(len(page) for page in pages)
+            cursor = start
+            for page in pages:
+                length = (end - start) * len(page) / total
+                cues.append((cursor, cursor + length, page))
+                cursor += length
+    return cues
+
+
+def _caption_words(cues: list[tuple[float, float, list[str]]]) -> list[dict[str, Any]]:
     words: list[dict[str, Any]] = []
-    cursor = 0.0
-    for section, duration in zip(lesson["sections"], durations):
-        sentences = _split_sentences(section["narration"]) or [section["narration"]]
-        weights = [max(1, len(sentence.split())) for sentence in sentences]
-        total_weight = sum(weights)
-        sentence_cursor = cursor
-        for sentence, weight in zip(sentences, weights):
-            tokens = re.findall(r"\S+", sentence.strip())
-            sentence_duration = duration * weight / total_weight
-            if not tokens:
-                sentence_cursor += sentence_duration
-                continue
-            word_duration = sentence_duration / len(tokens)
-            for index, token in enumerate(tokens):
-                start = sentence_cursor + index * word_duration
-                end = sentence_cursor + (index + 1) * word_duration
-                words.append({
-                    "word": token,
-                    "startMs": round(start * 1000),
-                    "endMs": round(end * 1000),
-                    "pageBreakAfter": index == len(tokens) - 1,
-                })
-            sentence_cursor += sentence_duration
-        cursor += duration
+    for start, end, page in cues:
+        weights = [max(1, len(token)) for token in page]
+        cursor = start
+        for index, (token, weight) in enumerate(zip(page, weights)):
+            length = (end - start) * weight / sum(weights)
+            words.append({
+                "word": token,
+                "startMs": round(cursor * 1000),
+                "endMs": round((cursor + length) * 1000),
+                "pageBreakAfter": index == len(page) - 1,
+            })
+            cursor += length
     return words
 
-def _write_srt(sections: list[dict[str, Any]], durations: list[float], output: Path) -> None:
+
+def _write_srt(cues: list[tuple[float, float, list[str]]], output: Path) -> None:
     def stamp(seconds: float) -> str:
         total_ms = round(seconds * 1000)
         hours, remaining = divmod(total_ms, 3_600_000)
@@ -397,24 +447,43 @@ def _write_srt(sections: list[dict[str, Any]], durations: list[float], output: P
         seconds_int, millis = divmod(remaining, 1000)
         return f"{hours:02d}:{minutes:02d}:{seconds_int:02d},{millis:03d}"
 
-    cursor = 0.0
-    cues = []
-    cue_index = 1
-    for section, duration in zip(sections, durations):
-        sentences = _split_sentences(section["narration"]) or [section["narration"].strip()]
-        weights = [max(1, len(sentence.split())) for sentence in sentences]
-        total_weight = sum(weights)
-        sentence_cursor = cursor
-        for sentence, weight in zip(sentences, weights):
-            sentence_duration = duration * weight / total_weight
-            cues.append(
-                f"{cue_index}\n{stamp(sentence_cursor)} --> {stamp(sentence_cursor + sentence_duration)}\n{sentence}"
-            )
-            cue_index += 1
-            sentence_cursor += sentence_duration
-        cursor += duration
+    blocks = [
+        f"{index}\n{stamp(start)} --> {stamp(end)}\n{' '.join(page)}"
+        for index, (start, end, page) in enumerate(cues, start=1)
+    ]
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text("\n\n".join(cues) + "\n", encoding="utf-8")
+    output.write_text("\n\n".join(blocks) + "\n", encoding="utf-8")
+
+
+MASCOT_POSES = {
+    "title": "think", "paging": "point", "working_set": "point", "bankers": "point",
+    "network_delay": "point", "chart": "point", "flow": "explain", "step": "explain",
+    "formula": "explain", "worked_example": "point", "recap": "cheer", "stat_card": "cheer",
+}
+# Sections about tips or common mistakes get the surprised face ("!").
+TIP_WORDS = re.compile(r"\b(mẹo|lưu ý|chú ý|dễ sai|hay sai|nhầm|bẫy|cẩn thận|tips?)\b", re.IGNORECASE)
+
+
+def _mascot_poses(cue: dict[str, Any], section: dict[str, Any], section_index: int, cue_index: int,
+                  last_section: bool) -> tuple[str, str | None]:
+    """Mascot expression for one cut, plus an optional second one for its second half.
+
+    The usual arc of a BHT video uses all six: wave to open, think about the question, explain the
+    concept or formula, point at the worked example, look surprised at the tips, cheer at the recap.
+    """
+    text = " ".join(str(section.get(key) or "") for key in ("label", "narration"))
+    if section_index == 0 and cue_index == 0:
+        return "wave", ("think" if "?" in text else "explain")
+    if last_section and cue["type"] in ("recap", "title", "flow", "stat_card"):
+        if cue_index == 0 and TIP_WORDS.search(str(section.get("label") or "")):
+            return "surprise", "cheer"
+        return "cheer", None
+    if TIP_WORDS.search(str(section.get("label") or "")) or (cue["type"] == "flow" and TIP_WORDS.search(text)):
+        return "surprise", "explain"
+    if cue["type"] == "title" and "?" in text:
+        return "think", None
+    return MASCOT_POSES.get(cue["type"], "explain"), None
+
 
 def build_render_inputs(
     lesson: dict[str, Any],
@@ -423,6 +492,7 @@ def build_render_inputs(
     *,
     render_runtime: str,
     srt_path: Path | None = None,
+    output_profile: str | None = None,
 ) -> dict[str, Any]:
     """Build a VideoCompose payload using the explicitly approved runtime."""
     if render_runtime not in SUPPORTED_RENDER_RUNTIMES:
@@ -432,11 +502,27 @@ def build_render_inputs(
     jsonschema.validate(lesson, schema)
     lesson_dir = Path(lesson_dir).resolve()
     output_path = Path(output_path).resolve()
+    profile = output_profile or lesson["output_profile"]
+    if profile not in PROFILE_DIMS:
+        raise ValueError(f"Khổ video không hỗ trợ: {profile}")
 
     voice_mode = lesson.get("voice_mode", "supplied_audio")
-    audio_path, audio_duration = _prepare_voice(lesson, lesson_dir)
+    audio_path, audio_duration, timeline = _prepare_voice(lesson, lesson_dir)
+    timing_quality = "measured_per_sentence" if timeline else (
+        "estimated_from_script" if audio_duration is None else "estimated_proportional_to_audio_duration"
+    )
+    if timeline is None:
+        timeline = _estimated_timeline(lesson, audio_duration)
+    total = audio_duration or (timeline[-1][-1][1] if timeline and timeline[-1] else 0.0)
 
-    durations = _section_durations(lesson, audio_duration)
+    sections = lesson["sections"]
+    bounds = []
+    for index, spans in enumerate(timeline):
+        start = 0.0 if index == 0 else spans[0][0] - 0.25
+        end = total if index == len(timeline) - 1 else timeline[index + 1][0][0] - 0.25
+        bounds.append((start, end))
+    durations = [end - start for start, end in bounds]
+
     assets, asset_lookup = _source_assets(lesson, lesson_dir)
     facts = _fact_lookup(lesson)
     charts = {chart["id"]: chart for chart in lesson.get("charts", [])}
@@ -446,26 +532,29 @@ def build_render_inputs(
     }
 
     cuts: list[dict[str, Any]] = []
-    section_start = 0.0
-    for section, section_duration in zip(lesson["sections"], durations):
+    for section_index, (section, spans, (section_start, section_end)) in enumerate(zip(sections, timeline, bounds)):
         cues = section["visual_cues"]
-        cue_share = section_duration / len(cues)
+        count, sentences = len(cues), len(spans)
         for cue_index, cue in enumerate(cues):
-            cue_start = section_start + cue_index * cue_share
-            cue_end = section_start + (cue_index + 1) * cue_share
-            cut = _cue_cut(
-                cue,
-                section,
-                cue_start,
-                cue_end,
-                charts,
-                facts,
-                asset_lookup,
-                worked_examples,
-            )
+            if sentences >= count:
+                first = cue_index * sentences // count
+                after = (cue_index + 1) * sentences // count
+                cue_start = section_start if cue_index == 0 else spans[first][0] - 0.2
+                cue_end = section_end if cue_index == count - 1 else spans[after][0] - 0.2
+            else:
+                share = (section_end - section_start) / count
+                cue_start, cue_end = section_start + cue_index * share, section_start + (cue_index + 1) * share
+            cut = _cue_cut(cue, section, cue_start, cue_end, charts, facts, asset_lookup, worked_examples)
             cut["id"] = f"{section['id']}-{cue_index + 1}"
+            if cut.get("type") in ("bht_scene", "flow_scene", "algorithm_simulator_scene"):
+                cut.setdefault("kicker", str(lesson.get("kicker") or lesson.get("title") or "")[:60])
+            pose, then = _mascot_poses(cue, section, section_index, cue_index, section_index == len(sections) - 1)
+            cut["mascotPose"] = pose
+            if then and then != pose:
+                cut["mascotThen"] = then
+            if section_index == 0 and cue_index == 0 and cut.get("type") == "bht_scene" and cut.get("bhtKind") == "hero":
+                cut["opening"] = True
             cuts.append(cut)
-        section_start += section_duration
 
     scene_plan = [
         {
@@ -475,28 +564,32 @@ def build_render_inputs(
             "narrative_role": "student_to_student_explanation",
             "information_role": cut.get("type", "educational_visual"),
             "shot_language": {"shot_size": "graphic", "camera_movement": "static"},
-            "hero_moment": cut.get("type") in ("hero_title", "stat_card", "pie_chart", "bar_chart", "line_chart"),
+            "hero_moment": cut.get("type") in ("hero_title", "stat_card", "pie_chart", "bar_chart", "line_chart", "bht_scene"),
         }
         for cut in cuts
     ]
 
-    captions = _caption_words(lesson, durations)
+    caption_cues = _caption_cues(lesson, timeline, CAPTION_WORDS[profile])
+    captions = _caption_words(caption_cues)
     if srt_path:
-        _write_srt(lesson["sections"], durations, Path(srt_path))
+        _write_srt(caption_cues, Path(srt_path))
 
-    profile = lesson["output_profile"]
     width, height = PROFILE_DIMS[profile]
+    vertical = profile == "vertical_9_16"
     caption_props = {
-        "wordsPerPage": 5 if profile == "landscape_16_9" else 4,
-        "fontSize": 32 if profile == "vertical_9_16" else 30,
-        "color": "#142033",
-        "highlightColor": "#0B1B33",
-        "backgroundColor": "rgba(255,255,255,0.92)",
-        "fontFamily": "Arial, Noto Sans, sans-serif",
-        "bottomOffset": round(height * 0.10),
+        "wordsPerPage": CAPTION_WORDS[profile] + 4,
+        "fontSize": 44 if vertical else 36,
+        "color": "#F5F8FC",
+        "highlightColor": "#FFB84D",
+        "backgroundColor": "rgba(11,27,51,0.90)",
+        "fontFamily": "'Be Vietnam Pro', 'Segoe UI', Arial, sans-serif",
+        # Vertical: above the app's bottom bar and clear of the right-hand buttons.
+        "bottomOffset": round(height * (0.13 if vertical else 0.065)),
         "wordStyle": {"textShadow": "none"},
-        "inactiveWordStyle": {"opacity": 0.48},
-        "boxStyle": {"border": "1px solid #4CC2FF", "borderRadius": 12},
+        "inactiveWordStyle": {"opacity": 0.72},
+        "boxStyle": {"border": "2px solid rgba(76,194,255,0.55)", "borderRadius": 16,
+                     "maxWidth": "80%" if vertical else "74%", "padding": "12px 26px"},
+        "textStyle": {"lineHeight": 1.35},
     }
     decision = {
         "render_runtime": render_runtime,
@@ -504,12 +597,13 @@ def build_render_inputs(
         "playbook": PLAYBOOK,
         "cuts": cuts,
         "captions": captions,
+        "mascot": {"enabled": bool(lesson.get("mascot", True)), "name": "MediaLab"},
         "subtitles": {
             "enabled": True,
             "source": str(Path(srt_path).resolve()) if srt_path else None,
             "caption_props": caption_props,
-            "timing_quality": "estimated_from_script" if audio_duration is None else "estimated_proportional_to_audio_duration",
-            "human_sync_required": True,
+            "timing_quality": timing_quality,
+            "human_sync_required": timing_quality != "measured_per_sentence",
         },
         "metadata": {
             "lesson_title": lesson["title"],
@@ -563,10 +657,11 @@ def main() -> int:
     parser.add_argument("--render-runtime", choices=sorted(SUPPORTED_RENDER_RUNTIMES), required=True, help="Runtime explicitly approved in the production proposal")
     parser.add_argument("--write-inputs", type=Path, help="Optional: write VideoCompose render JSON to this path")
     parser.add_argument("--render", action="store_true", help="Run the local Remotion/VideoCompose render now")
+    parser.add_argument("--profile", choices=sorted(PROFILE_DIMS), help="Override the lesson's output_profile (dọc 9:16 hoặc ngang 16:9)")
     args = parser.parse_args()
 
     lesson, lesson_dir = load_lesson(args.lesson)
-    payload = build_render_inputs(lesson, lesson_dir, args.output, render_runtime=args.render_runtime, srt_path=args.srt)
+    payload = build_render_inputs(lesson, lesson_dir, args.output, render_runtime=args.render_runtime, srt_path=args.srt, output_profile=args.profile)
     if args.write_inputs:
         args.write_inputs.parent.mkdir(parents=True, exist_ok=True)
         args.write_inputs.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -579,7 +674,8 @@ def main() -> int:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
         print("Preview mode: JSON inputs prepared. Re-run with --render to render locally.")
-    print("Caption timing is estimated; synchronize against final voice before publication.")
+    if payload["edit_decisions"]["subtitles"]["timing_quality"] != "measured_per_sentence":
+        print("Caption timing is estimated; synchronize against final voice before publication.")
     return 0
 
 

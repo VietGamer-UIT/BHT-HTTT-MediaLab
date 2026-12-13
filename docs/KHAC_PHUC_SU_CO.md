@@ -5,15 +5,15 @@ Tài liệu này dành cho thành viên sử dụng BHT MediaLab trên Windows 1
 ## Cài đặt không hoàn tất
 
 - Kiểm tra còn ít nhất 6 GB trống và kết nối Internet.
-- Để cửa sổ PowerShell của `setup.cmd` chạy tới dòng **Xong**. Nếu lỗi tải, kiểm tra mạng rồi chạy lại `setup.cmd`; script được thiết kế để tiếp tục cài các phần còn thiếu.
+- Lần đầu mở `MediaLab.cmd`, để cửa sổ cài đặt chạy tới dòng **Xong**. Nếu lỗi tải, kiểm tra mạng rồi bấm đúp lại `MediaLab.cmd`; script được thiết kế để tiếp tục cài các phần còn thiếu.
 - Không xóa `.venv`, `.tools` hoặc `projects/` để thử chữa lỗi. Nếu cần gửi log cho maintainer, che tên người dùng Windows và đường dẫn cá nhân trước khi chia sẻ.
 - Nếu Windows chặn file vừa tải, chỉ tiếp tục khi ZIP được tải từ repository BHT chính thức và bạn đã kiểm tra đúng nguồn tải.
 
 ## Trang duyệt không mở hoặc mất kết nối
 
-- Không đóng cửa sổ lệnh đang chạy `edit.cmd` trong lúc xử lý.
+- Không đóng cửa sổ lệnh của `MediaLab.cmd` trong lúc xử lý.
 - Xem dòng **Trang duyệt:** trong cửa sổ lệnh và mở đúng địa chỉ `http://127.0.0.1:<cổng>` được in ra. Cổng có thể thay đổi nếu cổng mặc định đang bận.
-- Nếu lỡ đóng trình duyệt, mở lại địa chỉ được in trong cửa sổ lệnh. Nếu đã đóng cả cửa sổ lệnh, kéo lại đúng thư mục/file vào `edit.cmd` để tiếp tục project đã lưu.
+- Nếu lỡ đóng trình duyệt, mở lại địa chỉ được in trong cửa sổ lệnh. Nếu đã đóng cả cửa sổ lệnh, mở lại `MediaLab.cmd`; project đã lưu vẫn còn trong danh sách.
 - Chỉ truy cập trang duyệt trên chính máy đang xử lý; không gửi địa chỉ local cho người khác.
 
 ## Máy chậm, thiếu RAM hoặc không có GPU NVIDIA

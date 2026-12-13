@@ -46,3 +46,18 @@ def test_legacy_watermark_profile_defaults_to_top_right():
 def test_invalid_watermark_anchor_is_rejected():
     with pytest.raises(ValueError, match="Invalid watermark position"):
         branding._watermark_position("middle-center", 12)
+
+
+def test_vertical_frame_prefers_the_clubs_own_vertical_clip(tmp_path):
+    from lib.branding import render_card
+
+    profile = tmp_path / "brand.yaml"
+    profile.write_text("name: test\n", encoding="utf-8")
+    (tmp_path / "outro.mp4").write_bytes(b"landscape")
+    brand = {"profile_path": str(profile), "logo_path": None,
+             "outro": {"video": "outro.mp4", "video_vertical": "outro-doc.mp4"}}
+    # Without the 9:16 file the landscape clip is used (it gets a blurred fill later).
+    assert render_card("outro", brand, 1080, 1920).name == "outro.mp4"
+    (tmp_path / "outro-doc.mp4").write_bytes(b"vertical")
+    assert render_card("outro", brand, 1080, 1920).name == "outro-doc.mp4"
+    assert render_card("outro", brand, 1920, 1080).name == "outro.mp4"

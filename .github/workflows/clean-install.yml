@@ -1,0 +1,38 @@
+# Thử MediaLab như trên một máy Windows vừa clone: cài một lần, mở ứng dụng, dựng một video giải bài.
+name: Clean Windows install
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clean-install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clean-install:
+    name: Install, open MediaLab, make one video
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install and make a video from an empty PATH
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ci\clean_install_check.ps1
+
+      - name: Keep the video and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clean-install-output
+          path: |
+            ci-output/*.mp4
+            ci-output/*.log
+            ci-output/hub.html
+          if-no-files-found: ignore

@@ -1,0 +1,177 @@
+{
+  "language": "vi",
+  "audience": "Sinh viên UIT đang học môn Hệ điều hành.",
+  "output_profile": "vertical_9_16",
+  "voice_mode": "local_tts",
+  "brand_profile": "ban-hoc-tap-httt",
+  "sources": [
+    {
+      "id": "src-script",
+      "title": "Kịch bản mini-series Học Hệ điều hành qua bài tập, Chương 8 Bộ nhớ ảo",
+      "kind": "user_document",
+      "locator": "Kịch bản do Đoàn Hoàng Việt gửi ngày 13/12/2026"
+    }
+  ],
+  "script_review": {
+    "status": "draft",
+    "notes": "Lời thoại lấy nguyên văn kịch bản của Việt; cần Việt duyệt lại sau khi nghe giọng đọc."
+  },
+  "calculation_review": {
+    "status": "draft",
+    "notes": "Đáp án đã được kiểm bằng hai cách tính độc lập; cần người duyệt xác nhận."
+  },
+  "title": "Demand Paging: phân tích và xử lý lỗi trang",
+  "kicker": "Học HĐH qua bài tập · Chương 8",
+  "target_duration_seconds": 215,
+  "learning_objectives": [
+    "Hiểu Demand Paging, phân biệt page hit và page fault.",
+    "Nắm trình tự hệ điều hành xử lý một lỗi trang."
+  ],
+  "facts": [
+    {
+      "id": "f-frames2",
+      "claim": "Tiến trình có 2 khung trang, ban đầu trống.",
+      "provenance_type": "user_supplied",
+      "value": 2,
+      "unit": "khung"
+    },
+    {
+      "id": "f-refs2",
+      "claim": "Chuỗi truy xuất là 2, 5, 2, 7; thay trang theo FIFO.",
+      "provenance_type": "user_supplied"
+    }
+  ],
+  "worked_examples": [
+    {
+      "id": "demand",
+      "type": "paging",
+      "inputs": {
+        "reference_string": [
+          2,
+          5,
+          2,
+          7
+        ],
+        "frame_count": 2,
+        "algorithms": [
+          "FIFO"
+        ]
+      },
+      "fact_refs": [
+        "f-frames2",
+        "f-refs2"
+      ],
+      "source_refs": [
+        "src-script"
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "id": "hook",
+      "label": "Page Fault có phải là lỗi chương trình?",
+      "narration": "Khi nghe đến Page Fault, nhiều bạn nghĩ ngay rằng chương trình đã gặp lỗi và bị dừng. Nhưng trong hệ điều hành, page fault không nhất thiết là lỗi nghiêm trọng. Đây có thể là một phần hoạt động bình thường của cơ chế bộ nhớ ảo. Vậy chuyện gì xảy ra khi chương trình truy cập một trang chưa được nạp vào RAM?",
+      "estimated_duration_seconds": 25,
+      "fact_refs": [],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "title",
+          "description": "Page Fault: lỗi hay hoạt động bình thường?"
+        }
+      ]
+    },
+    {
+      "id": "demand",
+      "label": "Hiểu Demand Paging",
+      "narration": "Demand Paging, hay phân trang theo yêu cầu, là kỹ thuật chỉ nạp một trang vào bộ nhớ chính khi trang đó thực sự được yêu cầu. Điều này có nghĩa là không cần phải nạp toàn bộ chương trình vào RAM ngay từ đầu. Ví dụ, một chương trình có 10 trang nhưng tại thời điểm hiện tại chỉ sử dụng trang 1, 2 và 3. Hệ điều hành có thể chỉ cần nạp những trang cần thiết. Nhờ vậy, bộ nhớ được sử dụng hiệu quả hơn và nhiều tiến trình có thể cùng tồn tại trong bộ nhớ.",
+      "estimated_duration_seconds": 35,
+      "fact_refs": [],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "flow",
+          "description": "Chỉ nạp trang khi được yêu cầu",
+          "items": [
+            "Chương trình có 10 trang",
+            "Đang dùng trang 1, 2, 3",
+            "Chỉ nạp các trang đó vào RAM",
+            "Còn chỗ cho tiến trình khác"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vi-du",
+      "label": "Ví dụ page hit và page fault",
+      "narration": "Giả sử một tiến trình có hai khung trang và ban đầu cả hai đều trống. Chuỗi truy xuất là 2, 5, 2, 7. Lần thứ nhất truy xuất trang 2: Trang chưa có trong RAM. Đây là page fault, hệ điều hành phải nạp trang 2 vào một khung. Lần thứ hai truy xuất trang 5: Trang cũng chưa có trong RAM. Tiếp tục xảy ra page fault và trang 5 được nạp vào khung còn lại. Lần thứ ba truy xuất trang 2: Trang 2 đã có trong RAM. Đây là page hit, không cần đọc trang từ bộ nhớ phụ. Lần cuối truy xuất trang 7: Trang 7 chưa có trong RAM và cả hai khung đã đầy. Hệ điều hành phải sử dụng một thuật toán thay trang. Nếu dùng FIFO, trang được nạp sớm nhất là trang 2 sẽ bị thay thế.",
+      "estimated_duration_seconds": 50,
+      "fact_refs": [
+        "f-frames2",
+        "f-refs2"
+      ],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "paging",
+          "description": "Hai khung trang, chuỗi 2, 5, 2, 7, thay trang theo FIFO",
+          "source_id": "demand"
+        }
+      ]
+    },
+    {
+      "id": "xu-ly",
+      "label": "Hệ điều hành xử lý Page Fault",
+      "narration": "Khi phần cứng phát hiện trang được yêu cầu chưa hiện diện trong bộ nhớ chính, nó sẽ tạo ra một page-fault trap để chuyển quyền xử lý cho hệ điều hành. Quá trình xử lý có thể tóm tắt như sau: Bước 1: Hệ điều hành chuyển tiến trình đang cần trang về trạng thái blocked, vì tiến trình phải chờ dữ liệu từ thiết bị lưu trữ. Bước 2: Hệ điều hành tìm một frame trống. Nếu không còn frame trống, nó phải sử dụng thuật toán thay trang để chọn một trang cần thay thế. Bước 3: Hệ điều hành yêu cầu đọc trang cần thiết từ bộ nhớ phụ vào frame đã chọn. Bước 4: Khi thao tác đọc hoàn tất, hệ điều hành cập nhật page table và các thông tin quản lý khung trang. Bước 5: Tiến trình được chuyển về trạng thái ready và có thể tiếp tục thực thi khi được cấp CPU. Trong lúc tiến trình đang chờ đọc dữ liệu, CPU có thể được cấp cho một tiến trình khác. Đây là một điểm rất đáng chú ý của cơ chế này.",
+      "estimated_duration_seconds": 70,
+      "fact_refs": [],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "flow",
+          "description": "Trình tự xử lý một page fault",
+          "items": [
+            "Truy cập trang",
+            "Page Fault",
+            "Blocked",
+            "Đọc từ đĩa",
+            "Cập nhật Page Table",
+            "Ready"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "meo",
+      "label": "Mẹo làm bài và tổng kết",
+      "narration": "Khi gặp bài tập về Demand Paging, hãy tự hỏi hai câu: Một, trang được truy xuất đã có trong bộ nhớ chính chưa? Hai, nếu chưa có, hệ thống còn frame trống hay phải thay thế trang? Hãy nhớ: Page Hit là truy xuất thành công đến trang đã có trong RAM. Page Fault là tình huống trang được yêu cầu chưa có trong bộ nhớ chính và cần được xử lý. Và đừng nhầm page fault với một lỗi truy cập bất hợp lệ. Trong ví dụ hôm nay, các trang đều hợp lệ, chỉ là chúng chưa được nạp vào RAM. Nắm được trình tự này, bạn sẽ dễ dàng giải thích các câu hỏi lý thuyết lẫn bài tập tình huống về Demand Paging.",
+      "estimated_duration_seconds": 35,
+      "fact_refs": [],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "flow",
+          "description": "Hai câu tự hỏi khi làm bài",
+          "items": [
+            "Trang đã có trong RAM chưa?",
+            "Còn frame trống hay phải thay trang?"
+          ]
+        },
+        {
+          "type": "recap",
+          "description": "Page Hit: trang đã có trong RAM · Page Fault: trang chưa được nạp, không phải truy cập bất hợp lệ"
+        }
+      ]
+    }
+  ]
+}

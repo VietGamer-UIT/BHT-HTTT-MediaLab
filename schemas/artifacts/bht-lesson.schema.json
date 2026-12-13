@@ -55,6 +55,7 @@
       "type": "string",
       "enum": [
         "supplied_audio",
+        "local_tts",
         "local_piper",
         "silent"
       ],
@@ -320,7 +321,9 @@
                     "code",
                     "network_delay",
                     "paging",
-                    "bankers"
+                    "bankers",
+                    "working_set",
+                    "flow"
                   ]
                 },
                 "description": {
@@ -354,6 +357,24 @@
                     "type": "string",
                     "minLength": 1
                   }
+                },
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "algorithm": {
+                  "type": "string",
+                  "enum": [
+                    "FIFO",
+                    "OPT",
+                    "LRU"
+                  ]
                 }
               }
             }
@@ -451,6 +472,13 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "highlight": {
+            "enum": [
+              "min",
+              "max"
+            ],
+            "description": "Which bar to mark as the answer, e.g. min for fewest page faults."
           }
         }
       }
@@ -911,6 +939,86 @@
                 }
               }
             }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "type",
+              "inputs"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]+$"
+              },
+              "type": {
+                "const": "working_set"
+              },
+              "inputs": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reference_string",
+                  "delta"
+                ],
+                "properties": {
+                  "reference_string": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32
+                        }
+                      ]
+                    }
+                  },
+                  "delta": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500
+                  },
+                  "process_wss": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 32,
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "total_frames": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "fact_refs": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "source_refs": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
           }
         ]
       }
@@ -952,6 +1060,21 @@
           "maxLength": 2000
         }
       }
+    },
+    "voice_name": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "VieNeu-TTS preset voice when voice_mode=local_tts; default comes from brand.yaml (Hải Đăng, male)."
+    },
+    "mascot": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show the BHT mascot MediaLab beside the explanation."
+    },
+    "kicker": {
+      "type": "string",
+      "maxLength": 60,
+      "description": "Short series label shown above each scene title, e.g. 'Hệ điều hành · Bộ nhớ ảo'."
     }
   },
   "allOf": [

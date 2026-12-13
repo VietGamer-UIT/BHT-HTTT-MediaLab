@@ -2170,8 +2170,14 @@ class VideoCompose(BaseTool):
                     pass
 
             remotion_timeout_ms = inputs.get("remotion_timeout_ms")
-            scene_count = len(props.get("scenes") or props.get("cuts") or [])
-            subprocess_timeout = max(600, scene_count * 15)
+            scenes = props.get("scenes") or props.get("cuts") or []
+            scene_count = len(scenes)
+            # Long videos need more than a fixed ten minutes: budget two frames
+            # per second of wall time at 30 fps, plus browser start-up.
+            total_seconds = max(
+                [float(c.get("out_seconds") or 0) for c in scenes if isinstance(c, dict)] or [0.0]
+            )
+            subprocess_timeout = max(600, scene_count * 15, int(total_seconds * 15) + 300)
             if remotion_timeout_ms:
                 try:
                     ms = int(remotion_timeout_ms)

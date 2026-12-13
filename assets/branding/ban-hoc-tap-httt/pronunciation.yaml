@@ -1,0 +1,15 @@
+# Cách đọc ký hiệu và thuật ngữ trong lời thoại. Phụ đề vẫn giữ nguyên chữ viết.
+# Thuật ngữ tiếng Anh thường (page fault, thrashing...) VieNeu tự đọc được.
+# Thêm dòng mới khi nghe thấy máy đọc sai.
+rules:
+  - {written: "Δ", spoken: "đen ta"}
+  - {written: " – ", spoken: ", "}
+  - {written: " — ", spoken: ", "}
+  - {written: "→", spoken: " rồi tới "}
+  - {written: "≤", spoken: " nhỏ hơn hoặc bằng "}
+  - {written: "≥", spoken: " lớn hơn hoặc bằng "}
+  - {written: "WSS", spoken: "W S S"}
+  - {written: "FIFO", spoken: "phi phô"}
+  - {written: "LRU", spoken: "L R U"}
+  - {written: "OPT", spoken: "ô pê tê"}
+  - {written: "CPU", spoken: "C P U"}

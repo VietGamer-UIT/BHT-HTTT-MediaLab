@@ -25,7 +25,7 @@ def test_bht_explainer_pipeline_references_existing_skills_and_playbook():
     assert playbook["asset_generation"]["remote_image_generation"] is False
     assert playbook["asset_generation"]["remote_video_generation"] is False
     assert playbook["asset_generation"]["diagram_style"].startswith("precise SVG")
-    assert playbook["visual_language"]["color_palette"]["background"] == "#FBF8F2"
+    assert playbook["visual_language"]["color_palette"]["background"] == "#0B1B33"
 
     for skill in pipeline["required_skills"]:
         if skill.startswith("pipelines/bht-explainer/"):

@@ -95,7 +95,11 @@ def validate_bht_brand(brand: dict[str, Any]) -> dict[str, Any]:
         video = section.get("video")
         if not isinstance(video, str) or not video.strip():
             raise RuntimeError(f"Thiếu đường dẫn video {kind} trong brand.yaml.")
-        asset = profile_dir / video
+        candidates = [profile_dir / video]
+        fallback = section.get("fallback_video")
+        if isinstance(fallback, str) and fallback.strip():
+            candidates.append(profile_dir / fallback)
+        asset = next((path for path in candidates if path.is_file()), candidates[0])
         if not asset.is_file():
             raise RuntimeError(f"Không tìm thấy asset {kind} bắt buộc: {asset}")
         try:

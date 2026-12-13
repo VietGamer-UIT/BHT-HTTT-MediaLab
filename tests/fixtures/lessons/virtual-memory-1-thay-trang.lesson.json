@@ -1,0 +1,267 @@
+{
+  "language": "vi",
+  "audience": "Sinh viên UIT đang học môn Hệ điều hành.",
+  "output_profile": "vertical_9_16",
+  "voice_mode": "local_tts",
+  "brand_profile": "ban-hoc-tap-httt",
+  "sources": [
+    {
+      "id": "src-script",
+      "title": "Kịch bản mini-series Học Hệ điều hành qua bài tập, Chương 8 Bộ nhớ ảo",
+      "kind": "user_document",
+      "locator": "Kịch bản do Đoàn Hoàng Việt gửi ngày 13/12/2026"
+    }
+  ],
+  "script_review": {
+    "status": "draft",
+    "notes": "Lời thoại lấy nguyên văn kịch bản của Việt; cần Việt duyệt lại sau khi nghe giọng đọc."
+  },
+  "calculation_review": {
+    "status": "draft",
+    "notes": "Đáp án đã được kiểm bằng hai cách tính độc lập; cần người duyệt xác nhận."
+  },
+  "title": "Giải bài toán thay trang: FIFO, LRU và OPT",
+  "kicker": "Học HĐH qua bài tập · Chương 8",
+  "target_duration_seconds": 285,
+  "learning_objectives": [
+    "Phân tích chuỗi tham chiếu trang và số khung trang.",
+    "Mô phỏng khung trang và đếm đúng số lỗi trang của FIFO, LRU, OPT."
+  ],
+  "facts": [
+    {
+      "id": "f-refs",
+      "claim": "Chuỗi tham chiếu gồm 17 lần truy xuất.",
+      "provenance_type": "user_supplied",
+      "value": 17,
+      "unit": "lần"
+    },
+    {
+      "id": "f-frames",
+      "claim": "Có 4 khung trang, ban đầu trống.",
+      "provenance_type": "user_supplied",
+      "value": 4,
+      "unit": "khung"
+    },
+    {
+      "id": "f-fifo",
+      "claim": "FIFO có 13 lỗi trang.",
+      "provenance_type": "user_supplied",
+      "value": 13,
+      "unit": "lỗi trang"
+    },
+    {
+      "id": "f-lru",
+      "claim": "LRU có 10 lỗi trang.",
+      "provenance_type": "user_supplied",
+      "value": 10,
+      "unit": "lỗi trang"
+    },
+    {
+      "id": "f-opt",
+      "claim": "OPT có 8 lỗi trang.",
+      "provenance_type": "user_supplied",
+      "value": 8,
+      "unit": "lỗi trang"
+    }
+  ],
+  "worked_examples": [
+    {
+      "id": "thay-trang",
+      "type": "paging",
+      "inputs": {
+        "reference_string": [
+          1,
+          2,
+          3,
+          4,
+          2,
+          1,
+          5,
+          6,
+          2,
+          1,
+          2,
+          3,
+          7,
+          6,
+          3,
+          2,
+          1
+        ],
+        "frame_count": 4,
+        "algorithms": [
+          "FIFO",
+          "LRU",
+          "OPT"
+        ]
+      },
+      "fact_refs": [
+        "f-refs",
+        "f-frames"
+      ],
+      "source_refs": [
+        "src-script"
+      ]
+    }
+  ],
+  "charts": [
+    {
+      "id": "ket-qua",
+      "type": "bar",
+      "title": "Số lỗi trang với 4 khung trang",
+      "unit": "lỗi trang",
+      "categories": [
+        "FIFO",
+        "LRU",
+        "OPT"
+      ],
+      "series": [
+        {
+          "name": "Lỗi trang",
+          "values": [
+            13,
+            10,
+            8
+          ]
+        }
+      ],
+      "fact_refs": [
+        "f-fifo",
+        "f-lru",
+        "f-opt"
+      ],
+      "highlight": "min"
+    }
+  ],
+  "sections": [
+    {
+      "id": "hook",
+      "label": "Vì sao cùng một đề lại có ba đáp án?",
+      "narration": "Cùng một chuỗi truy xuất bộ nhớ, cùng có 4 khung trang, nhưng tại sao khi sử dụng FIFO, LRU và OPT lại cho ra những số lỗi trang khác nhau? Trong video này, chúng ta sẽ giải một dạng bài rất thường gặp trong chương Bộ nhớ ảo. Quan trọng nhất là biết cách xác định trang nào được giữ lại và trang nào phải bị thay thế.",
+      "estimated_duration_seconds": 25,
+      "fact_refs": [],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "title",
+          "description": "1, 2, 3, 4, 2, 1, 5, 6, 2, 1, 2, 3, 7, 6, 3, 2, 1 · FIFO · LRU · OPT"
+        }
+      ]
+    },
+    {
+      "id": "de-bai",
+      "label": "Phân tích đề bài",
+      "narration": "Đầu tiên, đọc đề và tách thành ba dữ kiện: Chuỗi tham chiếu trang gồm 17 lần truy xuất. Số khung trang là 4. Ban đầu, tất cả khung trang đều trống. Yêu cầu là tính số lỗi trang khi sử dụng ba thuật toán FIFO, LRU và OPT. Mẹo đầu tiên: Trước khi tính, hãy xác định số khung trang và trạng thái ban đầu. Bỏ sót một trong hai dữ kiện này có thể khiến toàn bộ kết quả sai.",
+      "estimated_duration_seconds": 30,
+      "fact_refs": [
+        "f-refs",
+        "f-frames"
+      ],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "flow",
+          "description": "Tách đề thành ba dữ kiện rồi mới tính",
+          "items": [
+            "17 lần truy xuất",
+            "4 khung trang",
+            "Ban đầu khung trống",
+            "Đếm lỗi trang FIFO, LRU, OPT"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quy-tac",
+      "label": "Ba quy tắc cần nhớ",
+      "narration": "Trước khi giải, hãy nhớ ba quy tắc: FIFO – First In, First Out: Trang được đưa vào bộ nhớ sớm nhất sẽ bị thay thế trước. Hãy tưởng tượng đây là một hàng đợi. LRU – Least Recently Used: Trang lâu nhất chưa được sử dụng sẽ bị thay thế. Hãy nhìn lại lịch sử truy xuất gần đây. OPT – Optimal: Thay thế trang mà thời điểm được sử dụng tiếp theo nằm xa nhất trong tương lai. Nếu một trang không được sử dụng lại, nó là ứng viên tốt để thay thế. Điểm khác biệt quan trọng: FIFO nhìn vào thời điểm nạp trang, LRU nhìn vào lần truy xuất gần nhất, còn OPT nhìn về tương lai.",
+      "estimated_duration_seconds": 40,
+      "fact_refs": [],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "flow",
+          "description": "FIFO nhìn quá khứ nạp, LRU nhìn lần dùng gần nhất, OPT nhìn tương lai",
+          "items": [
+            "FIFO: thay trang nạp sớm nhất",
+            "LRU: thay trang lâu nhất chưa dùng",
+            "OPT: thay trang dùng lại xa nhất"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "giai",
+      "label": "Mô phỏng từng bước",
+      "narration": "Bước đầu tiên, lần lượt truy xuất bốn trang đầu: 1, 2, 3 và 4. Do ban đầu các khung trang đều trống nên cả bốn lần này đều xảy ra lỗi trang. Lúc này, bộ nhớ đang chứa 1, 2, 3 và 4. Tiếp theo, chúng ta truy xuất 2 rồi 1. Hai trang này đã có sẵn trong bộ nhớ nên đây là page hit, không phát sinh lỗi trang. Đến trang số 5, bộ nhớ đã đầy. Đây chính là lúc ba thuật toán bắt đầu thể hiện sự khác biệt. Với FIFO, trang 1 được thay thế vì nó được nạp vào sớm nhất. Với LRU, trang 3 được thay thế vì đây là trang lâu nhất chưa được sử dụng. Với OPT, trang 4 được thay thế vì không còn xuất hiện trong phần chuỗi truy xuất phía sau. Đây là bước rất quan trọng: Khi bộ nhớ đầy, đừng chọn trang thay thế theo cảm tính. Hãy áp dụng đúng quy tắc của thuật toán. Sau đó, tiếp tục duyệt từng trang trong chuỗi. Nếu trang đã có trong khung thì đánh dấu hit. Nếu chưa có thì đánh dấu page fault, cập nhật khung trang theo đúng thuật toán và tăng bộ đếm lỗi trang lên một.",
+      "estimated_duration_seconds": 120,
+      "fact_refs": [
+        "f-refs",
+        "f-frames"
+      ],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "paging",
+          "description": "Bảng 4 khung trang chạy song song cho FIFO, LRU và OPT",
+          "source_id": "thay-trang"
+        }
+      ]
+    },
+    {
+      "id": "ket-qua",
+      "label": "Kết quả và mẹo kiểm tra",
+      "narration": "Sau khi duyệt hết 17 lần truy xuất, ta có kết quả: FIFO: 13 lỗi trang. LRU: 10 lỗi trang. OPT: 8 lỗi trang. Trong ví dụ này, OPT có số lỗi trang thấp nhất vì nó biết trước chuỗi tham chiếu trong tương lai và chọn trang thay thế tối ưu. Một số mẹo khi làm bài: Thứ nhất, đánh dấu riêng page hit và page fault ngay khi duyệt từng trang. Thứ hai, FIFO phải giữ đúng thứ tự nạp trang, kể cả khi trang được truy xuất lại. Thứ ba, LRU phải cập nhật lần sử dụng gần nhất mỗi khi trang được truy xuất thành công. Cuối cùng, OPT cần nhìn phần còn lại của chuỗi, không phải chỉ nhìn những trang vừa được sử dụng.",
+      "estimated_duration_seconds": 55,
+      "fact_refs": [
+        "f-fifo",
+        "f-lru",
+        "f-opt"
+      ],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "chart",
+          "description": "FIFO 13, LRU 10, OPT 8 lỗi trang",
+          "source_id": "ket-qua"
+        },
+        {
+          "type": "flow",
+          "description": "Bốn mẹo kiểm tra",
+          "items": [
+            "Đánh dấu hit và fault từng bước",
+            "FIFO giữ đúng thứ tự nạp",
+            "LRU cập nhật lần dùng gần nhất",
+            "OPT nhìn phần còn lại của chuỗi"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ket",
+      "label": "Tóm tắt",
+      "narration": "Chỉ cần nhớ đúng quy tắc, trình bày bảng rõ ràng và đếm lỗi trang cẩn thận, bạn hoàn toàn có thể xử lý dạng bài này. Video tiếp theo, chúng ta sẽ tìm hiểu: Khi nào một page fault xuất hiện và hệ điều hành xử lý nó như thế nào?",
+      "estimated_duration_seconds": 15,
+      "fact_refs": [],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "recap",
+          "description": "FIFO: nạp sớm nhất · LRU: lâu chưa dùng nhất · OPT: dùng lại xa nhất"
+        }
+      ]
+    }
+  ]
+}

@@ -9,7 +9,7 @@
 
 1. Nhận gói MediaLab từ người phụ trách kỹ thuật và giải nén vào thư mục cố định.
 2. Kiểm tra dung lượng ổ đĩa còn ít nhất 6 GB. Khi kết xuất, dung lượng cần có thể cao hơn nhiều tùy tư liệu.
-3. Chạy `setup.cmd` và chờ đến khi có thông báo hoàn tất.
+3. Bấm đúp `MediaLab.cmd` và chờ cài đặt lần đầu xong.
 4. Chương trình cài Python 3.12 riêng cho dự án, thư viện của quy trình biên tập và FFmpeg nếu máy chưa có.
 5. Chương trình không tự tải mô hình Whisper lớn và không tự cài CUDA. Hãy thống nhất mô hình và cách chạy với người phụ trách kỹ thuật.
 
@@ -27,7 +27,7 @@ Không ghép các buổi học khác nhau vào một dự án. MediaLab không �
 
 ## 3. Mở dự án
 
-1. Kéo thư mục tư liệu vào `edit.cmd`, hoặc mở `edit.cmd` rồi nhập đường dẫn.
+1. Mở `MediaLab.cmd`, chọn **Biên tập video** và chọn thư mục tư liệu.
 2. MediaLab mở trang duyệt trên chính máy người vận hành.
 3. Giữ cửa sổ lệnh đang chạy trong suốt quá trình.
 4. Nếu đóng trình duyệt, mở lại địa chỉ loopback được in ra trong cửa sổ lệnh.
@@ -113,4 +113,4 @@ MediaLab không tự đăng lên YouTube, Facebook, TikTok hoặc website BHT. S
 - Che tên tài khoản Windows, đường dẫn cá nhân và dữ liệu lớp học trước khi gửi nhật ký.
 - Không gửi video, âm thanh, bản chép lời, tệp `.env`, mã truy cập hoặc toàn bộ thư mục `projects/` lên GitHub.
 
-Dùng [Kế hoạch thử nghiệm nội bộ](PILOT_NOI_BO.md) để ghi nhận kết quả trên máy thật và [Danh sách kiểm tra trước khi đăng](CHECKLIST_TRUOC_KHI_DANG.md) cho mỗi video.
+Dùng [Danh sách kiểm tra trước khi đăng](CHECKLIST_TRUOC_KHI_DANG.md) cho mỗi video.

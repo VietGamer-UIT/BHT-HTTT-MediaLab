@@ -33,12 +33,14 @@ def main() -> int:
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     parser.add_argument("--profile", choices=["vertical_9_16", "landscape_16_9", "square_1_1"],
                         default="vertical_9_16")
-    parser.add_argument("--voice-mode", choices=["local_piper", "silent"], default="local_piper",
-                        help="Default: BHT Vietnamese local Piper voice; choose silent to omit narration.")
+    parser.add_argument("--voice-mode", choices=["local_tts", "local_piper", "silent"], default="local_tts",
+                        help="Default: BHT male voice (VieNeu-TTS, local); local_piper is the older voice; silent omits narration.")
     parser.add_argument("--output", type=Path, required=True,
                         help="Future MP4 target path; this command does not render.")
     parser.add_argument("--artifacts-dir", type=Path, required=True)
     parser.add_argument("--render-runtime", choices=["remotion"], default="remotion")
+    parser.add_argument("--render", action="store_true",
+                        help="Also render a draft MP4 straight away (BHT concept, voice, mascot, captions).")
     parser.add_argument("--require-forced-alignment", action="store_true",
                         help="Fail preparation if offline WhisperX Vietnamese alignment is unavailable.")
     args = parser.parse_args()
@@ -52,12 +54,17 @@ def main() -> int:
         (root / "intake.json").write_text(
             json.dumps(intake, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
+        lesson = None
         if args.use_ollama:
-            lesson = draft_lesson_with_ollama(
-                intake, model=args.ollama_model, base_url=args.ollama_url,
-                output_profile=args.profile, voice_mode=args.voice_mode,
-            )
-        else:
+            try:
+                lesson = draft_lesson_with_ollama(
+                    intake, model=args.ollama_model, base_url=args.ollama_url,
+                    output_profile=args.profile, voice_mode=args.voice_mode,
+                )
+            except RuntimeError as exc:
+                # No Ollama on this machine (or it failed): keep going with the offline scaffold.
+                print("Ollama không dùng được, chuyển sang khung bài offline: " + str(exc), file=sys.stderr)
+        if lesson is None:
             lesson = build_intake_scaffold(
                 intake, output_profile=args.profile, voice_mode=args.voice_mode
             )
@@ -76,6 +83,18 @@ def main() -> int:
         print("Lesson draft:", lesson_path)
         print("Scene plan:", root / "scene-plan.json")
         print("QA report:", root / "qa-report.json")
+        if args.render:
+            from tools.video.bht_lesson import build_render_inputs, render_payload
+
+            output = args.output.expanduser().resolve()
+            payload = build_render_inputs(
+                lesson, lesson_path.parent, output, render_runtime=args.render_runtime,
+                srt_path=output.with_suffix(".srt"), output_profile=args.profile,
+            )
+            render_payload(payload)
+            print("Draft video:", output)
+            print("Ban nhap: kiem tra noi dung va so lieu truoc khi dang.")
+            return 0
         print("Review UI: python -m tools.video.bht_review_server --lesson", lesson_path,
               "--artifacts-dir", root)
         print("Render remains blocked until a human approves script and any calculations.")

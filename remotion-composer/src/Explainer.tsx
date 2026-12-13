@@ -27,12 +27,15 @@ import { AnimeScene } from "./components/AnimeScene";
 import type { CameraMotion } from "./components/AnimeScene";
 import { NetworkDelayScene } from "./components/NetworkDelayScene";
 import { AlgorithmSimulatorScene } from "./components/AlgorithmSimulatorScene";
+import { FlowScene } from "./components/FlowScene";
 import { TerminalScene } from "./components/TerminalScene";
 import type { TerminalStep } from "./components/TerminalScene";
 import { ScreenshotScene } from "./components/ScreenshotScene";
 import type { ScreenshotStep } from "./components/ScreenshotScene";
 import { ProviderChip } from "./components/ProviderChip";
 import { resolveAsset } from "./lib/resolveAsset";
+import { BhtScene } from "./components/BhtScenes";
+import { BhtMascotLayer } from "./components/BhtMascot";
 import type { ParticleType } from "./components/ParticleOverlay";
 import { resolveTheme, type ThemeConfig, DEFAULT_THEME } from "./Root";
 
@@ -271,9 +274,17 @@ interface Cut {
   packetLengthBytes?: number;
   packetLengthKb?: number;
   calculationId?: string;
-  algorithmMode?: "paging" | "bankers";
+  algorithmMode?: "paging" | "bankers" | "working_set";
   algorithmData?: Record<string, any>;
   algorithmTitle?: string;
+  algorithmFilter?: string[];
+  caption?: string;
+  // Flow scene props (type: "flow_scene")
+  flowSteps?: string[];
+  kicker?: string;
+  mascotPose?: "idle" | "wave" | "point" | "explain" | "think" | "surprise" | "cheer";
+  mascotThen?: "idle" | "wave" | "point" | "explain" | "think" | "surprise" | "cheer";
+  bhtKind?: string;
   // Terminal scene props (type: "terminal_scene")
   steps?: TerminalStep[];
   terminalTitle?: string;
@@ -711,7 +722,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
 
   if (
     cut.type === "algorithm_simulator_scene" &&
-    (cut.algorithmMode === "paging" || cut.algorithmMode === "bankers") &&
+    (cut.algorithmMode === "paging" || cut.algorithmMode === "bankers" || cut.algorithmMode === "working_set") &&
     cut.algorithmData &&
     typeof cut.algorithmData === "object"
   ) {
@@ -720,8 +731,19 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
         algorithmMode={cut.algorithmMode}
         algorithmData={cut.algorithmData}
         algorithmTitle={cut.algorithmTitle}
+        algorithmFilter={cut.algorithmFilter}
+        caption={cut.caption}
+        kicker={cut.kicker}
       />
     );
+  }
+
+  if (cut.type === "bht_scene" && cut.bhtKind) {
+    return <BhtScene cut={cut as any} />;
+  }
+
+  if (cut.type === "flow_scene" && cut.flowSteps && cut.flowSteps.length > 0) {
+    return maybeWrapWithBg(<FlowScene title={cut.title} kicker={cut.kicker} steps={cut.flowSteps} caption={cut.caption} />);
   }
 
   // --- Chart types — use theme.chartColors as default palette ---
@@ -945,6 +967,9 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
           </Sequence>
         );
       })}
+
+      {/* Layer 2b: BHT mascot, one figure for the whole video */}
+      {(props as { mascot?: { enabled?: boolean } }).mascot?.enabled && <BhtMascotLayer cuts={cuts as any} />}
 
       {/* Layer 3: Captions (word-by-word highlight) */}
       {captions && captions.length > 0 && (
