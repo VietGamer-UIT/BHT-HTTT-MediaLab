@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Resolve-Path "$PSScriptRoot\..\..")
 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0;$env:SystemRoot\System32\Wbem"
 $env:MEDIALAB_HOME = Join-Path $PWD 'ci-output\home'
+$env:PYTHONUTF8 = '1'
 New-Item -ItemType Directory -Force 'ci-output' | Out-Null
 
 foreach ($tool in 'python', 'node', 'npm', 'ffmpeg') {
@@ -41,6 +42,11 @@ try {
     if (-not $video -or $video.Length -lt 100KB) { throw 'Không thấy video đầu ra' }
     Copy-Item -LiteralPath $video.FullName 'ci-output\video.mp4'
     Write-Host "Video: $($video.FullName) ($([int]($video.Length / 1KB)) KB)"
+} catch {
+    foreach ($log in 'ci-output\hub.log', 'ci-output\hub-err.log', 'ci-output\job.log') {
+        if (Test-Path $log) { Write-Host "----- $log"; Get-Content $log -Tail 60 }
+    }
+    throw
 } finally {
     Stop-Process -Id $hub.Id -Force -ErrorAction SilentlyContinue
 }

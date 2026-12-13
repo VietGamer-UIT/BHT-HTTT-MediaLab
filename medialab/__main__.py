@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import socket
+import sys
 import urllib.request
 import threading
 import webbrowser
@@ -31,6 +32,9 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=8760)
     ap.add_argument("--no-browser", action="store_true")
     args = ap.parse_args()
+    for stream in (sys.stdout, sys.stderr):  # a redirected Windows console may not be UTF-8
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     url = f"http://127.0.0.1:{args.port}/"
     running = _running_version(args.port)
     if running == VERSION:
