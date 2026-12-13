@@ -1,4 +1,4 @@
-# Kiểm tra máy Windows cho MediaLab. Chỉ đọc thông tin, không cài hay tải gì.
+﻿# Kiểm tra máy Windows cho MediaLab. Chỉ đọc thông tin, không cài hay tải gì.
 # Chạy trong thư mục repo:  powershell -ExecutionPolicy Bypass -File scripts\windows\kiem-tra-may.ps1
 # Kết quả in ra màn hình và lưu vào kiem-tra-may.txt (đường dẫn cá nhân được thay bằng ~).
 $ErrorActionPreference = 'Continue'
