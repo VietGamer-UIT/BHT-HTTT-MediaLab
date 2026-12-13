@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -15,6 +16,7 @@ from typing import Any
 from xml.etree import ElementTree as ET
 
 import jsonschema
+
 from lecture.ingest import extract_script_text
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -214,7 +216,8 @@ def _ollama_json(url: str, model: str, prompt: str) -> dict[str, Any]:
     request = urllib.request.Request(base + "/api/chat", data=body,
         headers={"Content-Type": "application/json", "Accept": "application/json"}, method="POST")
     try:
-        with _open_ollama(request, timeout=1200) as response:
+        # A laptop without a graphics card can take half an hour for one script; waiting beats a 15-second draft.
+        with _open_ollama(request, timeout=int(os.environ.get("MEDIALAB_OLLAMA_TIMEOUT", "3600"))) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except Exception as exc:
         raise RuntimeError("Ollama generation failed: " + type(exc).__name__ + ": " + str(exc)) from exc
