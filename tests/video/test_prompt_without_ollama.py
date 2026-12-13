@@ -70,3 +70,16 @@ def test_references_to_missing_facts_are_dropped():
     section = _drop_dangling_refs(lesson)["sections"][0]
     assert section["fact_refs"] == ["fact-1"] and section["source_refs"] == []
     assert section["visual_cues"][0]["fact_refs"] == []
+
+
+def test_thin_sections_get_a_longer_script(monkeypatch):
+    from tools.video import bht_intake
+
+    long_text = " ".join(["Deadlock xảy ra khi hai tiến trình chờ nhau mãi."] * 8)
+    monkeypatch.setattr(bht_intake, "_ollama_text", lambda *a, **k: long_text)
+    lesson = {"title": "Deadlock", "sections": [
+        {"id": "hook", "label": "Hook", "narration": "Máy đứng vì sao?", "visual_cues": []},
+        {"id": "full", "label": "Đủ", "narration": " ".join(["chữ"] * 60), "visual_cues": []}]}
+    out = bht_intake._thicken_narration(lesson, "deadlock là gì", "http://127.0.0.1:11434", "qwen3:4b")
+    assert out["sections"][0]["narration"] == long_text
+    assert out["sections"][1]["narration"] == " ".join(["chữ"] * 60)

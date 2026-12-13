@@ -233,6 +233,54 @@ def _ollama_json(url: str, model: str, prompt: str) -> dict[str, Any]:
     return result
 
 
+def _ollama_text(url: str, model: str, prompt: str) -> str:
+    base = _local_ollama_url(url)
+    body = json.dumps({"model": model, "stream": False,
+                       "messages": [{"role": "user", "content": prompt}],
+                       "options": {"temperature": 0.3}}).encode("utf-8")
+    request = urllib.request.Request(base + "/api/chat", data=body,
+        headers={"Content-Type": "application/json", "Accept": "application/json"}, method="POST")
+    with _open_ollama(request, timeout=int(os.environ.get("MEDIALAB_OLLAMA_TIMEOUT", "3600"))) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    text = str(payload.get("message", {}).get("content", ""))
+    text = re.sub(r"<think>.*?</think>", " ", text, flags=re.S)
+    lines = [re.sub(r"^\s*(?:[-*#>]+|\d+[.)])\s*", "", line).strip() for line in text.splitlines()]
+    return " ".join(line.replace("**", "") for line in lines if line)
+
+
+MIN_SECTION_WORDS = 55
+
+
+def _thicken_narration(lesson: dict[str, Any], question: str, url: str, model: str) -> dict[str, Any]:
+    """A small model obeys the JSON shape but writes one line per section, which makes a 20-second
+    video. Writing plain text for one section at a time is easy for it, so fill thin sections that way."""
+    for section in lesson.get("sections", []):
+        old = str(section.get("narration") or "")
+        if len(old.split()) >= MIN_SECTION_WORDS:
+            continue
+        hints = []
+        for cue in section.get("visual_cues", []):
+            hints.append(str(cue.get("description") or ""))
+            hints.extend(str(item) for item in cue.get("items") or [])
+        prompt = (
+            "/no_think\nViết lời thoại cho phần \"" + str(section.get("label") or "") + "\" trong video ngắn của "
+            "Ban Học tập Khoa Hệ thống Thông tin, UIT. Chủ đề: " + str(lesson.get("title") or "") + ". "
+            "Câu hỏi của bạn sinh viên: " + question + ". Ý chính của phần này: " + old + " "
+            "Hình trên màn hình: " + "; ".join(h for h in hints if h) + ". "
+            "Viết 6 đến 8 câu văn nói tự nhiên, như anh chị khóa trên giảng cho đàn em năm nhất. "
+            "Mỗi câu dưới 20 chữ. Đúng kiến thức trong giáo trình đại học, không bịa số liệu hay trích dẫn. "
+            "Giữ nguyên thuật ngữ tiếng Anh. Chỉ trả về lời thoại liền mạch, không tiêu đề, không gạch đầu dòng."
+        )
+        try:
+            new = _ollama_text(url, model, prompt)
+        except Exception:
+            continue
+        if len(old.split()) < len(new.split()) <= 220:
+            section["narration"] = new
+            section["estimated_duration_seconds"] = min(120, round(len(new.split()) / 2.6, 1))
+    return lesson
+
+
 def _validate_voice_mode(voice_mode: str) -> str:
     if voice_mode not in {"local_tts", "local_piper", "silent"}:
         raise ValueError("voice_mode của prompt intake chỉ hỗ trợ local_tts, local_piper hoặc silent.")
@@ -360,7 +408,10 @@ def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
             fact["note"] = (
                 "Lời diễn giải/suy luận do Ollama tạo; cần đối chiếu trực tiếp với tài liệu nguồn."
             )
-    return _drop_dangling_refs(_fit_schema(lesson, json.loads(SCHEMA.read_text(encoding="utf-8"))))
+    lesson = _drop_dangling_refs(_fit_schema(lesson, json.loads(SCHEMA.read_text(encoding="utf-8"))))
+    question = " ".join(str(row.get("text") or "") for row in intake.get("excerpts", [])
+                        if row.get("source_id") == "user-prompt")[:400]
+    return _thicken_narration(lesson, question, base_url, model)
 
 
 def _drop_dangling_refs(lesson: dict[str, Any]) -> dict[str, Any]:
