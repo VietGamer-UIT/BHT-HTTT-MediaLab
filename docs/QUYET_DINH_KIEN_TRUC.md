@@ -61,7 +61,7 @@ Việt có `outro.mp4` trên máy, chưa có trên GitHub. Script kiểm tra má
 
 ## Q11. Mặc định máy có GPU (13/12/2026)
 
-Việt chốt: mặc định người dùng có laptop có GPU. `setup.ps1` tự cài thư viện CUDA cho phiên âm khi thấy `nvidia-smi` (tắt bằng `MEDIALAB_INSTALL_CUDA=0`). Xuất video vẫn thử NVENC → AMF → libx264, nên máy có driver NVIDIA cũ như máy Việt vẫn chạy bằng AMF. Marker setup đổi thành `setup-v3-done` để máy đã cài chạy bổ sung một lần.
+Việt chốt: mặc định người dùng có laptop có GPU. `setup.ps1` tự cài thư viện CUDA cho phiên âm khi thấy `nvidia-smi` (tắt bằng `MEDIALAB_INSTALL_CUDA=0`). Xuất video vẫn thử NVENC → AMF → libx264, nên máy có driver NVIDIA cũ như máy Việt vẫn chạy bằng AMF. Marker setup đổi thành `setup-v4-done` để máy đã cài chạy bổ sung một lần.
 
 ## Q12. Series Hệ điều hành, Chương 8 Bộ nhớ ảo (13/12/2026)
 
@@ -69,3 +69,7 @@ Việt chốt: mặc định người dùng có laptop có GPU. `setup.ps1` tự
 - Đáp án do Python tính (`calculate_paging`, `calculate_working_set` mới), Remotion chỉ vẽ lại: FIFO 13, LRU 10, OPT 8; ví dụ 2, 5, 2, 7 có 3 lỗi trang và thay trang 2; WS = {2, 3, 6}, D = 10 > m = 8. Test: `tests/video/test_bht_virtual_memory.py`.
 - Cảnh mới: bảng khung trang điền từng cột, sơ đồ luồng (`flow`), cửa sổ Working Set và so sánh D với m. Theme BHT chuyển sang nền navy có lưới theo `brand.yaml`.
 - Trạng thái dựng video: NOT RUN (chưa cài thư viện dựng trên máy chủ). Kiểm tra kiểu TypeScript với React/Remotion thật: NOT RUN.
+
+## Q13. Dựng video trên máy chủ đám mây: BLOCKED (13/12/2026)
+
+Máy chủ cài được thư viện Python và `npm ci`, `tsc --noEmit` của remotion-composer đạt. Nhưng mạng máy chủ chặn `remotion.media` (trình duyệt nền của Remotion) và `huggingface.co` (giọng Piper), nên không dựng được video ở đây. Dựng trên máy Việt bằng `scripts\windows\dung-series-ch8.cmd`. `setup.ps1` giờ cài `piper-tts` và tải giọng `vi_VN-vais1000-medium` (khoảng 60 MB) nếu chưa có; marker đổi thành `setup-v4-done`.

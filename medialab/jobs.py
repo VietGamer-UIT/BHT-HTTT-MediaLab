@@ -177,9 +177,12 @@ class Runner:
         if job[0]["status"] == "queued":
             self.store.update_job(jid, status="cancelled", finished=time.time())
             return True
-        if jid == self._current and self._proc is not None:
+        if jid == self._current:
+            # The job may be marked running a moment before its process exists; _run checks this flag.
             self._cancel.set()
-            self._proc.terminate()
+            proc = self._proc
+            if proc is not None:
+                proc.terminate()
             return True
         return False
 
@@ -210,6 +213,8 @@ class Runner:
             with open(job["log_path"], "ab") as log:
                 self._proc = subprocess.Popen(json.loads(job["argv"]), cwd=self.cwd, env=env,
                                               stdout=log, stderr=subprocess.STDOUT)
+                if self._cancel.is_set():
+                    self._proc.terminate()
                 code = self._proc.wait()
         except OSError as exc:
             with open(job["log_path"], "a", encoding="utf-8") as log:

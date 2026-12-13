@@ -48,6 +48,13 @@ if ($base -like "$tools*") {
     Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '.venv') -Recurse -Filter 'msvcp140*.dll' |
         Where-Object { $_.FullName -notlike '*site-packages*' } | Copy-Item -Destination $base -Force
 }
+# Giọng đọc tiếng Việt cho video giải bài (Piper, khoảng 60 MB). Chỉ tải khi chưa có.
+Invoke-Checked 'Cài Piper đọc tiếng Việt' { & $venv -m pip install --disable-pip-version-check -q 'piper-tts>=1.3' }
+$piperDir = if ($env:OPENMONTAGE_MODELS_DIR) { Join-Path $env:OPENMONTAGE_MODELS_DIR 'Piper' } else { Join-Path $HOME '.openmontage\models\Piper' }
+if (-not (Get-ChildItem -LiteralPath $piperDir -Recurse -Filter 'vi_VN-vais1000-medium.onnx' -ErrorAction SilentlyContinue)) {
+    New-Item -ItemType Directory -Force -Path $piperDir | Out-Null
+    Invoke-Checked 'Tải giọng vi_VN-vais1000-medium' { & $venv -m piper.download_voices --download-dir $piperDir 'vi_VN-vais1000-medium' }
+}
 # Mặc định máy có GPU NVIDIA thì cài thư viện tăng tốc phiên âm. Đặt MEDIALAB_INSTALL_CUDA=0 để bỏ qua.
 if ((Get-Command nvidia-smi -ErrorAction SilentlyContinue) -and $env:MEDIALAB_INSTALL_CUDA -ne '0') {
     Invoke-Checked 'Cài thư viện tăng tốc phiên âm CUDA (khoảng 600 MB, chỉ tải lần đầu)' { & $venv -m pip install --disable-pip-version-check -q 'nvidia-cublas-cu12' }
@@ -71,5 +78,5 @@ if (Get-Command npm -ErrorAction SilentlyContinue) {
 }
 Invoke-Checked 'Kiểm tra công cụ và cấu hình (không tự tải model lớn)' { & $venv -m lecture doctor }
 Set-Content -LiteralPath (Join-Path $PSScriptRoot '.venv\setup-done') -Value (Get-Date)
-Set-Content -LiteralPath (Join-Path $PSScriptRoot '.venv\setup-v3-done') -Value (Get-Date)
+Set-Content -LiteralPath (Join-Path $PSScriptRoot '.venv\setup-v4-done') -Value (Get-Date)
 Write-Host "`nXong. Bấm đúp MediaLab.cmd để mở MediaLab." -ForegroundColor Green
