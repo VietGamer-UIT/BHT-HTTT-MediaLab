@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediaLab - Ban Học tập Khoa Hệ thống Thông tin</title>
+<style>
+:root{--ink:#1b1f4a;--muted:#5a5f8c;--brand:#2B3395;--b2:#6469B1;--b3:#9599CA;--b4:#CACCE4;--b5:#EEEFF8;--bg:#f7f8fc;--card:#fff;--line:#dfe1ef;color-scheme:light}
+html[data-ui=dark]{--ink:#eceefb;--muted:#a9acd0;--bg:#10122b;--card:#191c3d;--line:#2c3060;--b5:#22264f;color-scheme:dark}
+@media (prefers-color-scheme:dark){html:not([data-ui]){--ink:#eceefb;--muted:#a9acd0;--bg:#10122b;--card:#191c3d;--line:#2c3060;--b5:#22264f;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 "Be Vietnam Pro","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--brand);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 20px;flex-wrap:wrap}
+header img{height:34px;background:#fff;border-radius:18px;padding:4px 10px}header b{font-size:18px}header span{opacity:.8;font-size:13px}
+.theme{margin-left:auto;display:flex;gap:4px}.theme button{background:transparent;color:#fff;border:1px solid #ffffff55;border-radius:6px;padding:3px 10px;cursor:pointer}
+.theme button[aria-pressed=true]{background:#fff;color:var(--brand)}
+main{max-width:1100px;margin:0 auto;padding:20px;display:grid;grid-template-columns:340px 1fr;gap:20px}
+@media (max-width:820px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 10px}label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,textarea,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+textarea{min-height:80px}.tabs{display:flex;gap:6px;margin-bottom:6px}.tabs button{flex:1}
+button{font:inherit;border-radius:8px;padding:8px 14px;border:1px solid var(--brand);background:var(--card);color:var(--brand);cursor:pointer}
+button.primary,.tabs button[aria-pressed=true]{background:var(--brand);color:#fff}button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.check{display:flex;gap:6px;align-items:center;margin-top:8px;color:var(--ink)}.check input{width:auto}
+.proj{padding:10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}.proj:hover,.proj.on{background:var(--b5)}
+.tag{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--b4);color:var(--brand);white-space:nowrap}
+.tag.running,.tag.queued{background:var(--b2);color:#fff}.tag.failed,.tag.interrupted{background:var(--brand);color:#fff}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:380px;overflow:auto;font-size:12px;white-space:pre-wrap}
+.muted{color:var(--muted);font-size:13px}.err{color:var(--brand);font-weight:600;font-size:13px;min-height:1em}
+footer{max-width:1100px;margin:0 auto;padding:10px 20px 30px;color:var(--muted);font-size:13px}footer a{color:var(--b2)}
+</style>
+</head>
+<body>
+<header><img src="/brand/logo.png" alt="Ban Học tập Khoa Hệ thống Thông tin"><div><b>MediaLab</b><br><span>Công cụ làm video của Ban Học tập Khoa HTTT</span></div>
+<div class="theme" role="group" aria-label="Giao diện"><button data-t="light">Sáng</button><button data-t="dark">Tối</button><button data-t="system">Hệ thống</button></div></header>
+<main>
+<section>
+<div class="card">
+<h2>Tạo project mới</h2>
+<div class="tabs"><button id="kLecture" aria-pressed="true">Biên tập video</button><button id="kExplainer" aria-pressed="false">Video giải bài</button></div>
+<label for="name">Tên project</label><input id="name" placeholder="Ví dụ: CSDL buổi 3">
+<div id="fLecture"><label for="source">Video hoặc thư mục video trên máy</label><input id="source" placeholder="D:\BHT\buoi3.mp4">
+<p class="muted">Trong File Explorer, bấm chuột phải vào tệp, chọn "Copy as path" rồi dán vào đây.</p></div>
+<div id="fExplainer" hidden><label for="prompt">Đề bài hoặc chủ đề</label><textarea id="prompt" placeholder="Giải bài tập độ trễ gói tin trong mạng máy tính"></textarea>
+<label for="inputs">Tài liệu kèm theo (mỗi dòng một đường dẫn, có thể để trống)</label><textarea id="inputs" placeholder="D:\BHT\slide-chuong8.pptx"></textarea>
+<label for="profile">Khung hình</label><select id="profile"><option value="vertical_9_16">Dọc 9:16</option><option value="landscape_16_9">Ngang 16:9</option><option value="square_1_1">Vuông 1:1</option></select>
+<label class="check"><input type="checkbox" id="ollama"> Dùng Ollama trên máy để viết lời giảng nháp</label>
+<label class="check"><input type="checkbox" id="ocr"> Đọc ảnh chụp và PDF quét (cần Tesseract)</label>
+<label class="check"><input type="checkbox" id="silent"> Video không lời đọc</label></div>
+<div class="row"><button class="primary" id="create">Tạo và chạy</button></div><p class="err" id="cerr"></p>
+</div>
+<div class="card"><h2>Các project</h2><div id="list"><p class="muted">Chưa có project nào.</p></div></div>
+</section>
+<section>
+<div class="card" id="detail"><p class="muted">Chọn một project bên trái để xem tiến trình.</p></div>
+</section>
+</main>
+<footer>Người thực hiện: Đoàn Hoàng Việt (Việt Gamer) ·
+<a href="https://viet-gamer.vercel.app">Portfolio</a> · <a href="https://www.linkedin.com/in/vietgamervg">LinkedIn</a> · <a href="https://github.com/VietGamer-UIT">GitHub</a> · <a href="https://www.facebook.com/VietGamerVG">Facebook</a> · skyvdygaming@gmail.com<br>
+Mã nguồn: <a href="https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab">BHT-HTTT-MediaLab</a>, dựa trên <a href="https://github.com/calesthio/OpenMontage">OpenMontage</a> (AGPL-3.0).</footer>
+<script>
+const $=s=>document.querySelector(s);const ST={queued:"Đang chờ",running:"Đang chạy",done:"Xong",failed:"Lỗi",cancelled:"Đã hủy",interrupted:"Bị ngắt"};
+const KIND={lecture:"Biên tập video",explainer:"Video giải bài"};let kind="lecture",cur=null,timer=null;
+function theme(t){if(t==="system")document.documentElement.removeAttribute("data-ui");else document.documentElement.setAttribute("data-ui",t);
+localStorage.setItem("medialab-theme",t);document.querySelectorAll(".theme button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===t))}
+document.querySelectorAll(".theme button").forEach(b=>b.onclick=()=>theme(b.dataset.t));theme(localStorage.getItem("medialab-theme")||"system");
+function setKind(k){kind=k;$("#kLecture").setAttribute("aria-pressed",k==="lecture");$("#kExplainer").setAttribute("aria-pressed",k==="explainer");$("#fLecture").hidden=k!=="lecture";$("#fExplainer").hidden=k!=="explainer"}
+$("#kLecture").onclick=()=>setKind("lecture");$("#kExplainer").onclick=()=>setKind("explainer");
+async function api(path,opt){const r=await fetch(path,opt?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(opt)}:undefined);
+const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail&&typeof d.detail==="string"?d.detail:"Có lỗi, xem lại thông tin đã nhập");return d}
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function loadList(){const ps=await api("/api/projects");$("#list").innerHTML=ps.length?ps.map(p=>{const s=p.last_job?p.last_job.status:"";
+return `<div class="proj${p.id===cur?" on":""}" data-id="${p.id}"><div><b>${esc(p.name)}</b><br><span class="muted">${KIND[p.kind]}</span></div>${s?`<span class="tag ${s}">${ST[s]}</span>`:""}</div>`}).join(""):'<p class="muted">Chưa có project nào.</p>';
+document.querySelectorAll(".proj").forEach(e=>e.onclick=()=>show(e.dataset.id))}
+async function show(id){cur=id;clearTimeout(timer);const p=await api("/api/projects/"+id);const j=p.jobs[0];let log="";
+if(j)log=(await api(`/api/jobs/${j.id}/log`)).log;const busy=j&&(j.status==="running"||j.status==="queued");
+$("#detail").innerHTML=`<h2>${esc(p.name)}</h2><p class="muted">${KIND[p.kind]}${j?" · "+ST[j.status]:" · chưa chạy"}${j&&j.exit_code!==null&&j.status==="failed"?" (mã lỗi "+j.exit_code+")":""}</p>
+<div class="row"><button class="primary" id="run" ${busy?"disabled":""}>${j?"Chạy tiếp":"Chạy"}</button><button id="cancel" ${busy?"":"disabled"}>Hủy</button><button id="review">Mở trang duyệt</button></div>
+<p class="err" id="derr"></p><p class="muted">Máy chạy tới bước cần người xem rồi dừng. Khi đó bấm "Mở trang duyệt". Chạy lại sẽ tiếp tục từ bước đang dở, không làm lại từ đầu.</p>
+<h2>Nhật ký</h2><pre id="log">${esc(log)||"Chưa có."}</pre>`;const L=$("#log");L.scrollTop=L.scrollHeight;
+$("#run").onclick=()=>act(()=>api(`/api/projects/${id}/run`,{}));if(j)$("#cancel").onclick=()=>act(()=>api(`/api/jobs/${j.id}/cancel`,{}));
+$("#review").onclick=()=>act(async()=>{const r=await api(`/api/projects/${id}/review`,{});$("#derr").textContent="Đang mở trang duyệt, chờ vài giây...";setTimeout(()=>window.open(r.url,"_blank"),2500)});
+loadList();if(busy)timer=setTimeout(()=>show(id),2000)}
+async function act(fn){try{await fn();await show(cur)}catch(e){$("#derr").textContent=e.message}}
+$("#create").onclick=async()=>{$("#cerr").textContent="";const body={name:$("#name").value,kind};
+if(kind==="lecture")body.source=$("#source").value;else Object.assign(body,{prompt:$("#prompt").value,inputs:$("#inputs").value.split("\n"),profile:$("#profile").value,
+use_ollama:$("#ollama").checked,ocr:$("#ocr").checked,voice_mode:$("#silent").checked?"silent":"local_piper"});
+try{const p=await api("/api/projects",body);await api(`/api/projects/${p.id}/run`,{});$("#name").value="";await show(p.id)}catch(e){$("#cerr").textContent=e.message}};
+loadList();
+</script>
+</body>
+</html>

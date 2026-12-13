@@ -4,6 +4,14 @@ MediaLab là bộ công cụ hỗ trợ Ban Học tập – Khoa Hệ thống Th
 
 **Tình trạng:** bản thử nghiệm nội bộ. Phase 5 đã có trong nhánh `main`, nhưng MediaLab chưa được chạy thử đầy đủ trên máy Windows của các thành viên và chưa có bài giảng thật được BHT cho phép sử dụng để nghiệm thu.
 
+## Mở MediaLab
+
+Trên Windows, bấm đúp `MediaLab.cmd`. Lần đầu chương trình chạy `setup.cmd`. Sau đó trình duyệt mở `http://127.0.0.1:8760`, nơi bạn tạo project, chọn **Biên tập video** hoặc **Video giải bài**, theo dõi nhật ký, hủy hoặc chạy tiếp, và mở trang duyệt của từng project. Mỗi lần chỉ chạy một việc nặng. Dữ liệu project nằm ở `%USERPROFILE%\MediaLab`.
+
+Muốn kiểm tra máy trước khi dùng, chạy `powershell -ExecutionPolicy Bypass -File scripts\windows\kiem-tra-may.ps1`. Script chỉ đọc thông tin và lưu kết quả vào `kiem-tra-may.txt`.
+
+Các quyết định kiến trúc ghi ở `docs/QUYET_DINH_KIEN_TRUC.md`.
+
 ## MediaLab hiện làm được gì?
 
 ### 1. Biên tập video có sẵn — `lecture-edit`
