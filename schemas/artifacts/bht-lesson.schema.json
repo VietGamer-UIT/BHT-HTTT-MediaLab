@@ -1069,7 +1069,7 @@
     "mascot": {
       "type": "boolean",
       "default": true,
-      "description": "Show the BHT mascot Bít beside the explanation."
+      "description": "Show the BHT mascot MediaLab beside the explanation."
     },
     "kicker": {
       "type": "string",

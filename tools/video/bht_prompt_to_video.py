@@ -54,12 +54,17 @@ def main() -> int:
         (root / "intake.json").write_text(
             json.dumps(intake, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
+        lesson = None
         if args.use_ollama:
-            lesson = draft_lesson_with_ollama(
-                intake, model=args.ollama_model, base_url=args.ollama_url,
-                output_profile=args.profile, voice_mode=args.voice_mode,
-            )
-        else:
+            try:
+                lesson = draft_lesson_with_ollama(
+                    intake, model=args.ollama_model, base_url=args.ollama_url,
+                    output_profile=args.profile, voice_mode=args.voice_mode,
+                )
+            except RuntimeError as exc:
+                # No Ollama on this machine (or it failed): keep going with the offline scaffold.
+                print("Ollama không dùng được, chuyển sang khung bài offline: " + str(exc), file=sys.stderr)
+        if lesson is None:
             lesson = build_intake_scaffold(
                 intake, output_profile=args.profile, voice_mode=args.voice_mode
             )

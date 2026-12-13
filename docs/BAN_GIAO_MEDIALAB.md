@@ -9,7 +9,7 @@ MediaLab là công cụ làm video của Ban Học tập. Mã nguồn phát tri�
 MediaLab có hai quy trình:
 
 - **Biên tập video có sẵn** (`lecture-edit`): nhận video đã quay, đề xuất chỗ cắt, che thông tin riêng tư, dựng bản hoàn chỉnh có logo, intro, outro, phụ đề, rồi xuất gói đăng.
-- **Tạo video giải bài** (`bht-explainer`): nhận một câu hỏi ngắn, đề bài hoặc tài liệu, tính lời giải khi có số liệu, rồi dựng video giải thích theo khuôn BHT với giọng nam đọc tiếng Việt, linh vật Bít và phụ đề. Mặc định khung dọc 9:16.
+- **Tạo video giải bài** (`bht-explainer`): nhận một câu hỏi ngắn, đề bài hoặc tài liệu, tính lời giải khi có số liệu, rồi dựng video giải thích theo khuôn BHT với giọng nam đọc tiếng Việt, linh vật MediaLab và phụ đề. Mặc định khung dọc 9:16.
 
 Cả hai quy trình mở từ một ứng dụng chung: bấm đúp `MediaLab.cmd`, trình duyệt mở `http://127.0.0.1:8760`.
 
@@ -243,7 +243,7 @@ Không đẩy thẳng lên `main`, không xóa nhánh của người khác, khô
 - Video kết `outro.mp4` chưa có trong repo. Chép tệp vào `assets/branding/ban-hoc-tap-httt/`; khi thiếu, MediaLab dùng lại intro.
 - Kịch bản viết từ câu hỏi ngắn phụ thuộc chất lượng mô hình Ollama trên máy. Cần thử thêm nhiều môn để chỉnh khuôn kịch bản.
 - Giọng VieNeu-TTS chạy bằng CPU, mỗi câu mất khoảng nửa thời lượng câu đó. Lần dựng sau dùng lại câu đã đọc nên nhanh hơn.
-- Linh vật Bít mới có sáu động tác. Nếu Ban muốn nhân vật khác, thay `remotion-composer/src/components/BhtMascot.tsx`.
+- Linh vật MediaLab có sáu động tác. Nếu Ban muốn nhân vật khác, thay `remotion-composer/src/components/BhtMascot.tsx`.
 
 ## 9. Liên hệ
 

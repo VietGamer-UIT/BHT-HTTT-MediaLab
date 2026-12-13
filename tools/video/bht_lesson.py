@@ -578,7 +578,7 @@ def build_render_inputs(
         "playbook": PLAYBOOK,
         "cuts": cuts,
         "captions": captions,
-        "mascot": {"enabled": bool(lesson.get("mascot", True)), "name": "Bít"},
+        "mascot": {"enabled": bool(lesson.get("mascot", True)), "name": "MediaLab"},
         "subtitles": {
             "enabled": True,
             "source": str(Path(srt_path).resolve()) if srt_path else None,

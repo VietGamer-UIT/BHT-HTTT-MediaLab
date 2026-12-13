@@ -119,7 +119,13 @@ def _probe(path: Path) -> dict[str, Any]:
 def render_card(kind: str, brand: dict[str, Any], width: int, height: int, seconds: float = 1.0) -> Path:
     """One brand card: the brand's own file when it has one, else drawn by Remotion."""
     section = brand.get(kind) or {}
-    for own in (section.get("video"), section.get("fallback_video")):
+    # A vertical frame prefers the club's own 9:16 clip; any other clip is fitted over a blurred fill.
+    vertical = height > width
+    names = (
+        (section.get("video_vertical"), section.get("video"), section.get("fallback_video"))
+        if vertical else (section.get("video"), section.get("fallback_video"))
+    )
+    for own in names:
         if own and (path := Path(brand["profile_path"]).parent / own).is_file():
             return path
     if kind == "watermark" and brand["logo_path"] and not brand["logo_path"].lower().endswith(".svg"):

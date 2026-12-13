@@ -21,10 +21,12 @@ font: "'Segoe UI', 'Be Vietnam Pro', 'Noto Sans', sans-serif"
 intro:
   enabled: true
   video: intro.mp4   # the club's own animation; remove this line to draw a card instead
+  video_vertical: intro-doc.mp4   # 1080x1920 version for 9:16 videos; until it exists, intro.mp4 sits on a blurred fill
   seconds: 4.0
 outro:
   enabled: true
   video: outro.mp4            # the club's outro, played at its own length with its own sound
+  video_vertical: outro-doc.mp4   # 1080x1920 version for 9:16 videos; until it exists, outro.mp4 sits on a blurred fill
   fallback_video: intro.mp4   # used while outro.mp4 is not in the folder
   seconds: 4.0
   text: Cảm ơn bạn đã theo dõi

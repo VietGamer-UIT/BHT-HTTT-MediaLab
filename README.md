@@ -39,7 +39,7 @@ Quy trình này nhận một câu hỏi, đề bài hoặc tài liệu và dựn
 
 Trong ứng dụng, chọn **Video giải bài**, gõ câu hỏi ngắn (ví dụ "Thrashing là gì, vì sao máy chậm?"), chọn khung dọc hoặc ngang rồi bấm tạo. Nếu máy có Ollama (khuyên dùng `qwen3:8b`), mô hình trên máy tự viết kịch bản theo khuôn BHT, rồi MediaLab đọc lời, dựng hình và xuất bản nháp MP4. Video này là bản nháp: người soạn vẫn phải xem hết và kiểm tra nội dung trước khi đăng.
 
-Hình ảnh trong video: nền xanh đậm có lưới, chữ và công thức chuyển động, biểu đồ có cột nổi bật, bảng thuật toán tự trượt cột khi chuỗi dài, và linh vật Bít (người que đội mũ cử nhân) đổi động tác theo từng cảnh. Logo BHT nằm giữa phía trên; nội dung luôn bắt đầu bên dưới logo. Phụ đề hiện trọn câu trong khung an toàn.
+Hình ảnh trong video: nền xanh đậm có lưới, chữ và công thức chuyển động, biểu đồ có cột nổi bật, bảng thuật toán tự trượt cột khi chuỗi dài, và linh vật MediaLab (bé tròn kiểu kawaii có khối như 3D, đội mũ cử nhân) đổi động tác theo từng cảnh. Logo BHT nằm giữa phía trên; nội dung luôn bắt đầu bên dưới logo. Phụ đề hiện trọn câu trong khung an toàn.
 
 **Đầu vào**
 

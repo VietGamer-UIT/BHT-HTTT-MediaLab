@@ -77,7 +77,7 @@ Máy chủ cài được thư viện Python và `npm ci`, `tsc --noEmit` của r
 ## Giọng đọc, linh vật và khung dọc (13/12/2026)
 
 - **Giọng đọc:** chuyển từ Piper (giọng nữ) sang VieNeu-TTS v3 Turbo, giọng nam Hải Đăng. Mã nguồn và model đều Apache-2.0, cho phép dùng thương mại khi ghi công. Chạy ONNX trên CPU, không cần PyTorch hay API. Mỗi câu đọc riêng rồi ghép, nên biết chính xác câu nào bắt đầu lúc nào; phụ đề và cảnh bám theo mốc đó. Câu đã đọc được lưu cache theo mã băm.
-- **Linh vật:** Bít, người que đội mũ cử nhân, vẽ bằng SVG trong Remotion. Mỗi cảnh mang một động tác (vẫy tay, chỉ, giảng, suy nghĩ, ăn mừng) do `bht_lesson.py` chọn theo loại cảnh.
+- **Linh vật:** MediaLab, một bé tròn kiểu kawaii có khối như 3D (đổ bóng, ánh sáng, mắt to, má hồng), đội mũ cử nhân, vẽ bằng SVG trong Remotion nên không tốn chi phí và hình giống hệt nhau ở mọi video. Bản người que trước đó đã bỏ theo góp ý ngày 13/12/2026. Mỗi cảnh mang một động tác (vẫy tay, chỉ, giảng, suy nghĩ, ăn mừng) do `bht_lesson.py` chọn theo loại cảnh.
 - **Bố cục:** `bhtLayout` tính vùng an toàn dưới logo và trên phụ đề cho từng khung hình. Mọi cảnh đặt nội dung trong vùng này nên logo không che chữ.
 - **Khung hình:** chỉ giữ dọc 9:16 (mặc định) và ngang 16:9 trong ứng dụng.
 - **Câu hỏi ngắn ra video:** Ollama trên máy viết kịch bản theo khuôn năm phần của BHT, rồi dựng thẳng bản nháp MP4. Bản nháp vẫn cần người soạn kiểm tra.

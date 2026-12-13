@@ -1,77 +1,122 @@
 import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { BHT, bhtLayout } from "./BhtBoard";
+import { bhtLayout } from "./BhtBoard";
 
 /**
- * Bít, the Ban Học tập mascot: a stick figure with a round head and a graduation cap,
- * drawn here so it scales cleanly and costs nothing to render. Poses follow the scene.
+ * MediaLab, the Ban Học tập mascot: a chubby round character with soft 3D shading, big glossy
+ * eyes and a graduation cap. Drawn as SVG so it scales cleanly and costs nothing to render.
+ * Poses follow the scene; all motion is driven by the frame number so renders are deterministic.
  */
 export type MascotPose = "idle" | "wave" | "point" | "explain" | "think" | "cheer";
 
-// Arm angles in degrees, SVG space (0 = out to the right, 90 = down, -90 = up). [upper, fore]
-const POSES: Record<MascotPose, { l: [number, number]; r: [number, number] }> = {
-  idle: { l: [112, 100], r: [68, 80] },
-  wave: { l: [112, 100], r: [-35, -95] },
-  point: { l: [118, 105], r: [-12, -22] },
-  explain: { l: [150, 175], r: [35, -5] },
-  think: { l: [112, 100], r: [115, -128] },
-  cheer: { l: [-140, -110], r: [-40, -70] },
-};
+const ARM = "#2F55D6";
+const INK = "#14183D";
+const MOUTH = "#3A1636";
+const TONGUE = "#FF7A9A";
 
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const Hand: React.FC<{ cx: number; cy: number; rot?: number; id: string; rx?: number; ry?: number }> = ({ cx, cy, rot = 0, id, rx = 11.5, ry = 18 }) => (
+  <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={`url(#${id}arm)`} transform={`rotate(${rot} ${cx} ${cy})`} />
+);
 
-const Arm: React.FC<{ x: number; y: number; a: [number, number]; stick?: boolean }> = ({ x, y, a, stick }) => {
-  const rad = (d: number) => (d * Math.PI) / 180;
-  const ex = x + 34 * Math.cos(rad(a[0])), ey = y + 34 * Math.sin(rad(a[0]));
-  const hx = ex + 30 * Math.cos(rad(a[1])), hy = ey + 30 * Math.sin(rad(a[1]));
-  return (
-    <g>
-      <polyline points={`${x},${y} ${ex},${ey} ${hx},${hy}`} fill="none" stroke={BHT.text} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={hx} cy={hy} r={7} fill={BHT.text} />
-      {stick && <line x1={hx} y1={hy} x2={hx + 46 * Math.cos(rad(a[1]))} y2={hy + 46 * Math.sin(rad(a[1]))} stroke={BHT.accent} strokeWidth={5} strokeLinecap="round" />}
+const BODY = ["M100,66", "C150,66 172,104 172,140", "C172,180 142,202 100,202", "C58,202 28,180 28,140", "C28,104 50,66 100,66Z"].join(" ");
+
+export const BhtMascotFigure: React.FC<{ pose: MascotPose; prev?: MascotPose; t: number; frame: number; mirror?: boolean }> = ({ pose, t, frame, mirror }) => {
+  const id = "mlm" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
+  const k = Math.min(1, Math.max(0, t));
+  const happy = pose === "cheer";
+  const jump = happy ? Math.abs(Math.sin(frame / 7)) : 0;
+  const bob = happy ? -30 * jump * k : -5 * (0.5 + 0.5 * Math.sin(frame / 12));
+  const squash = happy ? 1 + 0.05 * (1 - jump) : 1 + 0.015 * Math.sin(frame / 12);
+  const blink = frame % 110 < 4 ? 0.12 : 1;
+  const tassel = 9 * Math.sin(frame / 11);
+  const look = pose === "point" ? 6 : pose === "think" ? 3 : 0;
+  const lookY = pose === "think" ? -4 : 0;
+  const wave = 22 * Math.sin(frame / 4);
+  const rest = <Hand cx={32} cy={152} rot={25} id={id} />;
+  const arms: Record<MascotPose, [React.ReactNode, React.ReactNode]> = {
+    idle: [rest, <Hand key="r" cx={168} cy={152} rot={-25} id={id} />],
+    wave: [rest, <Hand key="r" cx={172} cy={108} rot={30 + wave} id={id} />],
+    point: [rest, <Hand key="r" cx={182} cy={136} id={id} rx={19} ry={11} />],
+    explain: [rest, <Hand key="r" cx={174} cy={110} rot={40 + 8 * Math.sin(frame / 9)} id={id} />],
+    think: [rest, <Hand key="r" cx={126} cy={160} id={id} rx={12} ry={11} />],
+    cheer: [<Hand key="l" cx={34} cy={100} rot={-35 - 10 * Math.sin(frame / 5)} id={id} />, <Hand key="r" cx={166} cy={100} rot={35 + 10 * Math.sin(frame / 5)} id={id} />],
+  };
+  const [back, front] = arms[pose] ?? arms.idle;
+  const eye = (cx: number) => happy ? (
+    <path d={`M${cx - 12} 122 Q${cx} 108 ${cx + 12} 122`} stroke={INK} strokeWidth={6} fill="none" strokeLinecap="round" />
+  ) : (
+    <g transform={`translate(0 ${120 * (1 - blink)}) scale(1 ${blink})`}>
+      <ellipse cx={cx} cy={120} rx={13.5} ry={17} fill={`url(#${id}eye)`} />
+      <circle cx={cx + 5 + look / 2} cy={112 + lookY / 2} r={5.6} fill="#fff" />
+      <circle cx={cx - 5 + look / 2} cy={127 + lookY / 2} r={2.6} fill="#fff" opacity={0.9} />
     </g>
   );
-};
-
-export const BhtMascotFigure: React.FC<{ pose: MascotPose; prev?: MascotPose; t: number; frame: number; mirror?: boolean }> = ({ pose, prev = pose, t, frame, mirror }) => {
-  const from = POSES[prev] ?? POSES.idle;
-  const to = POSES[pose] ?? POSES.idle;
-  const k = Math.min(1, Math.max(0, t));
-  const wave = pose === "wave" ? 22 * Math.sin(frame / 4) * k : 0;
-  const cheer = pose === "cheer" ? 10 * Math.sin(frame / 5) * k : 0;
-  const l: [number, number] = [lerp(from.l[0], to.l[0], k) - cheer, lerp(from.l[1], to.l[1], k) - cheer];
-  const r: [number, number] = [lerp(from.r[0], to.r[0], k) + cheer, lerp(from.r[1], to.r[1], k) + wave];
-  const blink = frame % 96 < 4 ? 0.15 : 1;
-  const bob = 4 * Math.sin(frame / 12) + (pose === "cheer" ? -8 * Math.abs(Math.sin(frame / 6)) : 0);
-  const tassel = 10 * Math.sin(frame / 10);
-  const mouth = pose === "cheer" || pose === "wave" ? "M84,84 Q100,100 116,84" : pose === "think" ? "M88,88 L112,86" : "M86,85 Q100,95 114,85";
+  const mouth = happy ? (
+    <><path d="M86 140 Q100 160 114 140 Z" fill={MOUTH} /><path d="M92 149 Q100 156 108 149" fill={TONGUE} /></>
+  ) : pose === "explain" || pose === "wave" ? (
+    <><path d="M89 142 Q100 156 111 142 Z" fill={MOUTH} /><path d="M94 148 Q100 153 106 148" fill={TONGUE} /></>
+  ) : pose === "think" ? (
+    <path d="M92 146 Q98 143 108 146" stroke={MOUTH} strokeWidth={3.5} fill="none" strokeLinecap="round" />
+  ) : (
+    <path d="M90 142 Q95 149 100 142 Q105 149 110 142" stroke={MOUTH} strokeWidth={3.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+  );
+  const fx = (x: number) => (mirror ? 210 - x : x);
+  const float = 4 * Math.sin(frame / 8);
   return (
-    <svg viewBox="0 0 200 270" width="100%" height="100%" style={{ overflow: "visible" }}>
-      <ellipse cx={100} cy={262} rx={48} ry={7} fill="rgba(0,0,0,0.35)" />
-      <g transform={`translate(0 ${bob})`}>
-        <line x1={100} y1={185} x2={76} y2={252} stroke={BHT.text} strokeWidth={8} strokeLinecap="round" />
-        <line x1={100} y1={185} x2={124} y2={252} stroke={BHT.text} strokeWidth={8} strokeLinecap="round" />
-        <line x1={100} y1={116} x2={100} y2={186} stroke={BHT.text} strokeWidth={8} strokeLinecap="round" />
-        <Arm x={100} y={134} a={l} />
-        <Arm x={100} y={134} a={r} stick={pose === "point"} />
-        <circle cx={100} cy={72} r={44} fill={BHT.surface} stroke={BHT.primary} strokeWidth={6} />
-        <ellipse cx={84} cy={68} rx={6} ry={8 * blink} fill={BHT.text} />
-        <ellipse cx={116} cy={68} rx={6} ry={8 * blink} fill={BHT.text} />
-        <path d={mouth} fill="none" stroke={BHT.accent} strokeWidth={5} strokeLinecap="round" />
-        <polygon points="100,14 152,30 100,46 48,30" fill={BHT.primary} />
-        <rect x={80} y={34} width={40} height={14} rx={3} fill={BHT.primary} />
-        <line x1={148} y1={30} x2={150 + tassel * 0.3} y2={56} stroke={BHT.accent} strokeWidth={4} strokeLinecap="round" />
-        <circle cx={150 + tassel * 0.3} cy={58} r={5} fill={BHT.accent} />
+    <svg viewBox="0 0 210 225" width="100%" height="100%" style={{ overflow: "visible" }}>
+      <defs>
+        <radialGradient id={`${id}body`} cx="38%" cy="30%" r="75%"><stop offset="0" stopColor="#B8E9FF" /><stop offset=".35" stopColor="#5DB8FF" /><stop offset=".75" stopColor="#3567E8" /><stop offset="1" stopColor="#2236A8" /></radialGradient>
+        <radialGradient id={`${id}shade`} cx="70%" cy="85%" r="60%"><stop offset="0" stopColor="#121C6E" stopOpacity={0.55} /><stop offset="1" stopColor="#121C6E" stopOpacity={0} /></radialGradient>
+        <radialGradient id={`${id}belly`} cx="45%" cy="35%" r="70%"><stop offset="0" stopColor="#FFFFFF" /><stop offset="1" stopColor="#CFE6FF" /></radialGradient>
+        <radialGradient id={`${id}arm`} cx="35%" cy="30%" r="80%"><stop offset="0" stopColor="#8FD3FF" /><stop offset="1" stopColor={ARM} /></radialGradient>
+        <radialGradient id={`${id}eye`} cx="45%" cy="40%" r="70%"><stop offset="0" stopColor="#3A4FB8" /><stop offset=".55" stopColor="#1A1F55" /><stop offset="1" stopColor="#0D0F2E" /></radialGradient>
+        <linearGradient id={`${id}cap`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3A4FA8" /><stop offset="1" stopColor="#141B4D" /></linearGradient>
+        <radialGradient id={`${id}gold`} cx="35%" cy="30%" r="70%"><stop offset="0" stopColor="#FFF1B8" /><stop offset="1" stopColor="#F0A21F" /></radialGradient>
+        <filter id={`${id}soft`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation={3} /></filter>
+      </defs>
+      <ellipse cx={105} cy={212} rx={52 * (1 - 0.35 * jump * k)} ry={8} fill="#000" opacity={0.28} />
+      <g opacity={k}>
         {pose === "think" && (
-          <g opacity={k}>
-            <circle cx={150} cy={2} r={6} fill={BHT.text} opacity={0.7} />
-            <circle cx={166} cy={-14} r={9} fill={BHT.text} opacity={0.8} />
-            <text x={186} y={-22} fontSize={44} fontWeight={900} fill={BHT.accent} transform={mirror ? "translate(398 0) scale(-1 1)" : undefined}>?</text>
+          <g transform={`translate(0 ${float})`}>
+            <circle cx={fx(172)} cy={40} r={20} fill="#fff" /><circle cx={fx(152)} cy={66} r={6} fill="#fff" />
+            <text x={fx(172)} y={49} textAnchor="middle" fontSize={26} fontWeight={800} fill="#2D4BD8">?</text>
           </g>
         )}
-        {pose === "cheer" && [0, 1, 2].map((i) => (
-          <text key={i} x={30 + i * 70} y={-10 - 12 * Math.abs(Math.sin(frame / 6 + i))} fontSize={30} fill={BHT.accent} opacity={k}>✦</text>
+        {pose === "explain" && (
+          <g transform={`translate(0 ${float})`}>
+            <rect x={fx(176) - 22} y={22} width={44} height={30} rx={9} fill="#fff" />
+            <text x={fx(176)} y={43} textAnchor="middle" fontSize={16} fontWeight={800} fill="#2D4BD8">Δ</text>
+          </g>
+        )}
+        {happy && [[30, 50, 1], [176, 40, 0.7], [184, 96, 0.9], [22, 104, 0.6]].map(([x, y, s], i) => (
+          <path key={i} transform={`translate(${x} ${y}) scale(${s * (0.5 + 0.5 * Math.abs(Math.sin(frame / 8 + i)))})`} d="M0 -12 L3 -3 L12 0 L3 3 L0 12 L-3 3 L-12 0 L-3 -3Z" fill="#FFC95C" />
         ))}
+      </g>
+      <g transform={mirror ? "translate(210 0) scale(-1 1)" : undefined}>
+        <g transform={`translate(105 205) scale(${2 - squash} ${squash}) translate(-100 ${-205 + bob})`}>
+          <ellipse cx={76} cy={196} rx={18} ry={11} fill={`url(#${id}arm)`} />
+          <ellipse cx={124} cy={196} rx={18} ry={11} fill={`url(#${id}arm)`} />
+          {back}
+          <path d={BODY} fill={`url(#${id}body)`} />
+          <path d={BODY} fill={`url(#${id}shade)`} />
+          <ellipse cx={70} cy={88} rx={22} ry={11} fill="#fff" opacity={0.55} filter={`url(#${id}soft)`} transform="rotate(-25 70 88)" />
+          <ellipse cx={100} cy={176} rx={34} ry={20} fill={`url(#${id}belly)`} opacity={0.92} />
+          <ellipse cx={58} cy={142} rx={12} ry={7} fill="#FF8FB1" opacity={0.6} />
+          <ellipse cx={142} cy={142} rx={12} ry={7} fill="#FF8FB1" opacity={0.6} />
+          {eye(76)}{eye(124)}
+          {mouth}
+          {front}
+          <g transform="rotate(-8 100 64)">
+            <path d="M68 70 Q100 52 132 70 L130 82 Q100 70 70 82Z" fill="#1B2462" />
+            <path d="M100 34 L152 54 L100 74 L48 54Z" fill={`url(#${id}cap)`} />
+            <path d="M100 34 L152 54 L100 46 L48 54Z" fill="#fff" opacity={0.12} />
+            <circle cx={100} cy={54} r={5} fill={`url(#${id}gold)`} />
+            <g transform={`rotate(${tassel} 100 54)`}>
+              <path d="M100 54 Q128 58 140 70" stroke="#F0A21F" strokeWidth={3} fill="none" />
+              <path d="M136 68 L146 68 L148 90 L134 90Z" fill={`url(#${id}gold)`} />
+            </g>
+          </g>
+        </g>
       </g>
     </svg>
   );
@@ -94,11 +139,11 @@ export const BhtMascotLayer: React.FC<{ cuts: CutLike[] }> = ({ cuts }) => {
   const enter = spring({ frame, fps, config: { damping: 12 } });
   const end = cuts[cuts.length - 1].out_seconds * fps;
   const leave = interpolate(frame, [end - 12, end], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const w = (L.mascot.size * 200) / 270;
+  const w = (L.mascot.size * 210) / 225;
   return (
     <div style={{
       position: "absolute", left: L.mascot.x, top: L.mascot.y, width: w, height: L.mascot.size,
-      transform: `scale(${enter * leave}) scaleX(${L.mascot.mirror ? -1 : 1})`, transformOrigin: "50% 100%",
+      transform: `scale(${enter * leave})`, transformOrigin: "50% 100%",
     }}>
       <BhtMascotFigure pose={pose} prev={index > 0 ? prev : "idle"} t={t} frame={frame} mirror={L.mascot.mirror} />
     </div>
