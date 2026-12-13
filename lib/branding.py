@@ -221,14 +221,25 @@ def apply_branding(video: Path, edit_decisions: Optional[dict[str, Any]] = None)
         card = render_card(kind, brand, width, height, seconds)
         index = add_input("-i", str(card))
         own = card.suffix.lower() == ".mp4" and Path(brand["profile_path"]).parent in card.parents
+        label = None
         if own:
-            # The club's own clip keeps its length and its sound.
+            # The club's own clip keeps its length and its sound. When its shape differs
+            # from the video (a 16:9 outro in a 9:16 video), a blurred copy fills the bars.
             info = _probe(card)
             seconds = info["duration"]
+            if (info["width"], info["height"]) != (width, height):
+                graph.append(
+                    f"[{index}:v]split[{kind}a][{kind}b];"
+                    f"[{kind}a]scale={width}:{height}:force_original_aspect_ratio=increase,"
+                    f"crop={width}:{height},boxblur=40:2,eq=brightness=-0.08[{kind}bg];"
+                    f"[{kind}b]scale={width}:{height}:force_original_aspect_ratio=decrease[{kind}fg];"
+                    f"[{kind}bg][{kind}fg]overlay=(W-w)/2:(H-h)/2[{kind}v]"
+                )
+                label = f"[{kind}v]"
             if info["has_audio"]:
-                add_part(index, f"[{index}:a]apad,atrim=0:{seconds},")
+                add_part(index, f"[{index}:a]apad,atrim=0:{seconds},", label)
                 return seconds
-        add_part(index, f"aevalsrc={CHIME}:d={seconds}:s=48000,")
+        add_part(index, f"aevalsrc={CHIME}:d={seconds}:s=48000,", label)
         return seconds
 
     intro = add_card("intro")
