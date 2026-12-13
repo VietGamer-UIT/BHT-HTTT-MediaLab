@@ -48,7 +48,8 @@ def test_cancel_running_and_queued(tmp_path):
     for _ in range(100):
         if store.get_job(long["id"])["status"] == "running":
             break
-        import time; time.sleep(0.05)
+        import time
+        time.sleep(0.05)
     assert runner.cancel(long["id"])
     assert runner.wait_idle()
     runner.stop()

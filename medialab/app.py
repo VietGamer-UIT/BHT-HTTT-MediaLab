@@ -12,10 +12,16 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
+from medialab.assistant import answer as assistant_answer
 from medialab.jobs import REPO_ROOT, Runner, Store, build_argv, default_home, read_log
 
 HERE = Path(__file__).resolve().parent
 LOGO = REPO_ROOT / "assets" / "branding" / "ban-hoc-tap-httt" / "logo.png"
+
+
+class AskMediaLab(BaseModel):
+    message: str
+    history: list[dict[str, str]] = Field(default_factory=list)
 
 
 class NewProject(BaseModel):
@@ -74,6 +80,10 @@ def create_app(home: Path | None = None, start_runner: bool = True) -> FastAPI:
     @app.get("/brand/logo.png")
     def logo() -> FileResponse:
         return FileResponse(LOGO)
+
+    @app.post("/api/assistant")
+    def assistant(body: AskMediaLab) -> dict[str, Any]:
+        return assistant_answer(body.message, body.history)
 
     @app.get("/api/projects")
     def list_projects() -> list[dict[str, Any]]:

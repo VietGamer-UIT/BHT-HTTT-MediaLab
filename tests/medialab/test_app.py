@@ -50,3 +50,27 @@ def test_upload_then_run_uses_input_folder(client):
     assert client.get(f"/api/projects/{pid}").json()["files"] == ["bai 1.mp4"]
     job = client.post(f"/api/projects/{pid}/run", json={}).json()
     assert job["argv"].endswith("input\"]") or "input" in job["argv"]
+
+
+def test_hub_has_the_medialab_helper_in_the_corner(client):
+    page = client.get("/").text
+    assert 'class="ml-fab"' in page and "padding-bottom:112px" in page
+
+
+def test_helper_answers_without_ollama(client, monkeypatch):
+    import medialab.assistant as assistant
+
+    monkeypatch.setattr(assistant, "OLLAMA_URL", "http://127.0.0.1:9")
+    monkeypatch.setattr(assistant.answer, "__defaults__", None)
+    monkeypatch.setattr(assistant.answer, "__kwdefaults__", {"url": "http://127.0.0.1:9"})
+    reply = client.post("/api/assistant", json={"message": "Làm sao tạo video giải bài?"}).json()
+    assert reply["source"] == "offline"
+    assert "Tạo video giải bài" in reply["reply"]
+
+
+def test_offline_answers_match_vietnamese_without_accents():
+    from medialab.assistant import FALLBACK, offline_answer
+
+    assert "MediaLab.cmd" in offline_answer("cai dat the nao")
+    assert "Whisper" in offline_answer("Phụ đề lấy từ đâu?")
+    assert offline_answer("thời tiết hôm nay") == FALLBACK

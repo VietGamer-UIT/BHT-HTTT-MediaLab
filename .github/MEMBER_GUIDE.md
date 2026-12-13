@@ -31,6 +31,10 @@ Yêu cầu ban đầu: Windows 10/11 64-bit, tối thiểu 6 GB dung lượng tr
 
 Trong giao diện, người vận hành kiểm tra tư liệu, duyệt biên tập, rà soát thông tin riêng tư, kết xuất video, kiểm tra từng đoạn ngắn và đóng gói kết quả. Không bỏ qua bước xem lại toàn bộ video.
 
+## Hỏi trợ lý MediaLab
+
+Góc phải dưới của app có nút tròn mang hình linh vật MediaLab. Bấm vào để hỏi cách dùng app. Nếu máy đang chạy Ollama, trợ lý dùng model trên máy để trả lời. Không có Ollama thì trợ lý vẫn trả lời các câu thường gặp có sẵn. Nút luôn nằm ở góc khi bạn cuộn trang, và trang chừa sẵn khoảng trống ở đáy nên nút không che chữ.
+
 ## Nguyên tắc sử dụng
 
 - Không ghép hai buổi học khác nhau.
