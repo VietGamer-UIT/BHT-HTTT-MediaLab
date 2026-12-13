@@ -76,7 +76,7 @@ def _vieneu():
             from vieneu import Vieneu
         except ImportError as exc:
             raise RuntimeError(
-                "Chưa cài giọng đọc VieNeu-TTS. Chạy lại MediaLab.cmd (hoặc setup.cmd) để cài, "
+                "Chưa cài giọng đọc VieNeu-TTS. Chạy scripts\\windows\\setup.cmd để cài, "
                 "rồi dựng lại video."
             ) from exc
         # ONNX on CPU needs no PyTorch; GPU builds of torch stay optional.

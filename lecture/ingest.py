@@ -268,7 +268,7 @@ def _pdf_text(path: Path) -> str:
     try:
         from pypdf import PdfReader
     except ImportError as exc:
-        raise ValueError("Đọc PDF cần gói pypdf. Cài lại MediaLab bằng setup.cmd.") from exc
+        raise ValueError("Đọc PDF cần gói pypdf. Chạy scripts\\windows\\setup.cmd để cài lại.") from exc
     try:
         reader = PdfReader(str(path), strict=False)
         if reader.is_encrypted:

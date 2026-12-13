@@ -1,6 +1,6 @@
 # MediaLab — Hướng dẫn sử dụng BHT
 
-**Phạm vi:** Windows 10/11, sử dụng thông qua script `setup.cmd` / `edit.cmd` và giao diện review local.
+**Phạm vi:** Windows 10/11, mở bằng `MediaLab.cmd` và làm mọi việc trong giao diện chạy trên máy.
 **Người dùng:** Trainer Ban Học tập và Operator Ban Truyền thông.
 **Trạng thái:** Beta / controlled pilot; không phải xác nhận production-ready.
 
@@ -15,9 +15,9 @@ Thành viên thông thường không cần biết Git, Python hoặc terminal.
 
 1. Lấy gói MediaLab đã được Ban kỹ thuật phê duyệt và giải nén vào thư mục cố định.
 2. Đảm bảo máy Windows 64-bit có tối thiểu 6 GB ổ trống và Internet trong lần cài đầu.
-3. Nhấp đúp `setup.cmd` và chờ thông báo **Xong**.
+3. Nhấp đúp `MediaLab.cmd` và chờ cài đặt lần đầu xong.
 4. Script cài Python 3.12 riêng cho project, thư viện và FFmpeg nếu máy chưa có. Script không tự tải Whisper model lớn và không tự cài CUDA.
-5. Operator kéo folder source vào `edit.cmd` để mở trang review local.
+5. Người vận hành chọn **Biên tập video** trong ứng dụng và chọn thư mục tư liệu.
 
 Nếu model chưa được cài hoặc máy không đủ tài nguyên, liên hệ người phụ trách kỹ thuật để chọn model/device. Không tự tải model lớn trên máy yếu.
 

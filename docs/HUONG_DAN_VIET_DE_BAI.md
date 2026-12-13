@@ -6,7 +6,7 @@ MediaLab làm video tốt hay không phụ thuộc nhiều vào thứ bạn đư
 
 ### Kịch bản
 
-Nếu có kịch bản, slide ghi chú hoặc dàn ý, đặt tệp vào cùng thư mục với video trước khi kéo thư mục vào `edit.cmd`. MediaLab đọc tệp `.docx`, `.pdf`, `.txt` để hiểu nội dung và viết phụ đề đúng thuật ngữ. Không có kịch bản thì máy vẫn làm được, chỉ là phụ đề dễ sai từ chuyên ngành hơn.
+Nếu có kịch bản, slide ghi chú hoặc dàn ý, đặt tệp vào cùng thư mục với video trước khi tạo project biên tập trong MediaLab. MediaLab đọc tệp `.docx`, `.pdf`, `.txt` để hiểu nội dung và viết phụ đề đúng thuật ngữ. Không có kịch bản thì máy vẫn làm được, chỉ là phụ đề dễ sai từ chuyên ngành hơn.
 
 Kịch bản không cần khớp từng chữ với lời nói. Dàn ý theo thứ tự bài giảng là đủ.
 

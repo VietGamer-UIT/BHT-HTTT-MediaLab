@@ -1,4 +1,4 @@
-# Only what `python -m lecture` needs (see README.md). setup.cmd installs it.
+# Only what `python -m lecture` needs (see README.md). MediaLab.cmd installs it on first run.
 pyyaml>=6.0
 pydantic>=2.0
 jsonschema>=4.20

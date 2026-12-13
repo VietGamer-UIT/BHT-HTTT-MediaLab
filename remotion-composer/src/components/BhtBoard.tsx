@@ -80,7 +80,7 @@ export const BhtBackdrop: React.FC = () => {
   );
 };
 
-/** Enter by sliding up out of a light blur, leave by fading; used by every BHT scene. */
+/** Enter by sliding up, leave by fading; used by every BHT scene. No blur: it slows rendering a lot. */
 export const useSceneMotion = () => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
@@ -91,7 +91,6 @@ export const useSceneMotion = () => {
     style: {
       opacity: Math.min(enter, exit),
       transform: `translateY(${interpolate(enter, [0, 1], [46, 0])}px) scale(${interpolate(exit, [0, 1], [0.97, 1])})`,
-      filter: `blur(${interpolate(enter, [0, 1], [8, 0])}px)`,
     } as React.CSSProperties,
   };
 };

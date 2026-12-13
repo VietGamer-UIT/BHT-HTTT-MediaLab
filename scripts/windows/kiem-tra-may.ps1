@@ -27,7 +27,7 @@ if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
 
 Say '== Công cụ' ''
 Say 'Python' (Ver python @('--version'))
-if (Test-Path .venv\Scripts\python.exe) { Say 'Python .venv' (& .venv\Scripts\python.exe --version 2>&1) } else { Say 'Python .venv' 'CHƯA CÓ (chưa chạy setup.cmd)' }
+if (Test-Path .venv\Scripts\python.exe) { Say 'Python .venv' (& .venv\Scripts\python.exe --version 2>&1) } else { Say 'Python .venv' 'CHƯA CÓ (chưa mở MediaLab.cmd lần nào)' }
 Say 'Node.js' (Ver node @('--version'))
 Say 'npm' (Ver npm @('--version'))
 Say 'Rust (rustc)' (Ver rustc @('--version'))
@@ -65,5 +65,8 @@ foreach ($f in $onnx) { Say 'tệp .onnx' ("{0} ({1:N0} MB)" -f $f.Name, ($f.Len
 Say 'outro.mp4' ($(if (Test-Path assets\branding\ban-hoc-tap-httt\outro.mp4) { 'có' } else { 'chưa thấy trong assets\branding\ban-hoc-tap-httt' }))
 
 $text = ($out -join "`r`n").Replace($env:USERPROFILE, '~')
-Set-Content -Path kiem-tra-may.txt -Value $text -Encoding UTF8
-Write-Host "`nĐã lưu kiem-tra-may.txt. Gửi tệp này cho Claude trong MediaLab."
+$outDir = Join-Path $HOME 'MediaLab'
+New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+$outFile = Join-Path $outDir 'kiem-tra-may.txt'
+Set-Content -Path $outFile -Value $text -Encoding UTF8
+Write-Host "`nĐã lưu $outFile. Gửi tệp này khi cần hỗ trợ."

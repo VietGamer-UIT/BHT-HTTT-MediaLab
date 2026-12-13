@@ -17,7 +17,8 @@ Cả hai quy trình mở từ một ứng dụng chung: bấm đúp `MediaLab.cm
 
 | Thư mục hoặc tệp | Dùng để làm gì |
 |---|---|
-| `setup.cmd`, `edit.cmd` | Cài đặt lần đầu trên Windows; kéo video vào `edit.cmd` để mở dự án biên tập |
+| `MediaLab.cmd` | Thao tác duy nhất: lần đầu tự cài đặt, sau đó mở ứng dụng tại `http://127.0.0.1:8760` |
+| `scripts/windows/` | `setup.cmd` cài lại từ đầu, `kiem-tra-may.ps1` xem cấu hình máy, `dung-series-ch8.cmd` dựng ba video mẫu |
 | `lecture/` | Quy trình biên tập video có sẵn. `review.html` là trang duyệt, `server.py` là máy chủ chạy tại máy |
 | `tools/video/` | Quy trình tạo video giải bài: đọc tài liệu, tính lời giải, dựng, kiểm tra và đóng gói |
 | `remotion-composer/` | Khuôn hình video giải bài viết bằng Remotion |
@@ -127,7 +128,7 @@ sequenceDiagram
   autonumber
   actor VH as Người vận hành
   actor DH as Người duyệt học thuật
-  participant CMD as edit.cmd
+  participant CMD as MediaLab
   participant WEB as Trang duyệt
   participant SV as Máy chủ tại máy (127.0.0.1)
   participant XL as Bộ xử lý lecture-edit

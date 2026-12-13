@@ -6,7 +6,7 @@ MediaLab là bộ công cụ hỗ trợ Ban Học tập – Khoa Hệ thống Th
 
 ## Mở MediaLab
 
-Trên Windows, chỉ cần `git clone` repo rồi bấm đúp `MediaLab.cmd`. Lần đầu chương trình tự chạy `setup.cmd` một lần: cài Python riêng cho repo, thư viện Python, thư viện Remotion và trình duyệt nền để dựng video (cần Node.js 20 trở lên). Những lần sau mở thẳng ứng dụng. Sau đó trình duyệt mở `http://127.0.0.1:8760`, nơi bạn tạo project, chọn **Biên tập video** hoặc **Video giải bài**, theo dõi nhật ký, hủy hoặc chạy tiếp, và mở trang duyệt của từng project. Mỗi lần chỉ chạy một việc nặng. Dữ liệu project nằm ở `%USERPROFILE%\MediaLab`.
+Trên Windows, chỉ cần `git clone` repo rồi bấm đúp `MediaLab.cmd`. Lần đầu chương trình tự cài đặt một lần: cài Python riêng cho repo, thư viện Python, thư viện Remotion và trình duyệt nền để dựng video (cần Node.js 20 trở lên). Những lần sau mở thẳng ứng dụng. Sau đó trình duyệt mở `http://127.0.0.1:8760`, nơi bạn tạo project, chọn **Biên tập video** hoặc **Video giải bài**, theo dõi nhật ký, hủy hoặc chạy tiếp, và mở trang duyệt của từng project. Mỗi lần chỉ chạy một việc nặng. Dữ liệu project nằm ở `%USERPROFILE%\MediaLab`.
 
 Muốn kiểm tra máy trước khi dùng, chạy `powershell -ExecutionPolicy Bypass -File scripts\windows\kiem-tra-may.ps1`. Script chỉ đọc thông tin và lưu kết quả vào `kiem-tra-may.txt`.
 
@@ -52,7 +52,7 @@ Hình ảnh trong video: nền xanh đậm có lưới, chữ và công thức c
 - Không bật Ollama, máy chỉ tạo khung bài gồm các đoạn trích kèm nguồn. Người soạn phải viết lại thành lời giảng.
 - Thêm `--use-ollama` để mô hình Ollama đã cài trên máy viết lời giảng nháp. Chương trình chỉ gọi Ollama trên chính máy đó, không tải mô hình, không gọi dịch vụ trên mạng. Lời giảng nháp luôn cần người đọc lại.
 - Ba dạng bài được tính chính xác bằng Python: độ trễ trong mạng máy tính, thay trang FIFO, OPT, LRU và giải thuật Banker. Remotion chỉ hiển thị kết quả đã tính. Lời giảng và phép tính được duyệt riêng.
-- Giọng đọc mặc định là giọng nam Hải Đăng của [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) (Apache-2.0, chạy bằng CPU, không cần API). `setup.cmd` cài thư viện và tải model ở lần đầu. Thuật ngữ tiếng Anh được đọc nguyên văn; cách đọc ký hiệu như Δ hay FIFO khai báo trong `assets/branding/ban-hoc-tap-httt/pronunciation.yaml`. Giọng Piper cũ vẫn dùng được với `--voice-mode local_piper`; `--voice-mode silent` cho video không lời.
+- Giọng đọc mặc định là giọng nam Hải Đăng của [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) (Apache-2.0, chạy bằng CPU, không cần API). `MediaLab.cmd` cài thư viện và tải model (khoảng 600 MB) ở lần mở đầu. Thuật ngữ tiếng Anh được đọc nguyên văn; cách đọc ký hiệu như Δ hay FIFO khai báo trong `assets/branding/ban-hoc-tap-httt/pronunciation.yaml`. Giọng Piper cũ vẫn dùng được với `--voice-mode local_piper`; `--voice-mode silent` cho video không lời.
 - Khi có giọng đọc, máy đo thời lượng từng câu nên phụ đề và cảnh khớp với lời theo từng câu.
 - Nếu đã cài WhisperX và mô hình căn chỉnh tiếng Việt, phụ đề được khớp theo từng từ. Nếu chưa, phụ đề dùng thời gian ước lượng; người duyệt vẫn phải nghe và sửa.
 
@@ -104,11 +104,11 @@ Yêu cầu ban đầu: Windows 10/11 64-bit, ít nhất 6 GB dung lượng trố
 
 1. Tải mã nguồn hoặc gói MediaLab do người phụ trách kỹ thuật cung cấp.
 2. Giải nén vào thư mục cố định.
-3. Chạy `setup.cmd` và chờ thông báo hoàn tất.
+3. Bấm đúp `MediaLab.cmd`. Lần đầu nó cài đặt rồi tự mở ứng dụng.
 4. Tệp cài đặt tạo môi trường Python 3.12 riêng cho dự án, cài thư viện của quy trình biên tập và tải FFmpeg nếu máy chưa có.
 5. Chương trình không tự tải mô hình Whisper lớn và không tự cài CUDA. Việc cài mô hình hoặc CUDA cần được người phụ trách kỹ thuật thống nhất trước.
 
-Để mở một dự án, kéo video hoặc thư mục tư liệu vào `edit.cmd`. Giao diện duyệt chỉ chạy trên máy người vận hành; không đưa giao diện này ra Internet hoặc mạng nội bộ.
+Mọi việc (biên tập video, video giải bài) làm trong ứng dụng ở `http://127.0.0.1:8760`. Muốn cài lại từ đầu, chạy `scripts\windows\setup.cmd`. Giao diện chỉ chạy trên máy người vận hành; không đưa giao diện này ra Internet hoặc mạng nội bộ.
 
 ## Gói bàn giao
 
@@ -185,7 +185,7 @@ sequenceDiagram
   actor Trainer as Người giảng
   actor Operator as Người vận hành
   actor Reviewer as Người duyệt
-  participant CMD as edit.cmd / CLI
+  participant CMD as MediaLab / CLI
   participant UI as Giao diện duyệt tại máy
   participant Edit as lecture-edit
   participant ASR as Whisper tại máy
@@ -194,7 +194,7 @@ sequenceDiagram
 
   alt Biên tập video có sẵn
     Trainer->>Operator: Bàn giao video, trang chiếu, thứ tự và quyền sử dụng
-    Operator->>CMD: Mở edit.cmd với thư mục tư liệu
+    Operator->>CMD: Tạo project biên tập với thư mục tư liệu
     CMD->>Edit: python -m lecture edit
     Edit->>Edit: Nhận và kiểm tra thông tin tệp
     Edit-->>UI: Mở dự án và bước cần duyệt

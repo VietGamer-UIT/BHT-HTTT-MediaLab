@@ -10,7 +10,7 @@ $env:PYTHONUTF8 = '1'
 function Invoke-Checked([string]$What, [scriptblock]$Command) {
     Write-Host "==> $What" -ForegroundColor Cyan
     & $Command
-    if ($LASTEXITCODE -ne 0) { throw "$What không thành công (mã $LASTEXITCODE). Kiểm tra mạng rồi chạy lại setup.cmd." }
+    if ($LASTEXITCODE -ne 0) { throw "$What không thành công (mã $LASTEXITCODE). Kiểm tra mạng rồi bấm đúp lại MediaLab.cmd." }
 }
 function Get-Zip([string]$What, [string]$Url, [string]$Name) {
     New-Item -ItemType Directory -Force $tools | Out-Null
