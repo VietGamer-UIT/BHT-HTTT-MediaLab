@@ -32,3 +32,20 @@ def test_loose_llm_json_is_tidied_instead_of_failing():
     [section] = lesson["sections"]
     assert [c["type"] for c in section["visual_cues"]] == ["title", "title"]
     assert section["id"] == "s2" and section["fact_refs"] == []
+
+
+def test_schema_breaks_from_a_model_are_dropped_not_fatal():
+    import json
+    from pathlib import Path
+
+    from tools.video.bht_intake import SCHEMA, _fit_schema, _tidy_llm_lesson
+
+    root = Path(__file__).resolve().parents[2]
+    lesson = json.loads((root / "examples" / "lessons" / "network-delay-routers.lesson.json").read_text("utf-8"))
+    lesson["glossary"] = {"deadlock": "các tiến trình chờ nhau mãi"}
+    lesson["mood"] = "vui"
+    lesson["sections"][0]["visual_cues"][0]["colour"] = "đỏ"
+    lesson["sections"].append({"id": "x", "label": "Hỏng", "narration": 5, "visual_cues": []})
+    fixed = _fit_schema(_tidy_llm_lesson(lesson), json.loads(SCHEMA.read_text("utf-8")))
+    assert fixed["glossary"][0]["term"] == "deadlock" and "mood" not in fixed
+    assert all(s["id"] != "x" for s in fixed["sections"])

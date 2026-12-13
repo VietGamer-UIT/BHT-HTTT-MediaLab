@@ -272,6 +272,10 @@ def _tidy_llm_lesson(lesson: Any) -> dict[str, Any]:
             section[key] = [x for x in section.get(key) or [] if isinstance(x, str)]
         sections.append(section)
     lesson["sections"] = sections
+    glossary = lesson.get("glossary")
+    if isinstance(glossary, dict):
+        lesson["glossary"] = [{"term": str(k), "canonical": str(k), "meaning_vi": str(v)}
+                              for k, v in glossary.items() if str(k).strip()]
     if not isinstance(lesson.get("learning_objectives"), list):
         lesson["learning_objectives"] = [str(lesson.get("learning_objectives") or lesson.get("title") or "")]
     return lesson
@@ -354,8 +358,32 @@ def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
             fact["note"] = (
                 "Lời diễn giải/suy luận do Ollama tạo; cần đối chiếu trực tiếp với tài liệu nguồn."
             )
-    jsonschema.validate(lesson, json.loads(SCHEMA.read_text(encoding="utf-8")))
-    return lesson
+    return _fit_schema(lesson, json.loads(SCHEMA.read_text(encoding="utf-8")))
+
+
+def _fit_schema(lesson: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
+    """Drop the parts of a model-written lesson that break the schema (an extra key, a field of the
+    wrong type, a broken section) instead of throwing away the whole script. Missing required
+    top-level fields still fail."""
+    validator = jsonschema.validators.validator_for(schema)(schema)
+    for _ in range(500):
+        errors = sorted(validator.iter_errors(lesson), key=lambda e: -len(e.absolute_path))
+        if not errors:
+            return lesson
+        error = errors[0]
+        path = list(error.absolute_path)
+        if error.validator == "additionalProperties" and isinstance(error.instance, dict):
+            allowed = set(error.schema.get("properties", {}))
+            for key in [k for k in error.instance if k not in allowed]:
+                error.instance.pop(key)
+            continue
+        if not path:
+            raise jsonschema.ValidationError(error.message)
+        parent: Any = lesson
+        for part in path[:-1]:
+            parent = parent[part]
+        parent.pop(path[-1])
+    raise ValueError("Kịch bản của mô hình sai khuôn quá nhiều chỗ.")
 
 
 def build_intake_scaffold(intake: dict[str, Any], *, output_profile: str = "vertical_9_16",
