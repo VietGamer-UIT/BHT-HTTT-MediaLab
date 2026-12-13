@@ -83,3 +83,18 @@ def test_thin_sections_get_a_longer_script(monkeypatch):
     out = bht_intake._thicken_narration(lesson, "deadlock là gì", "http://127.0.0.1:11434", "qwen3:4b")
     assert out["sections"][0]["narration"] == long_text
     assert out["sections"][1]["narration"] == " ".join(["chữ"] * 60)
+
+
+def test_a_bare_question_gets_the_five_bht_parts(monkeypatch):
+    from tools.video import bht_intake
+
+    reply = ("TIÊU ĐỀ: Deadlock là gì?\nLỜI:\n" + " ".join(["Hai tiến trình giữ tài nguyên và chờ nhau mãi."] * 6)
+             + "\nÝ:\n- Giữ tài nguyên\n- Chờ tài nguyên khác\n- Không ai nhường")
+    monkeypatch.setattr(bht_intake, "_ollama_text", lambda *a, **k: reply)
+    intake = bht_intake.collect_intake("deadlock là gì", [])
+    lesson = bht_intake.draft_lesson_guided(intake)
+    assert [s["id"] for s in lesson["sections"]] == ["hook", "khai-niem", "vi-du", "luu-y", "chot"]
+    assert lesson["title"] == "Deadlock là gì?"
+    assert lesson["sections"][1]["visual_cues"][0]["items"] == ["Giữ tài nguyên", "Chờ tài nguyên khác", "Không ai nhường"]
+    assert "items" not in lesson["sections"][0]["visual_cues"][0]
+    assert lesson["target_duration_seconds"] > 60

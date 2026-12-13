@@ -240,8 +240,11 @@ def _ollama_text(url: str, model: str, prompt: str) -> str:
                        "options": {"temperature": 0.3}}).encode("utf-8")
     request = urllib.request.Request(base + "/api/chat", data=body,
         headers={"Content-Type": "application/json", "Accept": "application/json"}, method="POST")
-    with _open_ollama(request, timeout=int(os.environ.get("MEDIALAB_OLLAMA_TIMEOUT", "3600"))) as response:
-        payload = json.loads(response.read().decode("utf-8"))
+    try:
+        with _open_ollama(request, timeout=int(os.environ.get("MEDIALAB_OLLAMA_TIMEOUT", "3600"))) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        raise RuntimeError("Ollama generation failed: " + type(exc).__name__ + ": " + str(exc)) from exc
     text = str(payload.get("message", {}).get("content", ""))
     text = re.sub(r"<think>.*?</think>", " ", text, flags=re.S)
     lines = [re.sub(r"^\s*(?:[-*#>]+|\d+[.)])\s*", "", line).strip() for line in text.splitlines()]
@@ -452,6 +455,94 @@ def _fit_schema(lesson: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any
             parent = parent[part]
         parent.pop(path[-1])
     raise ValueError("Kịch bản của mô hình sai khuôn quá nhiều chỗ.")
+
+
+GUIDED_SECTIONS = (
+    ("hook", "Câu hỏi", "title",
+     "Mở đầu bằng một tình huống đời thường làm bạn sinh viên tò mò, rồi nêu lại câu hỏi. 3 đến 4 câu.", 0),
+    ("khai-niem", "Khái niệm", "flow",
+     "Giải thích khái niệm cốt lõi thật dễ hiểu, đi từng bước. 6 đến 8 câu.", 4),
+    ("vi-du", "Ví dụ", "diagram",
+     "Đưa một ví dụ minh họa cụ thể, đơn giản và nói rõ đây là ví dụ minh họa. 6 đến 8 câu.", 4),
+    ("luu-y", "Lỗi hay gặp", "flow",
+     "Nêu lỗi sinh viên hay hiểu sai hoặc một mẹo nhớ. 4 đến 6 câu.", 3),
+    ("chot", "Chốt lại", "recap",
+     "Tóm lại các ý quan trọng nhất rồi khích lệ bạn học tiếp. 4 đến 5 câu.", 4),
+)
+
+
+def _parse_guided(text: str) -> tuple[str, str, list[str]]:
+    title, speech, items, part = "", [], [], "speech"
+    for raw in text.splitlines():
+        line = raw.strip()
+        head = line.upper()
+        if head.startswith("TIÊU ĐỀ:"):
+            title = line.split(":", 1)[1].strip().strip('"')
+            continue
+        if head.startswith("LỜI:"):
+            part, line = "speech", line.split(":", 1)[1].strip()
+        elif head.startswith("Ý:") or head.startswith("Ý CHÍNH:"):
+            part, line = "items", line.split(":", 1)[1].strip()
+        if not line:
+            continue
+        clean = re.sub(r"^\s*(?:[-*•]+|\d+[.)])\s*", "", line).replace("**", "").strip()
+        if part == "items":
+            if clean:
+                items.append(clean[:80])
+        else:
+            speech.append(clean)
+    return title[:100], " ".join(speech), items
+
+
+def draft_lesson_guided(intake: dict[str, Any], *, model: str = "qwen3:4b",
+                        base_url: str = "http://127.0.0.1:11434",
+                        output_profile: str = "vertical_9_16",
+                        voice_mode: str = "local_tts") -> dict[str, Any]:
+    """BHT's five parts are fixed here and the model only writes plain text for each one.
+    A 4B model breaks a large JSON shape often; it rarely breaks a short text template, and every
+    video gets the same structure."""
+    lesson = build_intake_scaffold(intake, output_profile=output_profile, voice_mode=voice_mode)
+    source_id = intake["sources"][0]["id"]
+    question = " ".join(str(row.get("text") or "") for row in intake["excerpts"]
+                        if row.get("source_id") == "user-prompt")[:400]
+    context = "\n".join(str(row.get("text") or "") for row in intake["excerpts"])[:3000]
+    sections, title, before = [], "", ""
+    for section_id, label, cue_type, ask, want_items in GUIDED_SECTIONS:
+        form = ("TIÊU ĐỀ: <tên video dưới 10 chữ>\n" if section_id == "hook" else "") + "LỜI:\n<lời thoại>"
+        if want_items:
+            form += "\nÝ:\n" + "\n".join("- <ý ngắn dưới 8 chữ>" for _ in range(want_items))
+        prompt = (
+            "/no_think\nBạn viết lời cho video ngắn của Ban Học tập Khoa Hệ thống Thông tin, UIT, "
+            "giảng cho sinh viên năm nhất như anh chị khóa trên. Câu hỏi của bạn ấy: " + (question or "xem tài liệu")
+            + "\nTài liệu bạn ấy gửi:\n" + context
+            + ("\nPhần trước đã nói: " + before[:400] if before else "")
+            + "\nBây giờ viết phần \"" + label + "\". " + ask
+            + " Mỗi câu dưới 20 chữ, văn nói tự nhiên, đúng kiến thức giáo trình đại học, không bịa số liệu hay "
+            "trích dẫn, giữ nguyên thuật ngữ tiếng Anh. Trả lời đúng theo mẫu, không thêm gì khác:\n" + form
+        )
+        new_title, speech, items = _parse_guided(_ollama_text(base_url, model, prompt))
+        if len(speech.split()) < 8:
+            raise ValueError("Mô hình không viết được phần " + label + ".")
+        title = title or new_title
+        cue: dict[str, Any] = {"type": cue_type, "description": label + ": " + (items[0] if items else speech[:80]),
+                               "source_refs": [source_id]}
+        if items and cue_type != "title":
+            cue["items"] = items[:8]
+        elif cue_type in {"flow", "recap"}:
+            cue["type"] = "step"
+        sections.append({"id": section_id, "label": label, "narration": speech,
+                         "estimated_duration_seconds": min(120, max(3, round(len(speech.split()) / 2.6, 1))),
+                         "fact_refs": [], "source_refs": [source_id], "visual_cues": [cue]})
+        before = speech
+    lesson["title"] = title if len(title) >= 3 else (question[:1].upper() + question[1:])[:100] or "Bài giảng BHT"
+    lesson["kicker"] = "Giải đáp cùng BHT"
+    lesson["sections"] = sections
+    lesson["audience"] = "Sinh viên năm nhất, năm hai UIT"
+    lesson["learning_objectives"] = ["Hiểu và tự giải thích lại được: " + (question or lesson["title"])[:200]]
+    lesson["target_duration_seconds"] = max(15, min(1800, round(sum(s["estimated_duration_seconds"] for s in sections))))
+    lesson["script_review"] = {"status": "draft", "notes": "Lời do mô hình local viết; cần người duyệt kiểm tra kiến thức."}
+    jsonschema.validate(lesson, json.loads(SCHEMA.read_text(encoding="utf-8")))
+    return lesson
 
 
 def build_intake_scaffold(intake: dict[str, Any], *, output_profile: str = "vertical_9_16",
