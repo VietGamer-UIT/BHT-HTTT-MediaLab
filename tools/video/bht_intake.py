@@ -335,9 +335,8 @@ def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
     if not isinstance(lesson.get("facts"), list) or not isinstance(lesson.get("sections"), list):
         raise ValueError("Local LLM phải trả facts và sections dạng mảng.")
     for fact in lesson["facts"]:
-        refs = fact.get("source_ids", [])
-        if any(ref not in allowed for ref in refs):
-            raise ValueError("Local LLM tạo source_id không có trong intake.")
+        # A small model sometimes cites a source id it made up; keep the fact, drop the bad citation.
+        refs = fact["source_ids"] = [ref for ref in fact.get("source_ids", []) if ref in allowed]
         # The local model cannot self-assign provenance. Only a verbatim claim
         # found in one of its cited excerpts is user_supplied; every paraphrase or
         # inference remains explicitly review-required, even when it cites a file.
@@ -358,7 +357,22 @@ def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
             fact["note"] = (
                 "Lời diễn giải/suy luận do Ollama tạo; cần đối chiếu trực tiếp với tài liệu nguồn."
             )
-    return _fit_schema(lesson, json.loads(SCHEMA.read_text(encoding="utf-8")))
+    return _drop_dangling_refs(_fit_schema(lesson, json.loads(SCHEMA.read_text(encoding="utf-8"))))
+
+
+def _drop_dangling_refs(lesson: dict[str, Any]) -> dict[str, Any]:
+    """Keep only references to facts and sources that are still in the lesson. The model often
+    writes `fact_1` for a fact whose id is `fact-1`, and fitting the schema can remove a fact."""
+    facts = {str(fact.get("id")) for fact in lesson.get("facts") or []}
+    sources = {str(source.get("id")) for source in lesson.get("sources") or [] if isinstance(source, dict)}
+    holders = [*lesson.get("sections", []), *lesson.get("worked_examples", [])]
+    holders += [cue for section in lesson.get("sections", []) for cue in section.get("visual_cues", [])]
+    for holder in holders:
+        if "fact_refs" in holder:
+            holder["fact_refs"] = [ref for ref in holder["fact_refs"] if ref in facts]
+        if "source_refs" in holder:
+            holder["source_refs"] = [ref for ref in holder["source_refs"] if ref in sources]
+    return lesson
 
 
 def _fit_schema(lesson: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:

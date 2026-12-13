@@ -59,3 +59,14 @@ def test_captions_do_not_split_a_two_syllable_word():
     pages = [" ".join(page) for page in caption_pages(sentence, 11)]
     assert not any(page.startswith("tượng") for page in pages)
     assert " ".join(pages) == sentence
+
+
+def test_references_to_missing_facts_are_dropped():
+    from tools.video.bht_intake import _drop_dangling_refs
+
+    lesson = {"facts": [{"id": "fact-1"}], "sources": [{"id": "src-1"}], "sections": [
+        {"id": "hook", "fact_refs": ["fact_1", "fact-1"], "source_refs": ["src-9"],
+         "visual_cues": [{"type": "title", "description": "x", "fact_refs": ["fact_2"]}]}]}
+    section = _drop_dangling_refs(lesson)["sections"][0]
+    assert section["fact_refs"] == ["fact-1"] and section["source_refs"] == []
+    assert section["visual_cues"][0]["fact_refs"] == []
