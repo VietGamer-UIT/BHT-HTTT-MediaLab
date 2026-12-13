@@ -1,4 +1,4 @@
-# Thử như máy mới clone: bỏ Python, Node, FFmpeg có sẵn trên máy CI khỏi PATH, chạy cài đặt một lần,
+﻿# Thử như máy mới clone: bỏ Python, Node, FFmpeg có sẵn trên máy CI khỏi PATH, chạy cài đặt một lần,
 # mở MediaLab rồi tạo một video giải bài qua đúng API mà giao diện dùng.
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Resolve-Path "$PSScriptRoot\..\..")
