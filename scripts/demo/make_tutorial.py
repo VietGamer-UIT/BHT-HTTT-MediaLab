@@ -57,8 +57,14 @@ def take_screenshots() -> None:
         if status != "done":
             print(json.dumps(project, ensure_ascii=False)[:3000])
             raise SystemExit("Dự án mẫu chưa làm xong video.")
-        page.reload()
-        page.wait_for_selector("#rv", timeout=60_000)
+        # The open project view refreshes itself; if it has not caught up, open the project from the list.
+        try:
+            page.wait_for_selector("#rv", timeout=30_000)
+        except Exception:  # noqa: BLE001 - fall back to the list on any wait failure
+            page.goto(HUB + "/#giai-bai")
+            page.wait_for_timeout(2000)
+            page.click("#glist a[data-id]")
+            page.wait_for_selector("#rv", timeout=60_000)
         page.wait_for_timeout(1500)
         page.screenshot(path=str(OUT / "4-xong.png"))
         page.goto(HUB + "/#bien-tap")
