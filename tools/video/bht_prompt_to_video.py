@@ -14,6 +14,7 @@ from tools.video.bht_explainer_pipeline import prepare_pipeline
 from tools.video.bht_intake import (
     build_intake_scaffold,
     collect_intake,
+    draft_lesson_guided,
     draft_lesson_with_ollama,
 )
 
@@ -56,14 +57,24 @@ def main() -> int:
         )
         lesson = None
         if args.use_ollama:
-            try:
-                lesson = draft_lesson_with_ollama(
-                    intake, model=args.ollama_model, base_url=args.ollama_url,
-                    output_profile=args.profile, voice_mode=args.voice_mode,
-                )
-            except RuntimeError as exc:
-                # No Ollama on this machine (or it failed): keep going with the offline scaffold.
-                print("Ollama không dùng được, chuyển sang khung bài offline: " + str(exc), file=sys.stderr)
+            # A bare question gets BHT's fixed five parts, written as plain text one part at a time.
+            # Documents get the full JSON draft first, which can pick tables, charts and worked examples.
+            only_question = [row["id"] for row in intake["sources"]] == ["user-prompt"]
+            drafts = ((draft_lesson_guided, draft_lesson_with_ollama) if only_question
+                      else (draft_lesson_with_ollama, draft_lesson_guided))
+            for draft in drafts:
+                try:
+                    lesson = draft(
+                        intake, model=args.ollama_model, base_url=args.ollama_url,
+                        output_profile=args.profile, voice_mode=args.voice_mode,
+                    )
+                    break
+                except RuntimeError as exc:
+                    # No Ollama on this machine: keep going with the offline scaffold.
+                    print("Ollama không dùng được, chuyển sang khung bài offline: " + str(exc), file=sys.stderr)
+                    break
+                except Exception as exc:  # the model wrote something we cannot use; try the simpler way
+                    print(f"Kịch bản Ollama chưa dùng được ({type(exc).__name__}: {exc})", file=sys.stderr)
         if lesson is None:
             lesson = build_intake_scaffold(
                 intake, output_profile=args.profile, voice_mode=args.voice_mode

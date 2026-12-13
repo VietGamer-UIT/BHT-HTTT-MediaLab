@@ -10,10 +10,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import math
-
+import re
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +21,6 @@ import jsonschema
 
 from tools.video.bht_algorithms import calculate_worked_example
 from tools.video.bht_voice import brand_narration, split_sentences, synthesize_sections
-
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = ROOT / "schemas" / "artifacts" / "bht-lesson.schema.json"
@@ -114,6 +113,7 @@ def _prepare_voice(
     sections = [split_sentences(section["narration"]) or [section["narration"].strip()] for section in lesson["sections"]]
     work = lesson_dir / "medialab-work"
     work.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
     path, timeline = synthesize_sections(
         sections, work, engine=engine, voice=voice,
         piper_options={
@@ -121,6 +121,7 @@ def _prepare_voice(
             "sentence_silence": 0.0,
         },
     )
+    print(f"Giọng đọc xong sau {time.monotonic() - started:.0f} giây", flush=True)
     return str(path), _audio_duration(path), timeline
 
 
@@ -381,6 +382,11 @@ def _cue_cut(
     }
 
 
+CAPTION_BREAK_BEFORE = {
+    "và", "là", "của", "khi", "thì", "nhưng", "để", "với", "trong", "giữa", "các", "những", "một",
+    "không", "được", "sẽ", "đã", "đang", "vì", "nên", "mà", "hoặc", "hay", "từ", "cho", "theo",
+    "như", "rằng", "nếu", "bằng", "ở", "tại", "sau", "trước", "rồi", "cũng", "lại", "về",
+}
 CAPTION_WORDS = {"vertical_9_16": 11, "landscape_16_9": 17, "square_1_1": 12}
 
 
@@ -394,9 +400,17 @@ def caption_pages(sentence: str, limit: int) -> list[list[str]]:
     for token in tokens:
         current.append(token)
         clause = token.endswith((",", ";", ":"))
-        if (clause and len(current) >= max(4, limit // 2)) or len(current) >= limit:
+        if clause and len(current) >= max(4, limit // 2):
             pages.append(current)
             current = []
+        elif len(current) >= limit:
+            # Vietnamese words are often two syllables ("hiện tượng"), so a hard cut can split one.
+            # Prefer to start the next page on a small linking word, which never belongs to the word before.
+            cut = next((i for i in range(len(current) - 1, limit // 2 - 1, -1)
+                        if current[i].lower().strip("\"'“”(") in CAPTION_BREAK_BEFORE
+                        or current[i - 1] in ("–", "-", "—")), len(current))
+            pages.append(current[:cut])
+            current = current[cut:]
     if current:
         if pages and len(current) <= 3 and len(pages[-1]) + len(current) <= limit + 3:
             pages[-1].extend(current)
@@ -643,7 +657,9 @@ def render_payload(payload: dict[str, Any]) -> dict[str, Any]:
         supported = ", ".join(sorted(SUPPORTED_RENDER_RUNTIMES))
         raise ValueError(f"Render payload yêu cầu runtime chưa được BHT adapter hỗ trợ: {runtime!r}. Runtime hiện hỗ trợ: {supported}. Không tự chuyển renderer.")
     from tools.video.video_compose import VideoCompose
+    started = time.monotonic()
     result = VideoCompose().execute(payload)
+    print(f"Dựng hình và ghép logo xong sau {time.monotonic() - started:.0f} giây", flush=True)
     if not result.success:
         raise RuntimeError(result.error or "VideoCompose render thất bại.")
     return result.data or {}

@@ -1,0 +1,55 @@
+# Dựng lại video hướng dẫn dùng MediaLab trên một máy Windows sạch: cài một lần, bấm qua giao diện thật,
+# chụp từng màn hình rồi để chính MediaLab dựng video 16:9 có intro, logo, outro của Ban.
+name: Tutorial video
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: [scripts/demo/**, .github/workflows/tutorial-video.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  tutorial:
+    name: Record the MediaLab tutorial
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      MEDIALAB_HOME: ${{ github.workspace }}\tutorial-output\home
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MediaLab once, like MediaLab.cmd does
+        shell: cmd
+        run: scripts\windows\setup.cmd /auto
+
+      - name: Browser for clicking through the app (CI only)
+        shell: cmd
+        run: .venv\Scripts\python.exe -m pip install -q playwright && .venv\Scripts\python.exe -m playwright install chromium
+
+      - name: Click through MediaLab and render the tutorial
+        shell: powershell
+        run: |
+          $hub = Start-Process -FilePath '.venv\Scripts\python.exe' -ArgumentList '-m', 'medialab', '--no-browser' -PassThru -NoNewWindow
+          Start-Sleep 15
+          .venv\Scripts\python.exe scripts\demo\make_tutorial.py
+          $code = $LASTEXITCODE
+          Stop-Process -Id $hub.Id -Force
+          exit $code
+
+      - name: Print the video into the log too (artifacts can expire)
+        shell: cmd
+        run: .venv\Scripts\python.exe -c "import base64,pathlib,textwrap;d=base64.b64encode(pathlib.Path('tutorial-output/huong-dan-medialab.mp4').read_bytes()).decode();print('===== MP4 BEGIN',len(d));print('\n'.join(textwrap.wrap(d,4000)));print('===== MP4 END')"
+
+      - name: Keep the video and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tutorial-video
+          path: |
+            tutorial-output/*.mp4
+            tutorial-output/*.png
+          if-no-files-found: ignore
