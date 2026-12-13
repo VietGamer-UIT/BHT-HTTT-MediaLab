@@ -1,0 +1,223 @@
+{
+  "language": "vi",
+  "audience": "Sinh viên UIT đang học môn Hệ điều hành.",
+  "output_profile": "landscape_16_9",
+  "voice_mode": "local_piper",
+  "brand_profile": "ban-hoc-tap-httt",
+  "sources": [
+    {
+      "id": "src-script",
+      "title": "Kịch bản mini-series Học Hệ điều hành qua bài tập, Chương 8 Bộ nhớ ảo",
+      "kind": "user_document",
+      "locator": "Kịch bản do Đoàn Hoàng Việt gửi ngày 13/12/2026"
+    }
+  ],
+  "script_review": {
+    "status": "draft",
+    "notes": "Lời thoại lấy nguyên văn kịch bản của Việt; cần Việt duyệt lại sau khi nghe giọng đọc."
+  },
+  "calculation_review": {
+    "status": "draft",
+    "notes": "Đáp án đã được kiểm bằng hai cách tính độc lập; cần người duyệt xác nhận."
+  },
+  "title": "Thrashing và Working Set: khi nào hệ thống bị trì trệ?",
+  "target_duration_seconds": 235,
+  "learning_objectives": [
+    "Nhận biết hiện tượng Thrashing.",
+    "Tính Working Set và so sánh tổng nhu cầu khung trang với số frame."
+  ],
+  "facts": [
+    {
+      "id": "f-delta",
+      "claim": "Δ bằng 4.",
+      "provenance_type": "user_supplied",
+      "value": 4
+    },
+    {
+      "id": "f-ws",
+      "claim": "Bốn lần tham chiếu gần nhất là 3, 2, 6, 3.",
+      "provenance_type": "user_supplied"
+    },
+    {
+      "id": "f-procs",
+      "claim": "Ba tiến trình có WSS lần lượt 3, 4, 3.",
+      "provenance_type": "user_supplied"
+    },
+    {
+      "id": "f-m",
+      "claim": "Hệ thống có 8 frame.",
+      "provenance_type": "user_supplied",
+      "value": 8,
+      "unit": "frame"
+    }
+  ],
+  "worked_examples": [
+    {
+      "id": "ws",
+      "type": "working_set",
+      "inputs": {
+        "reference_string": [
+          9,
+          1,
+          3,
+          2,
+          6,
+          3
+        ],
+        "delta": 4
+      },
+      "fact_refs": [
+        "f-delta",
+        "f-ws"
+      ],
+      "source_refs": [
+        "src-script"
+      ]
+    },
+    {
+      "id": "ws-demand",
+      "type": "working_set",
+      "inputs": {
+        "reference_string": [
+          9,
+          1,
+          3,
+          2,
+          6,
+          3
+        ],
+        "delta": 4,
+        "process_wss": {
+          "P1": 3,
+          "P2": 4,
+          "P3": 3
+        },
+        "total_frames": 8
+      },
+      "fact_refs": [
+        "f-procs",
+        "f-m"
+      ],
+      "source_refs": [
+        "src-script"
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "id": "hook",
+      "label": "Vì sao máy vẫn chậm dù CPU chưa làm việc nhiều?",
+      "narration": "Bạn có bao giờ thắc mắc tại sao máy tính chạy rất chậm khi mở nhiều chương trình, dù CPU dường như không phải lúc nào cũng hoạt động hết công suất? Một nguyên nhân có thể liên quan đến Thrashing – hiện tượng hệ điều hành liên tục chuyển các trang nhớ giữa RAM và bộ nhớ phụ. Trong video này, chúng ta sẽ học cách nhận biết và phân tích một bài toán Working Set.",
+      "estimated_duration_seconds": 25,
+      "fact_refs": [],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "title",
+          "description": "Thrashing: RAM và ổ đĩa chuyển trang liên tục"
+        }
+      ]
+    },
+    {
+      "id": "thrashing",
+      "label": "Hiểu Thrashing",
+      "narration": "Thrashing xảy ra khi một tiến trình không có đủ số khung trang cần thiết để hoạt động hiệu quả. Khi đó, tiến trình thường xuyên truy xuất những trang không có trong RAM, khiến page fault xuất hiện với tần suất cao. Hệ điều hành phải liên tục nạp trang mới và có thể phải đưa những trang khác ra bộ nhớ phụ. Thay vì tập trung thực thi chương trình, hệ thống lại tốn nhiều thời gian cho việc chuyển trang. Đây chính là lý do hiệu suất có thể giảm nghiêm trọng.",
+      "estimated_duration_seconds": 40,
+      "fact_refs": [],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "flow",
+          "description": "Vòng lặp dẫn tới Thrashing",
+          "items": [
+            "Thiếu khung trang",
+            "Page fault liên tục",
+            "Nạp và đẩy trang liên tục",
+            "Hiệu suất giảm mạnh"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "locality",
+      "label": "Locality và Working Set",
+      "narration": "Để hiểu cách hạn chế Thrashing, chúng ta cần nhớ nguyên lý Locality. Trong quá trình thực thi, một tiến trình thường tập trung truy xuất một nhóm trang nhớ trong một khoảng thời gian, thay vì sử dụng ngẫu nhiên tất cả các trang. Nhóm trang được sử dụng gần đây nhất này có thể được ước lượng bằng Working Set. Ký hiệu Δ là số lần tham chiếu gần đây được xét. Working Set của một tiến trình là tập hợp các trang khác nhau xuất hiện trong Δ lần tham chiếu gần nhất. Lưu ý: Chúng ta đếm số trang khác nhau, không đếm tổng số lần truy cập.",
+      "estimated_duration_seconds": 45,
+      "fact_refs": [],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "formula",
+          "description": "Working Set = các trang khác nhau trong Δ lần tham chiếu gần nhất"
+        }
+      ]
+    },
+    {
+      "id": "bai-tap",
+      "label": "Giải bài tập Working Set",
+      "narration": "Thử một ví dụ nhé. Giả sử bốn lần tham chiếu gần nhất của tiến trình là 3, 2, 6 và 3, với Δ bằng 4. Bây giờ, ta lấy các trang xuất hiện trong cửa sổ này: Trang 3, trang 2, trang 6 và trang 3. Có thể thấy trang 3 xuất hiện hai lần. Nhưng Working Set chỉ tính các trang khác nhau. Vậy Working Set là tập hợp gồm 2, 3 và 6. Số lượng trang trong Working Set, ký hiệu WSS, bằng 3. Mẹo làm bài: Đầu tiên xác định đúng cửa sổ Δ, tiếp theo loại bỏ những trang trùng lặp, cuối cùng đếm số phần tử còn lại.",
+      "estimated_duration_seconds": 55,
+      "fact_refs": [
+        "f-delta",
+        "f-ws"
+      ],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "working_set",
+          "description": "Cửa sổ Δ = 4 trên chuỗi 9, 1, 3, 2, 6, 3",
+          "source_id": "ws"
+        }
+      ]
+    },
+    {
+      "id": "nguy-co",
+      "label": "Xác định nguy cơ Thrashing",
+      "narration": "Tiếp theo, giả sử hệ thống có ba tiến trình với Working Set Size lần lượt là 3, 4 và 3. Tổng nhu cầu khung trang được tính bằng: D bằng 3 cộng 4 cộng 3, bằng 10. Trong khi đó, hệ thống chỉ có 8 frame. Theo mô hình Working Set, khi tổng nhu cầu D lớn hơn số frame m của hệ thống, tức là 10 lớn hơn 8, hệ thống có nguy cơ rơi vào tình trạng Thrashing. Vì không đủ frame để đáp ứng nhu cầu của các tiến trình đang hoạt động, hệ điều hành cần điều chỉnh mức độ đa chương.",
+      "estimated_duration_seconds": 45,
+      "fact_refs": [
+        "f-procs",
+        "f-m"
+      ],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "working_set",
+          "description": "D = 3 + 4 + 3 = 10 lớn hơn m = 8",
+          "source_id": "ws-demand"
+        }
+      ]
+    },
+    {
+      "id": "ket",
+      "label": "Cách hạn chế và tổng kết",
+      "narration": "Một giải pháp theo chiến lược Working Set là tạm dừng một tiến trình khi tổng nhu cầu frame vượt quá khả năng của hệ thống. Các frame được giải phóng có thể được cấp cho những tiến trình còn lại, giúp chúng có đủ trang cần thiết để tiếp tục hoạt động hiệu quả hơn. Khi làm dạng bài này, hãy nhớ ba điều: xác định đúng Δ, đếm số trang khác nhau trong Working Set và so sánh tổng WSS với số frame của hệ thống. Đó là cách nhận biết và phân tích vấn đề Thrashing.",
+      "estimated_duration_seconds": 25,
+      "fact_refs": [],
+      "source_refs": [
+        "src-script"
+      ],
+      "visual_cues": [
+        {
+          "type": "flow",
+          "description": "Ba điều cần nhớ",
+          "items": [
+            "Xác định đúng Δ",
+            "Đếm trang khác nhau",
+            "So sánh D với m"
+          ]
+        }
+      ]
+    }
+  ]
+}

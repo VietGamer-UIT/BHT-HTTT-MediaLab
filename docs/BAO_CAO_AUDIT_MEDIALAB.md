@@ -90,7 +90,7 @@ Lesson cần được chuẩn bị có cấu trúc. Script phải được đán
 
 - `setup.cmd` gọi PowerShell `setup.ps1`.
 - `setup.ps1` tạo Python 3.12 environment bằng uv, cài requirements-lecture và lấy FFmpeg nếu máy chưa có.
-- CUDA chỉ được cài khi có NVIDIA và biến `MEDIALAB_INSTALL_CUDA=1`.
+- Máy có GPU NVIDIA thì setup cài sẵn thư viện CUDA (đặt `MEDIALAB_INSTALL_CUDA=0` để bỏ qua). Xuất video thử NVENC, rồi AMF, cuối cùng libx264.
 - Model lớn không tự tải trong bước setup.
 - `edit.cmd` gọi `python -m lecture edit` và mở giao diện local.
 

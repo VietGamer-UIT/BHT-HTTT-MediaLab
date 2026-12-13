@@ -58,3 +58,14 @@ Việt có `outro.mp4` trên máy, chưa có trên GitHub. Script kiểm tra má
 - Máy: Ryzen 7 7735HS 16 luồng, RAM 15,2 GB (lúc đo chỉ trống 2,5 GB), RTX 4060 Laptop 8 GB với driver 566.26, Vulkan 1.3, Node 24, Ollama có qwen3 4b và 8b, chưa có Rust, LLVM, Tesseract.
 - FFmpeg 8.1.2: `libx264` và `h264_amf` dùng được; `h264_nvenc`, `hevc_nvenc` có tên nhưng chạy lỗi. Khả năng cao là driver 566.26 cũ hơn mức FFmpeg 8 cần cho NVENC; chưa kiểm chứng. Cập nhật driver NVIDIA là thay đổi trên máy Việt, chỉ làm khi Việt muốn.
 - **Quyết định:** giữ cách chọn bộ mã hóa hiện tại (doctor đang chọn `h264_amf`), dự phòng `libx264`. Mặc định Ollama dùng `qwen3:4b` vì RAM trống thấp.
+
+## Q11. Mặc định máy có GPU (13/12/2026)
+
+Việt chốt: mặc định người dùng có laptop có GPU. `setup.ps1` tự cài thư viện CUDA cho phiên âm khi thấy `nvidia-smi` (tắt bằng `MEDIALAB_INSTALL_CUDA=0`). Xuất video vẫn thử NVENC → AMF → libx264, nên máy có driver NVIDIA cũ như máy Việt vẫn chạy bằng AMF. Marker setup đổi thành `setup-v3-done` để máy đã cài chạy bổ sung một lần.
+
+## Q12. Series Hệ điều hành, Chương 8 Bộ nhớ ảo (13/12/2026)
+
+- Ba bài học `examples/lessons/os-ch8-*.lesson.json` giữ nguyên văn lời thoại trong kịch bản của Việt; thời lượng 4:45, 3:35, 3:55.
+- Đáp án do Python tính (`calculate_paging`, `calculate_working_set` mới), Remotion chỉ vẽ lại: FIFO 13, LRU 10, OPT 8; ví dụ 2, 5, 2, 7 có 3 lỗi trang và thay trang 2; WS = {2, 3, 6}, D = 10 > m = 8. Test: `tests/video/test_bht_virtual_memory.py`.
+- Cảnh mới: bảng khung trang điền từng cột, sơ đồ luồng (`flow`), cửa sổ Working Set và so sánh D với m. Theme BHT chuyển sang nền navy có lưới theo `brand.yaml`.
+- Trạng thái dựng video: NOT RUN (chưa cài thư viện dựng trên máy chủ). Kiểm tra kiểu TypeScript với React/Remotion thật: NOT RUN.

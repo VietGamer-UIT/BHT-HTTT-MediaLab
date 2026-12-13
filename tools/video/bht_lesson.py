@@ -302,19 +302,37 @@ def _cue_cut(
             "packetLengthKb": results["packet_length_kB"],
         }
 
-    if cue_type in {"paging", "bankers"}:
+    if cue_type in {"paging", "bankers", "working_set"}:
         calculation = worked_example_lookup.get(str(source_id))
         if calculation is None or calculation.get("type") != cue_type:
             raise ValueError(
                 f"{cue_type} cue ở section {section['id']} phải tham chiếu worked example cùng loại."
             )
+        if cue_type == "paging":
+            names = list(calculation["results"]["algorithms"])
+            only = cue.get("algorithm")
+            if only:
+                if only not in names:
+                    raise ValueError(f"Cue ở section {section['id']} chọn {only} nhưng worked example không tính thuật toán này.")
+                names = [only]
+            title = " · ".join(names)
+        else:
+            title = "Banker's Algorithm" if cue_type == "bankers" else "Working Set"
         return {
             **base,
             "type": "algorithm_simulator_scene",
             "algorithmMode": cue_type,
-            "algorithmTitle": "FIFO · OPT · LRU" if cue_type == "paging" else "Banker's Algorithm",
+            "algorithmTitle": title,
             "algorithmData": calculation,
+            **({"algorithmFilter": names} if cue_type == "paging" else {}),
+            "caption": description,
         }
+
+    if cue_type == "flow":
+        items = cue.get("items")
+        if not items:
+            raise ValueError(f"Flow cue ở section {section['id']} cần danh sách items.")
+        return {**base, "type": "flow_scene", "title": section["label"], "flowSteps": list(items), "caption": description}
 
     if source_id and str(source_id) in asset_lookup:
         asset = asset_lookup[str(source_id)]
@@ -326,7 +344,7 @@ def _cue_cut(
             "text": section.get("label") or description,
             "heroSubtitle": description,
             "accentColor": "#4CC2FF",
-            "textColor": "#142033",
+            "textColor": "#F5F8FC",
         }
 
     if cue_type == "stat_card":
@@ -337,24 +355,24 @@ def _cue_cut(
                 **base, "type": "stat_card",
                 "stat": str(fact["value"]) + (f" {fact['unit']}" if fact.get("unit") else ""),
                 "subtitle": fact["claim"],
-                "accentColor": "#0B1B33",
-                "backgroundColor": "#FFFFFF",
-                "color": "#142033",
+                "accentColor": "#FFB84D",
+                "backgroundColor": "#0B1B33",
+                "color": "#F5F8FC",
             }
 
     if cue_type == "step":
         return {
             **base, "type": "callout", "title": section["label"],
             "text": description, "callout_type": "info",
-            "backgroundColor": "#E8F7FF", "textColor": "#142033",
+            "backgroundColor": "#14294A", "textColor": "#F5F8FC",
         }
 
     return {
         **base, "type": "text_card",
         "text": description,
         "fontSize": 30 if cue_type in ("formula", "worked_example", "recap") else 26,
-        "color": "#142033",
-        "backgroundColor": "#FFFFFF",
+        "color": "#F5F8FC",
+        "backgroundColor": "#0B1B33",
     }
 
 
@@ -489,9 +507,9 @@ def build_render_inputs(
     caption_props = {
         "wordsPerPage": 5 if profile == "landscape_16_9" else 4,
         "fontSize": 32 if profile == "vertical_9_16" else 30,
-        "color": "#142033",
-        "highlightColor": "#0B1B33",
-        "backgroundColor": "rgba(255,255,255,0.92)",
+        "color": "#F5F8FC",
+        "highlightColor": "#FFB84D",
+        "backgroundColor": "rgba(11,27,51,0.88)",
         "fontFamily": "Arial, Noto Sans, sans-serif",
         "bottomOffset": round(height * 0.10),
         "wordStyle": {"textShadow": "none"},

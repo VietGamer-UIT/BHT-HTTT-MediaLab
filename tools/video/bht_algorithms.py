@@ -178,6 +178,49 @@ def calculate_bankers(inputs: dict[str, Any], *, example_id: str = "bankers") ->
                 for p in range(process_count) for r in range(resources)),
                 "safe_sequence_covers_all_processes": not safety["safe"] or len(safety["safe_sequence"]) == process_count}}
 
+def calculate_working_set(inputs: dict[str, Any], *, example_id: str = "working_set") -> dict[str, Any]:
+    """Working set over the last delta references, plus the D > m thrashing test."""
+    if set(inputs) - {"reference_string", "delta", "process_wss", "total_frames"}:
+        raise ValueError("Working set inputs chứa trường không được hỗ trợ.")
+    refs, _, _ = _paging_inputs({"reference_string": inputs.get("reference_string"), "frame_count": 1})
+    delta = _int(inputs.get("delta"), "delta", 1)
+    window = refs[-delta:]
+    seen: list[int | str] = []
+    for page in window:
+        if page not in seen:
+            seen.append(page)
+    working_set = sorted(seen, key=lambda p: (isinstance(p, str), p))
+    results: dict[str, Any] = {
+        "window": window,
+        "window_is_whole_string": delta >= len(refs),
+        "working_set": working_set,
+        "wss": len(working_set),
+        "duplicates_removed": len(window) - len(working_set),
+    }
+    demand = inputs.get("process_wss")
+    if demand is not None:
+        if not isinstance(demand, dict) or not demand:
+            raise ValueError("process_wss phải là object tên tiến trình -> WSS.")
+        wss = {str(name): _int(value, f"WSS của {name}") for name, value in demand.items()}
+        total = sum(wss.values())
+        results["process_wss"] = wss
+        results["total_demand"] = total
+        if inputs.get("total_frames") is not None:
+            frames = _int(inputs.get("total_frames"), "total_frames", 1)
+            results["total_frames"] = frames
+            results["thrashing_risk"] = total > frames
+            results["frames_short"] = max(0, total - frames)
+    elif inputs.get("total_frames") is not None:
+        raise ValueError("total_frames cần đi kèm process_wss.")
+    return {"id": example_id, "type": "working_set", "provenance_type": "derived_calculation",
+            "inputs": {k: v for k, v in inputs.items()}, "results": results,
+            "notes": ["Working set đếm số trang khác nhau trong delta lần tham chiếu gần nhất.",
+                      "D = tổng WSS; D > m nghĩa là có nguy cơ thrashing theo mô hình working set."],
+            "reverse_checks": {
+                "window_length_is_min_delta_len": len(window) == min(delta, len(refs)),
+                "every_page_in_window_is_in_set": all(p in working_set for p in window),
+                "demand_is_sum": demand is None or results["total_demand"] == sum(results["process_wss"].values())}}
+
 def calculate_worked_example(example: dict[str, Any]) -> dict[str, Any]:
     kind, example_id = example.get("type"), str(example.get("id") or "example")
     if kind == "network_delay":
@@ -188,6 +231,8 @@ def calculate_worked_example(example: dict[str, Any]) -> dict[str, Any]:
         result = calculate_paging(example["inputs"], example_id=example_id)
     elif kind == "bankers":
         result = calculate_bankers(example["inputs"], example_id=example_id)
+    elif kind == "working_set":
+        result = calculate_working_set(example["inputs"], example_id=example_id)
     else:
         raise ValueError(f"Không hỗ trợ worked example type: {kind!r}.")
     result["fact_refs"] = list(example.get("fact_refs", []))

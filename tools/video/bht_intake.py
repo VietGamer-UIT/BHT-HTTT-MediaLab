@@ -250,7 +250,7 @@ def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
         "brand_profile=ban-hoc-tap-httt,sources,facts,glossary,sections,script_review={status:draft}. "
         "Mỗi section có id,label,narration,estimated_duration_seconds,fact_refs,source_refs,visual_cues. "
         "Cue type hợp lệ: title,step,diagram,chart,formula,worked_example,stat_card,vocabulary,recap,code,"
-        "network_delay,paging,bankers. Chỉ tạo worked_examples nếu có đủ dữ kiện, không tự bịa dữ liệu. "
+        "network_delay,paging,bankers,working_set,flow (flow kèm items là các bước). Chỉ tạo worked_examples nếu có đủ dữ kiện, không tự bịa dữ liệu. "
         "Cấu trúc 3-8 section từ hook đến recap. Chỉ được dùng source IDs: "
         + json.dumps(list(allowed.keys())) + "\nPROFILE=" + output_profile + "\nSOURCE_EXCERPTS=" + context
     )

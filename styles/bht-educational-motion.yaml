@@ -7,12 +7,12 @@ identity:
 
 visual_language:
   color_palette:
-    primary: ["#0B1B33", "#14294A"]
+    primary: ["#4CC2FF", "#14294A"]
     accent: ["#4CC2FF", "#FFB84D"]
-    background: "#FBF8F2"
-    surface: "#FFFFFF"
-    text: "#142033"
-    muted: "#536174"
+    background: "#0B1B33"
+    surface: "#14294A"
+    text: "#F5F8FC"
+    muted: "#9DB2CE"
   composition: "portrait-first content column with generous safe margins; center-top BHT logo in its protected area; align cards and labels to one grid"
   texture: "warm paper-like background, extremely subtle grid only when useful; no noisy gradients or decorative clutter"
 
@@ -70,7 +70,7 @@ asset_generation:
   diagram_style: "precise SVG paths, rounded nodes, thin navy strokes, cyan/orange focus states"
   consistency_anchors:
     - "BHT navy #0B1B33 and blue #4CC2FF are the main identity colors"
-    - "Warm ivory background #FBF8F2 and white cards keep the lesson readable"
+    - "Navy background #0B1B33 with a faint grid and #14294A cards, light #F5F8FC text"
     - "Orange #FFB84D signals a current step or important value"
     - "Use the official BHT logo asset; never redraw or replace it"
     - "No presenter avatar or fictional teacher; explain the lesson, not a lecturer character"

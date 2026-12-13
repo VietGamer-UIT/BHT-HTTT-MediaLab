@@ -27,6 +27,7 @@ import { AnimeScene } from "./components/AnimeScene";
 import type { CameraMotion } from "./components/AnimeScene";
 import { NetworkDelayScene } from "./components/NetworkDelayScene";
 import { AlgorithmSimulatorScene } from "./components/AlgorithmSimulatorScene";
+import { FlowScene } from "./components/FlowScene";
 import { TerminalScene } from "./components/TerminalScene";
 import type { TerminalStep } from "./components/TerminalScene";
 import { ScreenshotScene } from "./components/ScreenshotScene";
@@ -271,9 +272,13 @@ interface Cut {
   packetLengthBytes?: number;
   packetLengthKb?: number;
   calculationId?: string;
-  algorithmMode?: "paging" | "bankers";
+  algorithmMode?: "paging" | "bankers" | "working_set";
   algorithmData?: Record<string, any>;
   algorithmTitle?: string;
+  algorithmFilter?: string[];
+  caption?: string;
+  // Flow scene props (type: "flow_scene")
+  flowSteps?: string[];
   // Terminal scene props (type: "terminal_scene")
   steps?: TerminalStep[];
   terminalTitle?: string;
@@ -711,7 +716,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
 
   if (
     cut.type === "algorithm_simulator_scene" &&
-    (cut.algorithmMode === "paging" || cut.algorithmMode === "bankers") &&
+    (cut.algorithmMode === "paging" || cut.algorithmMode === "bankers" || cut.algorithmMode === "working_set") &&
     cut.algorithmData &&
     typeof cut.algorithmData === "object"
   ) {
@@ -720,8 +725,14 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
         algorithmMode={cut.algorithmMode}
         algorithmData={cut.algorithmData}
         algorithmTitle={cut.algorithmTitle}
+        algorithmFilter={cut.algorithmFilter}
+        caption={cut.caption}
       />
     );
+  }
+
+  if (cut.type === "flow_scene" && cut.flowSteps && cut.flowSteps.length > 0) {
+    return maybeWrapWithBg(<FlowScene title={cut.title} steps={cut.flowSteps} caption={cut.caption} />);
   }
 
   // --- Chart types — use theme.chartColors as default palette ---

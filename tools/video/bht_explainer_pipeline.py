@@ -221,7 +221,7 @@ def validate_lesson_contract(lesson: dict[str, Any]) -> dict[str, dict[str, Any]
 
     for section in lesson.get("sections", []):
         for cue in section.get("visual_cues", []):
-            if cue["type"] in {"network_delay", "paging", "bankers"}:
+            if cue["type"] in {"network_delay", "paging", "bankers", "working_set"}:
                 example_id = cue.get("source_id")
                 if not example_id or example_id not in worked_example_index:
                     raise ValueError(
@@ -298,7 +298,7 @@ def build_scene_plan(
             chart_id = cue.get("source_id") if cue["type"] == "chart" else None
             calculation_id = (
                 cue.get("source_id")
-                if cue["type"] in {"network_delay", "paging", "bankers"}
+                if cue["type"] in {"network_delay", "paging", "bankers", "working_set"}
                 else None
             )
             if chart_id:
@@ -375,7 +375,7 @@ def build_scene_plan(
                         else None
                     ),
                     "asset_source_id": cue.get("source_id")
-                    if cue["type"] not in {"chart", "network_delay", "paging", "bankers"}
+                    if cue["type"] not in {"chart", "network_delay", "paging", "bankers", "working_set"}
                     else None,
                     "fact_refs": sorted(fact_refs),
                     "fact_provenance": fact_provenance,
