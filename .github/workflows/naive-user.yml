@@ -1,0 +1,65 @@
+# Một bạn năm nhất clone repo, cài một lần, gõ một câu hỏi ngắn trên giao diện rồi chờ video.
+# Máy CI có cài Ollama và qwen3:4b để viết kịch bản. Chạy tay từ tab Actions, hoặc khi PR sửa phần tạo video.
+name: First-time user video
+
+on:
+  workflow_dispatch:
+    inputs:
+      question:
+        description: Câu hỏi gõ vào ô Video giải bài
+        default: deadlock là gì
+  pull_request:
+    branches: [main]
+    paths: [tools/video/**, remotion-composer/src/**, medialab/**, lib/branding.py, scripts/ci/naive_user_check.py]
+
+permissions:
+  contents: read
+
+jobs:
+  naive-user:
+    name: One short question to a finished video
+    runs-on: windows-2022
+    timeout-minutes: 150
+    env:
+      MEDIALAB_HOME: ${{ github.workspace }}\ci-output\home
+      PYTHONUTF8: '1'
+      NAIVE_QUESTION: ${{ inputs.question || 'deadlock là gì' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MediaLab once, like MediaLab.cmd does
+        shell: cmd
+        run: scripts\windows\setup.cmd /auto
+
+      - name: Install Ollama and qwen3:4b
+        shell: powershell
+        run: |
+          curl.exe -L --fail -o ollama.zip https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip
+          Expand-Archive ollama.zip -DestinationPath "$env:RUNNER_TEMP\ollama"
+          Start-Process "$env:RUNNER_TEMP\ollama\ollama.exe" -ArgumentList 'serve' -WindowStyle Hidden
+          Start-Sleep 10
+          & "$env:RUNNER_TEMP\ollama\ollama.exe" pull qwen3:4b
+
+      - name: Browser for clicking through the app (CI only)
+        shell: cmd
+        run: .venv\Scripts\python.exe -m pip install -q playwright && .venv\Scripts\python.exe -m playwright install chromium
+
+      - name: Open MediaLab, type the question, press the button, wait for the video
+        shell: powershell
+        run: |
+          $hub = Start-Process -FilePath '.venv\Scripts\python.exe' -ArgumentList '-m', 'medialab', '--no-browser' -PassThru -NoNewWindow
+          Start-Sleep 15
+          .venv\Scripts\python.exe scripts\ci\naive_user_check.py
+          $code = $LASTEXITCODE
+          Stop-Process -Id $hub.Id -Force
+          exit $code
+
+      - name: Keep the video and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-time-user-video
+          path: |
+            ci-output/*.mp4
+            ci-output/*.png
+          if-no-files-found: ignore

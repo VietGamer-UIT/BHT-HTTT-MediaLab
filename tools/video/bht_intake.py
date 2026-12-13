@@ -242,7 +242,7 @@ def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
                              voice_mode: str = "local_tts") -> dict[str, Any]:
     allowed = {row["id"]: row for row in intake["sources"]}
     context = json.dumps(intake["excerpts"], ensure_ascii=False)
-    seconds = 75 if output_profile == "vertical_9_16" else 150
+    seconds = 180 if output_profile == "vertical_9_16" else 240
     prompt = (
         "/no_think\n"
         "Bạn là biên kịch video giải bài của Ban Học tập Khoa Hệ thống Thông tin (BHT HTTT), UIT. "
@@ -253,7 +253,7 @@ def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
         "4) lỗi hay gặp hoặc mẹo nhớ, cue flow; "
         "5) chốt: cue recap với items 3-4 ý. "
         "Lời thoại là văn nói tự nhiên như anh chị khóa trên giảng cho đàn em, câu ngắn dưới 20 chữ, "
-        "mỗi section 2-4 câu, giữ nguyên thuật ngữ tiếng Anh (page fault, deadlock...). "
+        "mỗi section 4-7 câu, giải thích đủ để người mới học hiểu được, giữ nguyên thuật ngữ tiếng Anh (page fault, deadlock...). "
         "Thêm trường kicker ngắn (dưới 40 ký tự) là tên môn hoặc chủ đề. "
         "Soạn bài giảng JSON bằng tiếng Việt cho sinh viên BHT HTTT. Chỉ dùng dữ liệu được cung cấp; "
         "không tạo URL/tên sách/tác giả/số liệu/trích dẫn. Fact đầu vào dùng user_supplied; mọi suy luận "
@@ -263,7 +263,7 @@ def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
         "Mỗi section có id,label,narration,estimated_duration_seconds,fact_refs,source_refs,visual_cues. "
         "Cue type hợp lệ: title,step,diagram,chart,formula,worked_example,stat_card,vocabulary,recap,code,"
         "network_delay,paging,bankers,working_set,flow (flow kèm items là các bước). Chỉ tạo worked_examples nếu có đủ dữ kiện, không tự bịa dữ liệu. "
-        "Cấu trúc 4-6 section từ hook đến recap. Chỉ được dùng source IDs: "
+        "Cấu trúc 5-7 section từ hook đến recap. Nếu chỉ có một câu hỏi ngắn, tự nghĩ một ví dụ minh họa đơn giản trong lời thoại và nói rõ đó là ví dụ minh họa. Chỉ được dùng source IDs: "
         + json.dumps(list(allowed.keys())) + "\nPROFILE=" + output_profile + "\nSOURCE_EXCERPTS=" + context
     )
     lesson = _ollama_json(base_url, model, prompt)
