@@ -60,7 +60,8 @@ def main() -> int:
             # A bare question gets BHT's fixed five parts, written as plain text one part at a time.
             # Documents get the full JSON draft first, which can pick tables, charts and worked examples.
             only_question = [row["id"] for row in intake["sources"]] == ["user-prompt"]
-            drafts = (draft_lesson_guided,) if only_question else (draft_lesson_with_ollama, draft_lesson_guided)
+            drafts = ((draft_lesson_guided, draft_lesson_with_ollama) if only_question
+                      else (draft_lesson_with_ollama, draft_lesson_guided))
             for draft in drafts:
                 try:
                     lesson = draft(

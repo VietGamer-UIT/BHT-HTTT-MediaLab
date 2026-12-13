@@ -235,7 +235,7 @@ def _ollama_json(url: str, model: str, prompt: str) -> dict[str, Any]:
 
 def _ollama_text(url: str, model: str, prompt: str) -> str:
     base = _local_ollama_url(url)
-    body = json.dumps({"model": model, "stream": False,
+    body = json.dumps({"model": model, "stream": False, "think": False,
                        "messages": [{"role": "user", "content": prompt}],
                        "options": {"temperature": 0.3}}).encode("utf-8")
     request = urllib.request.Request(base + "/api/chat", data=body,
@@ -474,7 +474,7 @@ GUIDED_SECTIONS = (
 def _parse_guided(text: str) -> tuple[str, str, list[str]]:
     title, speech, items, part = "", [], [], "speech"
     for raw in text.splitlines():
-        line = raw.strip()
+        line = re.sub(r"^[*_#\s]+", "", raw.strip()).replace("**", "").strip()
         head = line.upper()
         if head.startswith("TIÊU ĐỀ:"):
             title = line.split(":", 1)[1].strip().strip('"')
@@ -520,9 +520,10 @@ def draft_lesson_guided(intake: dict[str, Any], *, model: str = "qwen3:4b",
             + " Mỗi câu dưới 20 chữ, văn nói tự nhiên, đúng kiến thức giáo trình đại học, không bịa số liệu hay "
             "trích dẫn, giữ nguyên thuật ngữ tiếng Anh. Trả lời đúng theo mẫu, không thêm gì khác:\n" + form
         )
-        new_title, speech, items = _parse_guided(_ollama_text(base_url, model, prompt))
+        raw = _ollama_text(base_url, model, prompt)
+        new_title, speech, items = _parse_guided(raw)
         if len(speech.split()) < 8:
-            raise ValueError("Mô hình không viết được phần " + label + ".")
+            raise ValueError("Mô hình không viết được phần " + label + ". Mô hình trả: " + raw[:300])
         title = title or new_title
         cue: dict[str, Any] = {"type": cue_type, "description": label + ": " + (items[0] if items else speech[:80]),
                                "source_refs": [source_id]}
