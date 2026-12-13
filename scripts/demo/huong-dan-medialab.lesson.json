@@ -1,0 +1,72 @@
+{
+  "title": "MediaLab: làm video BHT từ một câu hỏi",
+  "kicker": "Hướng dẫn MediaLab",
+  "language": "vi",
+  "audience": "Thành viên Ban Học tập mới dùng MediaLab lần đầu.",
+  "learning_objectives": [
+    "Cài và mở MediaLab trên Windows.",
+    "Tạo một video giải bài từ một câu hỏi ngắn.",
+    "Biết chỗ xem lại video trước khi đăng."
+  ],
+  "output_profile": "landscape_16_9",
+  "voice_mode": "local_tts",
+  "brand_profile": "ban-hoc-tap-httt",
+  "mascot": true,
+  "assets": [
+    {"path": "1-trang-chu.png", "purpose": "Trang chính của MediaLab", "permission": "user_owned"},
+    {"path": "2-go-cau-hoi.png", "purpose": "Thẻ Video giải bài với câu hỏi đã gõ", "permission": "user_owned"},
+    {"path": "3-dang-chay.png", "purpose": "Tiến trình sau khi bấm Tạo bản nháp", "permission": "user_owned"},
+    {"path": "4-xong.png", "purpose": "Dự án đã làm xong video", "permission": "user_owned"},
+    {"path": "5-bien-tap.png", "purpose": "Thẻ Biên tập video", "permission": "user_owned"}
+  ],
+  "sections": [
+    {
+      "id": "mo-dau",
+      "label": "Làm video BHT chỉ với một câu hỏi",
+      "narration": "Chào bạn, đây là MediaLab, ứng dụng làm video của Ban Học tập Khoa Hệ thống Thông tin. Bạn gõ một câu hỏi, MediaLab tự viết lời giảng, đọc bằng giọng tiếng Việt và dựng thành video có logo, intro và outro của Ban. Mọi thứ chạy trên máy của bạn và không tốn tiền.",
+      "visual_cues": [{"type": "title", "description": "Hướng dẫn dùng MediaLab cho người mới"}]
+    },
+    {
+      "id": "cai-dat",
+      "label": "Cài một lần",
+      "narration": "Trên Windows, bạn mở Command Prompt ở thư mục muốn lưu, dán dòng lệnh trong README của repo rồi nhấn Enter. Lần đầu, ứng dụng tự tải Python, FFmpeg, Node.js và giọng đọc, nên có thể mất từ mười phút tới hơn một tiếng tùy mạng. Những lần sau, bạn chỉ cần bấm đúp vào tệp MediaLab chấm cmd.",
+      "visual_cues": [{"type": "step", "description": "Cài một lần, những lần sau bấm đúp là mở", "items": ["Mở Command Prompt", "Dán lệnh git clone trong README rồi Enter", "Chờ app tự cài ở lần đầu", "Lần sau: bấm đúp MediaLab.cmd"]}]
+    },
+    {
+      "id": "trang-chinh",
+      "label": "Trang chính",
+      "narration": "Cài xong, trình duyệt tự mở trang MediaLab. Ở trên cùng có hai thẻ. Thẻ Biên tập video dành cho bài giảng đã quay sẵn, còn thẻ Video giải bài dành cho video ngắn từ ba đến năm phút. Cửa sổ màu đen phải để mở trong lúc dùng.",
+      "visual_cues": [{"type": "diagram", "description": "Trang chính của MediaLab", "source_id": "1-trang-chu.png"}]
+    },
+    {
+      "id": "go-cau-hoi",
+      "label": "Gõ một câu hỏi",
+      "narration": "Mở thẻ Video giải bài và gõ câu hỏi, ví dụ: Thrashing là gì, vì sao máy chậm? Nếu có slide, PDF hay ảnh đề bài, bạn bấm Đính kèm tệp. Chọn khung dọc cho TikTok hoặc khung ngang cho YouTube, rồi bấm Tạo bản nháp.",
+      "visual_cues": [{"type": "diagram", "description": "Gõ câu hỏi rồi bấm Tạo bản nháp", "source_id": "2-go-cau-hoi.png"}]
+    },
+    {
+      "id": "may-tu-lam",
+      "label": "Máy tự làm phần còn lại",
+      "narration": "Từ đây máy tự viết kịch bản, tính lời giải nếu bài có số liệu, đọc lời giảng và dựng hình. Các bước hiện ngay trên trang để bạn theo dõi. Nếu máy có Ollama, lời giảng nháp được viết kỹ hơn. Không có Ollama, máy dựng khung bài để bạn sửa lại.",
+      "visual_cues": [{"type": "diagram", "description": "Các bước chạy hiện ngay trên trang", "source_id": "3-dang-chay.png"}]
+    },
+    {
+      "id": "xem-lai",
+      "label": "Xem lại trước khi đăng",
+      "narration": "Khi xong, bạn bấm Mở trang duyệt để xem video và sửa lời giảng nếu cần. Video là bản nháp, người soạn kiểm tra lại kiến thức và phụ đề trước khi đăng. Tệp video nằm trong thư mục MediaLab ở thư mục người dùng của bạn.",
+      "visual_cues": [{"type": "diagram", "description": "Dự án đã xong, bấm Mở trang duyệt", "source_id": "4-xong.png"}]
+    },
+    {
+      "id": "bien-tap",
+      "label": "Biên tập video dài",
+      "narration": "Nếu có video quay bài giảng, bạn mở thẻ Biên tập video và kéo tệp vào khung. MediaLab phiên âm, đề xuất chỗ cắt, thêm phụ đề, logo, intro và outro, rồi dừng lại ở những bước cần người xem.",
+      "visual_cues": [{"type": "diagram", "description": "Thẻ Biên tập video cho bài giảng đã quay", "source_id": "5-bien-tap.png"}]
+    },
+    {
+      "id": "tom-lai",
+      "label": "Tóm lại",
+      "narration": "Tóm lại chỉ có ba việc: cài một lần, gõ câu hỏi rồi bấm tạo, và xem lại trước khi đăng. Chúc bạn làm video vui vẻ cùng Ban Học tập!",
+      "visual_cues": [{"type": "recap", "description": "Ba việc cần nhớ", "items": ["Cài một lần bằng MediaLab.cmd", "Gõ câu hỏi, bấm Tạo bản nháp", "Xem lại trước khi đăng"]}]
+    }
+  ]
+}

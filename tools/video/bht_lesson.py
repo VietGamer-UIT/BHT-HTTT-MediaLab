@@ -382,6 +382,11 @@ def _cue_cut(
     }
 
 
+CAPTION_BREAK_BEFORE = {
+    "và", "là", "của", "khi", "thì", "nhưng", "để", "với", "trong", "giữa", "các", "những", "một",
+    "không", "được", "sẽ", "đã", "đang", "vì", "nên", "mà", "hoặc", "hay", "từ", "cho", "theo",
+    "như", "rằng", "nếu", "bằng", "ở", "tại", "sau", "trước", "rồi", "cũng", "lại", "về",
+}
 CAPTION_WORDS = {"vertical_9_16": 11, "landscape_16_9": 17, "square_1_1": 12}
 
 
@@ -395,9 +400,17 @@ def caption_pages(sentence: str, limit: int) -> list[list[str]]:
     for token in tokens:
         current.append(token)
         clause = token.endswith((",", ";", ":"))
-        if (clause and len(current) >= max(4, limit // 2)) or len(current) >= limit:
+        if clause and len(current) >= max(4, limit // 2):
             pages.append(current)
             current = []
+        elif len(current) >= limit:
+            # Vietnamese words are often two syllables ("hiện tượng"), so a hard cut can split one.
+            # Prefer to start the next page on a small linking word, which never belongs to the word before.
+            cut = next((i for i in range(len(current) - 1, limit // 2 - 1, -1)
+                        if current[i].lower().strip("\"'“”(") in CAPTION_BREAK_BEFORE
+                        or current[i - 1] in ("–", "-", "—")), len(current))
+            pages.append(current[:cut])
+            current = current[cut:]
     if current:
         if pages and len(current) <= 3 and len(pages[-1]) + len(current) <= limit + 3:
             pages[-1].extend(current)

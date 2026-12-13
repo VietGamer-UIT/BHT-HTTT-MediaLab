@@ -120,3 +120,6 @@ gfpgan/
 # Portable Python and FFmpeg installed by setup.ps1
 .tools/
 kiem-tra-may.txt
+
+# Video hướng dẫn dựng bằng scripts/demo/make_tutorial.py
+tutorial-output/

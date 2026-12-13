@@ -49,3 +49,13 @@ def test_schema_breaks_from_a_model_are_dropped_not_fatal():
     fixed = _fit_schema(_tidy_llm_lesson(lesson), json.loads(SCHEMA.read_text("utf-8")))
     assert fixed["glossary"][0]["term"] == "deadlock" and "mood" not in fixed
     assert all(s["id"] != "x" for s in fixed["sections"])
+
+
+def test_captions_do_not_split_a_two_syllable_word():
+    from tools.video.bht_lesson import caption_pages
+
+    sentence = ("Một nguyên nhân có thể liên quan đến Thrashing – hiện tượng hệ điều hành "
+                "liên tục chuyển các trang nhớ giữa RAM và bộ nhớ phụ.")
+    pages = [" ".join(page) for page in caption_pages(sentence, 11)]
+    assert not any(page.startswith("tượng") for page in pages)
+    assert " ".join(pages) == sentence
