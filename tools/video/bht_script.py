@@ -1,0 +1,143 @@
+"""Turn a script the user wrote themselves into a lesson, with no AI step.
+
+Two shapes are accepted:
+
+* a plain-text script (typed into the app or attached as .txt/.md), see
+  `examples/kich-ban-mau.txt`;
+* a full `*.lesson.json` that follows `schemas/artifacts/bht-lesson.schema.json`.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from pathlib import Path
+from typing import Any
+
+import jsonschema
+
+SCHEMA = Path(__file__).resolve().parents[2] / "schemas" / "artifacts" / "bht-lesson.schema.json"
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
+
+
+def looks_like_script(text: str) -> bool:
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return bool(lines) and lines[0].startswith("# ") and any(line.startswith("## ") for line in lines)
+
+
+def _slug(text: str, used: set[str]) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", text.casefold().encode("ascii", "ignore").decode()).strip("-") or "phan"
+    slug, n = base[:40], 2
+    while slug in used:
+        slug, n = f"{base[:36]}-{n}", n + 1
+    used.add(slug)
+    return slug
+
+
+def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict[str, Any], list[Path]]:
+    """Read the plain-text script. Returns the lesson and the image files it uses."""
+    images = images or {}
+    title, kicker, sections, used, needed = "", "", [], set(), []
+    current: dict[str, Any] | None = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("## "):
+            current = {"label": line[3:].strip()[:60], "speech": [], "items": [], "image": None}
+            sections.append(current)
+        elif line.startswith("# ") and not title:
+            title = line[2:].strip()
+        elif current is None:
+            if line.casefold().startswith("môn:"):
+                kicker = line.split(":", 1)[1].strip()[:60]
+        elif line.startswith(("- ", "* ", "• ")):
+            current["items"].append(line[2:].strip()[:80])
+        elif line.casefold().startswith("hình:"):
+            name = Path(line.split(":", 1)[1].strip()).name
+            if name.casefold() not in images:
+                raise ValueError(f"Phần \"{current['label']}\" cần hình {name}, nhưng chưa đính kèm file này.")
+            current["image"] = images[name.casefold()]
+        else:
+            current["speech"].append(line)
+    if len(title) < 3:
+        raise ValueError("Dòng đầu kịch bản phải là tên video, bắt đầu bằng '# '.")
+    sections = [s for s in sections if s["speech"]]
+    if not sections:
+        raise ValueError("Kịch bản cần ít nhất một phần '## ' có lời đọc.")
+    out, assets = [], []
+    for index, part in enumerate(sections):
+        speech = " ".join(part["speech"])
+        last = index == len(sections) - 1
+        if part["image"] is not None:
+            cue: dict[str, Any] = {"type": "diagram", "description": part["label"], "source_id": part["image"].name}
+            if part["image"] not in needed:
+                needed.append(part["image"])
+                assets.append({"path": part["image"].name, "purpose": part["label"], "permission": "user_owned"})
+        elif index == 0:
+            cue = {"type": "title", "description": title}
+        elif last and part["items"]:
+            cue = {"type": "recap", "description": part["label"]}
+        elif len(part["items"]) >= 2:
+            cue = {"type": "flow", "description": part["label"]}
+        else:
+            cue = {"type": "step", "description": part["label"]}
+        if part["items"] and cue["type"] not in {"title", "diagram"}:
+            cue["items"] = part["items"][:8]
+        out.append({"id": _slug(part["label"], used), "label": part["label"], "narration": speech,
+                    "estimated_duration_seconds": min(120, max(3, round(len(speech.split()) / 2.6, 1))),
+                    "visual_cues": [cue]})
+    lesson: dict[str, Any] = {
+        "title": title[:120], "language": "vi", "audience": "Sinh viên UIT",
+        "learning_objectives": ["Hiểu được: " + title[:200]],
+        "output_profile": "vertical_9_16", "voice_mode": "local_tts", "brand_profile": "ban-hoc-tap-httt",
+        "mascot": True, "sections": out,
+        "target_duration_seconds": max(15, min(1800, round(sum(s["estimated_duration_seconds"] for s in out)))),
+        "script_review": {"status": "draft", "notes": "Kịch bản do người dùng tự viết."},
+    }
+    if kicker:
+        lesson["kicker"] = kicker
+    if assets:
+        lesson["assets"] = assets
+    return lesson, needed
+
+
+def ready_lesson(prompt: str, inputs: list[str], root: Path, *, output_profile: str,
+                 voice_mode: str) -> dict[str, Any] | None:
+    """A lesson the user prepared, written into `root`, or None when they only asked a question."""
+    files = [Path(item) for item in inputs]
+    images = {f.name.casefold(): f for f in files if f.suffix.lower() in IMAGE_SUFFIXES and f.is_file()}
+    lesson, needed = None, []
+    for f in files:
+        if f.name.lower().endswith(".json") and f.is_file():
+            data = json.loads(f.read_text(encoding="utf-8-sig"))
+            if isinstance(data, dict) and isinstance(data.get("sections"), list):
+                lesson = data
+                for asset in data.get("assets", []):
+                    path = images.get(Path(str(asset.get("path", ""))).name.casefold())
+                    if path is None:
+                        raise ValueError(f"Kịch bản cần hình {asset.get('path')}, nhưng chưa đính kèm file này.")
+                    asset["path"] = path.name
+                    needed.append(path)
+                break
+    if lesson is None:
+        texts = [prompt] + [f.read_text(encoding="utf-8-sig") for f in files
+                            if f.suffix.lower() in {".txt", ".md"} and f.is_file()]
+        script = next((t for t in texts if looks_like_script(t)), None)
+        if script is None:
+            return None
+        lesson, needed = parse_script(script, images)
+    lesson["output_profile"] = output_profile
+    lesson["voice_mode"] = voice_mode
+    lesson.setdefault("brand_profile", "ban-hoc-tap-httt")
+    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    errors = sorted(jsonschema.validators.validator_for(schema)(schema).iter_errors(lesson),
+                    key=lambda e: [str(p) for p in e.path])
+    if errors:
+        where = "/".join(str(p) for p in errors[0].path) or "kịch bản"
+        raise ValueError(f"Kịch bản sai ở {where}: {errors[0].message}")
+    root.mkdir(parents=True, exist_ok=True)
+    for path in needed:
+        shutil.copy2(path, root / path.name)
+    return lesson

@@ -1,0 +1,31 @@
+# Deadlock là gì?
+Môn: Hệ điều hành
+
+## Câu hỏi
+Bạn đã bao giờ thấy hai xe kẹt ở ngã tư, xe nào cũng chờ xe kia lùi trước chưa?
+Trong máy tính cũng có cảnh y hệt. Người ta gọi nó là deadlock.
+
+## Khái niệm
+Deadlock là khi một nhóm tiến trình chờ nhau mãi mãi.
+Mỗi tiến trình đang giữ một tài nguyên và chờ tài nguyên mà tiến trình khác đang giữ.
+Không ai chịu nhả, nên không ai chạy tiếp được.
+- Giữ một tài nguyên
+- Chờ tài nguyên khác
+- Không ai chịu nhả
+
+## Bốn điều kiện
+Deadlock chỉ xảy ra khi đủ cả bốn điều kiện cùng lúc.
+Một là loại trừ tương hỗ, tài nguyên chỉ một tiến trình dùng được.
+Hai là giữ và chờ. Ba là không thể giành lại tài nguyên.
+Bốn là chờ vòng tròn, tiến trình này chờ tiến trình kia thành một vòng.
+- Mutual exclusion
+- Hold and wait
+- No preemption
+- Circular wait
+
+## Chốt lại
+Chỉ cần phá một trong bốn điều kiện là tránh được deadlock.
+Nhớ bốn điều kiện này là bạn nắm được phần quan trọng nhất rồi.
+- Chờ nhau mãi là deadlock
+- Cần đủ bốn điều kiện
+- Phá một điều kiện là tránh được

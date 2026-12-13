@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from tools.video.bht_explainer_pipeline import prepare_pipeline
+from tools.video.bht_script import ready_lesson
 from tools.video.bht_intake import (
     build_intake_scaffold,
     collect_intake,
@@ -51,12 +52,17 @@ def main() -> int:
     root = args.artifacts_dir.expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
     try:
-        intake = collect_intake(args.prompt, args.input, enable_ocr=args.ocr)
-        (root / "intake.json").write_text(
-            json.dumps(intake, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
-        lesson = None
-        if args.use_ollama:
+        # A script the user wrote themselves goes straight to the render, with no AI step.
+        lesson = ready_lesson(args.prompt, [str(p) for p in args.input], root,
+                              output_profile=args.profile, voice_mode=args.voice_mode)
+        if lesson is not None:
+            print("Dùng kịch bản có sẵn, bỏ qua bước AI soạn bài.")
+        else:
+            intake = collect_intake(args.prompt, args.input, enable_ocr=args.ocr)
+            (root / "intake.json").write_text(
+                json.dumps(intake, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+        if lesson is None and args.use_ollama:
             # A bare question gets BHT's fixed five parts, written as plain text one part at a time.
             # Documents get the full JSON draft first, which can pick tables, charts and worked examples.
             only_question = [row["id"] for row in intake["sources"]] == ["user-prompt"]
@@ -90,7 +96,6 @@ def main() -> int:
             render_runtime=args.render_runtime,
             require_forced_alignment=args.require_forced_alignment,
         )
-        print("Intake:", root / "intake.json")
         print("Lesson draft:", lesson_path)
         print("Scene plan:", root / "scene-plan.json")
         print("QA report:", root / "qa-report.json")

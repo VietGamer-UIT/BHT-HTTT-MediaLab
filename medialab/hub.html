@@ -454,6 +454,7 @@ body{padding-bottom:112px}
      <button class="ex" data-ex="Giải bài thay trang FIFO, OPT và LRU, đếm số lỗi trang."><span>K20 · Hệ điều hành</span><b>Thay trang FIFO, OPT, LRU</b><small>Bài tính, máy tính bằng Python</small></button>
      <button class="ex" data-ex="Tính độ trễ truyền gói tin trong mạng máy tính: độ trễ truyền, lan truyền và tổng độ trễ."><span>K20 · Nhập môn mạng máy tính</span><b>Độ trễ gói tin</b><small>Bài tính có số liệu</small></button>
     </div>
+    <p class="muted" style="margin-top:10px">Đã có kịch bản? Viết theo mẫu thì MediaLab dựng thẳng, không qua bước AI soạn bài. <button class="btn small" id="gtpl" type="button">Chèn kịch bản mẫu</button></p>
     <div class="attach"><p class="exh" style="margin-top:0">Tài liệu kèm theo (không bắt buộc)</p>
      <div class="arow"><label class="btn small" for="gpick">Đính kèm tệp</label><input id="gpick" type="file" multiple class="sr"><span class="muted">PDF, PowerPoint, Word, ảnh, văn bản</span></div>
      <ul class="fchips" id="gfiles"></ul></div>
@@ -569,11 +570,13 @@ const drop=$("#drop");["dragenter","dragover"].forEach(t=>drop.addEventListener(
 ["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("drag")}));
 drop.addEventListener("drop",e=>addFiles("lecture",[...e.dataTransfer.files].filter(f=>f.size>0)));
 $("#prob").oninput=()=>check("explainer");
+const TPL="# Deadlock là gì?\nMôn: Hệ điều hành\n\n## Câu hỏi\nBạn đã bao giờ thấy hai xe kẹt ở ngã tư, xe nào cũng chờ xe kia lùi trước chưa?\nTrong máy tính cũng có cảnh y hệt. Người ta gọi nó là deadlock.\n\n## Khái niệm\nDeadlock là khi một nhóm tiến trình chờ nhau mãi mãi.\nMỗi tiến trình đang giữ một tài nguyên và chờ tài nguyên mà tiến trình khác đang giữ.\nKhông ai chịu nhả, nên không ai chạy tiếp được.\n- Giữ một tài nguyên\n- Chờ tài nguyên khác\n- Không ai chịu nhả\n\n## Bốn điều kiện\nDeadlock chỉ xảy ra khi đủ cả bốn điều kiện cùng lúc.\nMột là loại trừ tương hỗ, tài nguyên chỉ một tiến trình dùng được.\nHai là giữ và chờ. Ba là không thể giành lại tài nguyên.\nBốn là chờ vòng tròn, tiến trình này chờ tiến trình kia thành một vòng.\n- Mutual exclusion\n- Hold and wait\n- No preemption\n- Circular wait\n\n## Chốt lại\nChỉ cần phá một trong bốn điều kiện là tránh được deadlock.\nNhớ bốn điều kiện này là bạn nắm được phần quan trọng nhất rồi.\n- Chờ nhau mãi là deadlock\n- Cần đủ bốn điều kiện\n- Phá một điều kiện là tránh được\n";
+$("#gtpl").onclick=()=>{$("#prob").value=TPL;$("#prob").rows=16;check("explainer")};
 $$(".ex").forEach(b=>b.onclick=()=>{$$(".ex").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#prob").value=b.dataset.ex;check("explainer")});
 
 async function start(k){const w=W[k],err=$(w.err);err.hidden=true;$(w.go).disabled=true;
  try{let body;if(k==="lecture"){const name=$("#ename").value.trim()||w.files[0].name.replace(/\.[^.]+$/,"");body={name,kind:k}}
-  else{const t=$("#prob").value.trim();body={name:(t||w.files[0].name).slice(0,60),kind:k,prompt:t,profile:$("#gprof").value,use_ollama:$("#gollama").checked,ocr:$("#gocr").checked,voice_mode:$("#gsilent").checked?"silent":"local_tts"}}
+  else{const t=$("#prob").value.trim();body={name:(t.replace(/^#\s*/,"").split("\n")[0]||w.files[0].name).slice(0,60),kind:k,prompt:t,profile:$("#gprof").value,use_ollama:$("#gollama").checked,ocr:$("#gocr").checked,voice_mode:$("#gsilent").checked?"silent":"local_tts"}}
   const p=await api("/api/projects",body);
   for(const [i,f] of w.files.entries()){$(w.go).textContent=`Đang chép tệp ${i+1}/${w.files.length}...`;
    const r=await fetch(`/api/projects/${p.id}/files?name=${encodeURIComponent(f.name)}`,{method:"POST",body:f});if(!r.ok)throw new Error("Không chép được "+f.name)}

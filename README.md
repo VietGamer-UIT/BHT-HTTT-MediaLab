@@ -49,6 +49,19 @@ Trong ứng dụng:
 1. **Biên tập video:** kéo video quay bài giảng vào khung, chọn tỉ lệ khung hình rồi bấm chạy. Máy làm phần nặng và dừng ở những bước cần người xem: chỗ cắt, thông tin riêng tư, bản dựng, gói đăng.
 2. **Video giải bài:** gõ câu hỏi ngắn, ví dụ "Thrashing là gì, vì sao máy chậm?", thêm tài liệu nếu có, chọn dọc hoặc ngang rồi bấm tạo.
 
+### Đã có kịch bản sẵn
+
+Câu hỏi ngắn thì máy phải tự soạn bài, nên kết quả tùy vào máy và mô hình. Muốn chắc ăn, bạn tự viết kịch bản rồi dán vào ô đề bài. MediaLab dựng thẳng ra video, không qua bước AI soạn bài, có Ollama hay không cũng được.
+
+Bấm **Chèn kịch bản mẫu** trên thẻ Video giải bài để xem mẫu, hoặc mở `examples/kich-ban-mau.txt`. Quy ước rất ít:
+
+- Dòng đầu `# Tên video`. Dòng `Môn: Hệ điều hành` ngay dưới là tùy chọn.
+- Mỗi phần bắt đầu bằng `## Tên phần`. Các dòng thường bên dưới là lời đọc.
+- Dòng bắt đầu bằng `- ` là ý hiện trên màn hình, tối đa 8 ý mỗi phần.
+- Dòng `Hình: so-do.png` cho phần đó hiện ảnh của bạn. Nhớ đính kèm file ảnh cùng tên.
+
+Phần đầu hiện thành màn tiêu đề, phần cuối có ý thì thành phần tóm tắt. Bạn cũng có thể lưu kịch bản ra file `.txt` rồi đính kèm thay vì dán. Ai quen JSON thì đính kèm file `.lesson.json` theo `schemas/artifacts/bht-lesson.schema.json`, xem mẫu trong `examples/lessons/`.
+
 Mỗi lần máy chạy một việc nặng. Dự án lưu ở `%USERPROFILE%\MediaLab`. Video tạo ra là bản nháp: người soạn kiểm tra kiến thức, công thức, phụ đề, và người được giao duyệt xem hết trước khi đăng. MediaLab không tự đăng lên mạng xã hội.
 
 Ba dạng bài được tính đáp án bằng Python nên số liệu trong video luôn khớp lời giải: độ trễ trong mạng máy tính, thay trang (FIFO, LRU, OPT, Working Set) và giải thuật Banker. Bài mẫu nằm ở `examples/lessons/`.
