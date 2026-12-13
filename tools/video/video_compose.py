@@ -31,8 +31,8 @@ the agent to re-ask the user rather than substituting a different engine.
 from __future__ import annotations
 
 import contextlib
-import json
 import hashlib
+import json
 import logging
 import secrets
 import shutil
@@ -43,14 +43,14 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import unquote, urlsplit
 
-from lib.branding import apply_branding
+from lib.branding import apply_branding, remotion_gl_flags
 from tools.base_tool import (
     BaseTool,
     Determinism,
     ExecutionMode,
     ResourceProfile,
-    RetryPolicy,
     ResumeSupport,
+    RetryPolicy,
     ToolResult,
     ToolStability,
     ToolTier,
@@ -2143,6 +2143,7 @@ class VideoCompose(BaseTool):
             ]
             if public_dir is not None:
                 cmd.append(f"--public-dir={public_dir}")
+            cmd.extend(remotion_gl_flags())
 
             try:
                 self._append_remotion_browser_executable(cmd, inputs)

@@ -10,10 +10,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import math
-
+import re
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +21,6 @@ import jsonschema
 
 from tools.video.bht_algorithms import calculate_worked_example
 from tools.video.bht_voice import brand_narration, split_sentences, synthesize_sections
-
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = ROOT / "schemas" / "artifacts" / "bht-lesson.schema.json"
@@ -114,6 +113,7 @@ def _prepare_voice(
     sections = [split_sentences(section["narration"]) or [section["narration"].strip()] for section in lesson["sections"]]
     work = lesson_dir / "medialab-work"
     work.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
     path, timeline = synthesize_sections(
         sections, work, engine=engine, voice=voice,
         piper_options={
@@ -121,6 +121,7 @@ def _prepare_voice(
             "sentence_silence": 0.0,
         },
     )
+    print(f"Giọng đọc xong sau {time.monotonic() - started:.0f} giây", flush=True)
     return str(path), _audio_duration(path), timeline
 
 
@@ -643,7 +644,9 @@ def render_payload(payload: dict[str, Any]) -> dict[str, Any]:
         supported = ", ".join(sorted(SUPPORTED_RENDER_RUNTIMES))
         raise ValueError(f"Render payload yêu cầu runtime chưa được BHT adapter hỗ trợ: {runtime!r}. Runtime hiện hỗ trợ: {supported}. Không tự chuyển renderer.")
     from tools.video.video_compose import VideoCompose
+    started = time.monotonic()
     result = VideoCompose().execute(payload)
+    print(f"Dựng hình và ghép logo xong sau {time.monotonic() - started:.0f} giây", flush=True)
     if not result.success:
         raise RuntimeError(result.error or "VideoCompose render thất bại.")
     return result.data or {}

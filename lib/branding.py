@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Optional
 
@@ -162,10 +163,17 @@ def render_card(kind: str, brand: dict[str, Any], width: int, height: int, secon
     _run([
         "npx", "remotion", "still" if still else "render", str(CARD_ENTRY), "BrandCard", str(partial),
         f"--props={props_path}", f"--public-dir={public_dir}",
-        *(["--image-format=png"] if still else ["--crf=14"]),
+        *(["--image-format=png"] if still else ["--crf=14"]), *remotion_gl_flags(),
     ], cwd=COMPOSER_DIR)
     partial.replace(output)
     return output
+
+
+def remotion_gl_flags() -> list[str]:
+    """On Windows, let Chrome draw the frames on the graphics card (ANGLE/Direct3D) instead of the CPU.
+    MEDIALAB_GL picks another renderer; MEDIALAB_GL=off keeps Remotion's default."""
+    choice = os.environ.get("MEDIALAB_GL", "angle" if sys.platform == "win32" else "off").strip()
+    return [] if choice in ("", "off") else [f"--gl={choice}"]
 
 
 def shift_srt(text: str, seconds: float) -> str:
@@ -292,7 +300,10 @@ def apply_branding(video: Path, edit_decisions: Optional[dict[str, Any]] = None)
     branded = video.with_name(video.stem + ".branded.mp4")
     _run([
         "ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", ";".join(graph),
-        "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "18", "-preset", "medium",
+        "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "18", "-preset", "fast",
+        # Windows' own player only opens plain 4:2:0 High-profile H.264 with a normal time scale.
+        "-pix_fmt", "yuv420p", "-profile:v", "high", "-level:v", "4.1", "-r", str(body["fps"]),
+        "-video_track_timescale", "30000",
         "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(branded),
     ])
