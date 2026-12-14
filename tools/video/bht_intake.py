@@ -123,6 +123,33 @@ def _ocr_local(path: Path) -> tuple[str | None, str]:
         return ("\n\n".join(output) if output else None), "tesseract:" + language + ("+poppler" if pdftoppm else "+pypdf")
 
 
+GPU_HELP = (
+    "[CẢNH BÁO] Ollama đang chạy mô hình {model} bằng CPU, không dùng GPU, nên soạn bài có thể mất 30 đến 60 phút "
+    "và quạt sẽ kêu to. Cách sửa: cắm sạc, cập nhật driver NVIDIA bản mới nhất (GeForce Experience hoặc nvidia.com), "
+    "khởi động lại máy rồi mở lại MediaLab. Muốn có video ngay thì dán kịch bản có sẵn, không cần AI."
+)
+
+
+def ollama_uses_gpu(url: str, model: str) -> bool | None:
+    """Load the model once and ask Ollama where it sits. False means it runs on the CPU only,
+    None means Ollama could not be asked."""
+    base = _local_ollama_url(url)
+    try:
+        body = json.dumps({"model": model, "prompt": "", "keep_alive": "30m"}).encode("utf-8")
+        load = urllib.request.Request(base + "/api/generate", data=body, method="POST",
+                                      headers={"Content-Type": "application/json"})
+        with _open_ollama(load, timeout=600) as response:
+            response.read()
+        with _open_ollama(urllib.request.Request(base + "/api/ps"), timeout=10) as response:
+            running = json.loads(response.read().decode("utf-8")).get("models", [])
+    except Exception:
+        return None
+    for row in running:
+        if row.get("name") == model or row.get("model") == model:
+            return int(row.get("size_vram") or 0) > 0
+    return None
+
+
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
 VISION_MODEL = "qwen3-vl:4b-instruct"
 VISION_PROMPT = (

@@ -13,11 +13,13 @@ from pathlib import Path
 from tools.video.bht_explainer_pipeline import prepare_pipeline, validate_lesson_contract
 from tools.video.bht_script import ready_lesson
 from tools.video.bht_intake import (
+    GPU_HELP,
     VISION_MODEL,
     build_intake_scaffold,
     collect_intake,
     draft_lesson_guided,
     draft_lesson_with_ollama,
+    ollama_uses_gpu,
 )
 
 
@@ -68,6 +70,8 @@ def main() -> int:
                 json.dumps(intake, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
             )
         if lesson is None and args.use_ollama:
+            if ollama_uses_gpu(args.ollama_url, args.ollama_model) is False:
+                print(GPU_HELP.format(model=args.ollama_model), flush=True)
             # A bare question gets BHT's fixed five parts, written as plain text one part at a time.
             # Documents get the full JSON draft first, which can pick tables, charts and worked examples.
             only_question = [row["id"] for row in intake["sources"]] == ["user-prompt"]
