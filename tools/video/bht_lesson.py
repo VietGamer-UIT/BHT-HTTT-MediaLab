@@ -20,6 +20,7 @@ from typing import Any
 import jsonschema
 
 from tools.video.bht_algorithms import calculate_worked_example
+from tools.video.bht_math_text import pretty_cut
 from tools.video.bht_voice import brand_narration, split_sentences, synthesize_sections
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -578,7 +579,7 @@ def build_render_inputs(
                 cut["mascotThen"] = then
             if section_index == 0 and cue_index == 0 and cut.get("type") == "bht_scene" and cut.get("bhtKind") == "hero":
                 cut["opening"] = True
-            cuts.append(cut)
+            cuts.append(pretty_cut(cut))
 
     scene_plan = [
         {

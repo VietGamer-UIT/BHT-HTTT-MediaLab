@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
-    paths: [tools/video/bht_intake.py, scripts/windows/ollama-models.ps1, scripts/ci/vision_check.py, tests/fixtures/cong-thuc/**, MediaLab.cmd, .github/workflows/vision.yml]
+    paths: [tools/video/bht_intake.py, tools/video/bht_math_text.py, tools/video/bht_lesson.py, scripts/ci/math_render_check.py, scripts/windows/ollama-models.ps1, scripts/ci/vision_check.py, tests/fixtures/cong-thuc/**, MediaLab.cmd, .github/workflows/vision.yml]
 
 permissions:
   contents: read
@@ -42,3 +42,15 @@ jobs:
       - name: Read the formula picture
         shell: cmd
         run: .venv\Scripts\python.exe scripts\ci\vision_check.py
+
+      - name: Make a video from a script with typed formulas and grab frames
+        shell: cmd
+        run: .venv\Scripts\python.exe scripts\ci\math_render_check.py
+
+      - name: Keep the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: formula-frames
+          path: ci-output/*.png
+          if-no-files-found: ignore
