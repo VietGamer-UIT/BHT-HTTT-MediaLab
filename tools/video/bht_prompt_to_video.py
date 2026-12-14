@@ -19,6 +19,7 @@ from tools.video.bht_intake import (
     collect_intake,
     draft_lesson_guided,
     draft_lesson_with_ollama,
+    ollama_unload,
     ollama_uses_gpu,
 )
 
@@ -69,6 +70,8 @@ def main() -> int:
             (root / "intake.json").write_text(
                 json.dumps(intake, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
             )
+            if args.input:
+                ollama_unload(args.ollama_url, args.vision_model or VISION_MODEL)
         if lesson is None and args.use_ollama:
             if ollama_uses_gpu(args.ollama_url, args.ollama_model) is False:
                 print(GPU_HELP.format(model=args.ollama_model), flush=True)
@@ -94,6 +97,7 @@ def main() -> int:
                 except Exception as exc:  # the model wrote something we cannot use; try the simpler way
                     lesson = None
                     print(f"Kịch bản Ollama chưa dùng được ({type(exc).__name__}: {exc})", file=sys.stderr)
+            ollama_unload(args.ollama_url, args.ollama_model)
         if lesson is None:
             lesson = build_intake_scaffold(
                 intake, output_profile=args.profile, voice_mode=args.voice_mode

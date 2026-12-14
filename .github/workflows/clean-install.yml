@@ -22,9 +22,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: MediaLab.cmd updates itself from git
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ci\update_check.ps1
+
       - name: Install and make a video from an empty PATH
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ci\clean_install_check.ps1
+
+      - name: Windows stays awake while a job runs
+        shell: powershell
+        run: |
+          .venv\Scripts\python.exe -c "from medialab.jobs import keep_awake; assert keep_awake(True) and keep_awake(False); print('KEEP AWAKE OK')"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Keep the video and logs
         if: always()

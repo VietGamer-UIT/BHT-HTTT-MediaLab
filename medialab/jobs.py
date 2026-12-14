@@ -209,6 +209,7 @@ class Runner:
         self.store.update_job(jid, status="running", started=time.time())
         env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
         code = -1
+        keep_awake(True)
         try:
             with open(job["log_path"], "ab") as log:
                 self._proc = subprocess.Popen(json.loads(job["argv"]), cwd=self.cwd, env=env,
@@ -219,9 +220,27 @@ class Runner:
         except OSError as exc:
             with open(job["log_path"], "a", encoding="utf-8") as log:
                 log.write(f"\nKhông chạy được lệnh: {exc}\n")
+        finally:
+            keep_awake(False)
         status = "cancelled" if self._cancel.is_set() else ("done" if code == 0 else "failed")
         self.store.update_job(jid, status=status, exit_code=code, finished=time.time())
         self._proc, self._current = None, None
+
+
+def keep_awake(on: bool) -> bool:
+    """Tell Windows not to sleep while this thread runs a job; the screen may still turn off.
+    A laptop that sleeps halfway through a 30-minute render loses the job. Returns True when
+    Windows accepted the request (always False elsewhere)."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+
+    es_continuous, es_system_required = 0x80000000, 0x00000001
+    try:
+        flags = es_continuous | (es_system_required if on else 0)
+        return bool(ctypes.windll.kernel32.SetThreadExecutionState(flags))
+    except Exception:
+        return False
 
 
 def read_log(path: str, tail_bytes: int = 64_000) -> str:

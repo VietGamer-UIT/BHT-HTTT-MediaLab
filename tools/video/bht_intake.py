@@ -150,6 +150,19 @@ def ollama_uses_gpu(url: str, model: str) -> bool | None:
     return None
 
 
+def ollama_unload(url: str, model: str) -> None:
+    """Ask Ollama to drop the model from memory now. The voice and the render come next and need
+    the RAM and VRAM; Ollama would otherwise keep the model loaded for several more minutes."""
+    try:
+        body = json.dumps({"model": model, "keep_alive": 0}).encode("utf-8")
+        request = urllib.request.Request(_local_ollama_url(url) + "/api/generate", data=body, method="POST",
+                                         headers={"Content-Type": "application/json"})
+        with _open_ollama(request, timeout=30) as response:
+            response.read()
+    except Exception:
+        pass
+
+
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
 VISION_MODEL = "qwen3-vl:4b-instruct"
 VISION_PROMPT = (

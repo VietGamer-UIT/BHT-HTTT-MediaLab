@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\windows\update.ps1" & if errorlevel 10 (call "%~f0" & exit /b)
 set PYTHONUTF8=1
 if not exist .venv\setup-v6-done call "%~dp0scripts\windows\setup.cmd" /auto
 if not exist .venv\setup-v6-done (
