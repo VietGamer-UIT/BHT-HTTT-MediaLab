@@ -216,7 +216,7 @@ def test_pdf_without_text_layer_is_reported_not_misread(tmp_path):
 
 
 def test_unsupported_legacy_office_file_is_explicitly_reported(tmp_path):
-    path = tmp_path / "old-script.doc"
+    path = tmp_path / "old-script.pages"
     path.write_bytes(b"legacy binary placeholder")
 
     with pytest.raises(ValueError, match="chưa hỗ trợ"):

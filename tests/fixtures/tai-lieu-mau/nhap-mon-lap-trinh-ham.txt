@@ -1,0 +1,2 @@
+Nhập môn lập trình: hàm
+Hàm nhận tham số và trả về một giá trị.

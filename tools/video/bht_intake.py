@@ -1,6 +1,7 @@
 """Local prompt/document intake with offline extraction and Ollama-only loopback generation."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -71,10 +72,23 @@ def _document_units(path: Path, text: str) -> list[dict[str, str]]:
     return [{"locator": "document-level", "text": text}]
 
 
+def _pdf_page_images(path: Path, prefix: Path) -> int:
+    """Without Poppler (the usual case on Windows), take the scanned picture stored on each page."""
+    from pypdf import PdfReader
+
+    count = 0
+    for index, page in enumerate(PdfReader(str(path), strict=False).pages[:10], 1):
+        pictures = sorted(page.images, key=lambda item: len(item.data), reverse=True)
+        if pictures:
+            pictures[0].image.convert("RGB").save(f"{prefix}-{index}.png")
+            count += 1
+    return count
+
+
 def _ocr_local(path: Path) -> tuple[str | None, str]:
     tesseract = shutil.which("tesseract")
     if not tesseract:
-        return None, "Tesseract chưa cài; không tự tải OCR."
+        return None, "máy chưa có Tesseract để đọc ảnh. Bấm đúp MediaLab.cmd để cài bổ sung."
     langs = subprocess.run([tesseract, "--list-langs"], capture_output=True, text=True,
                            timeout=15, encoding="utf-8", errors="replace")
     present = set(re.findall(r"(?m)^[a-z]{2,3}$", langs.stdout))
@@ -88,14 +102,15 @@ def _ocr_local(path: Path) -> tuple[str | None, str]:
     if path.suffix.casefold() != ".pdf":
         return None, "OCR chỉ hỗ trợ PDF và ảnh."
     pdftoppm = shutil.which("pdftoppm")
-    if not pdftoppm:
-        return None, "OCR PDF cần Poppler pdftoppm."
     with tempfile.TemporaryDirectory(prefix="bht-ocr-") as temp:
         prefix = Path(temp) / "page"
-        proc = subprocess.run([pdftoppm, "-f", "1", "-l", "10", "-r", "160", "-png", str(path), str(prefix)],
-                              capture_output=True, timeout=120)
-        if proc.returncode:
-            return None, "Poppler không render được PDF."
+        if pdftoppm:
+            proc = subprocess.run([pdftoppm, "-f", "1", "-l", "10", "-r", "160", "-png", str(path), str(prefix)],
+                                  capture_output=True, timeout=120)
+            if proc.returncode:
+                return None, "Poppler không render được PDF."
+        elif not _pdf_page_images(path, prefix):
+            return None, "PDF quét này không có ảnh trang nào để đọc."
         output = []
         for index, image in enumerate(
             sorted(Path(temp).glob("page-*.png"), key=lambda item: int(item.stem.rsplit("-", 1)[1])),
@@ -105,11 +120,56 @@ def _ocr_local(path: Path) -> tuple[str | None, str]:
                                     capture_output=True, text=True, timeout=90, encoding="utf-8", errors="replace")
             if result.returncode == 0 and result.stdout.strip():
                 output.append("[Trang " + str(index) + "]\n" + result.stdout.strip())
-        return ("\n\n".join(output) if output else None), "tesseract:" + language + "+poppler"
+        return ("\n\n".join(output) if output else None), "tesseract:" + language + ("+poppler" if pdftoppm else "+pypdf")
+
+
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
+VISION_MODEL = "qwen3-vl:4b-instruct"
+VISION_PROMPT = (
+    "Chép lại đúng toàn bộ chữ và công thức có trong ảnh, giữ thứ tự từ trên xuống. "
+    "Viết công thức bằng LaTeX đặt trong dấu $...$, hệ phương trình dùng \\begin{cases}. "
+    "Không giải bài, không giải thích, không thêm chữ nào khác."
+)
+
+
+def _ollama_vision(url: str, model: str, path: Path) -> str:
+    """Read a picture with a vision model that is already installed in Ollama. Never pulls a model."""
+    base = _local_ollama_url(url)
+    request = urllib.request.Request(base + "/api/tags", headers={"Accept": "application/json"})
+    with _open_ollama(request, timeout=5) as response:
+        tags = json.loads(response.read().decode("utf-8"))
+    if model not in {row.get("name") for row in tags.get("models", [])}:
+        raise RuntimeError("chưa cài mô hình đọc ảnh " + model)
+    body = json.dumps({"model": model, "stream": False, "think": False, "options": {"temperature": 0},
+                       "messages": [{"role": "user", "content": VISION_PROMPT,
+                                     "images": [base64.b64encode(path.read_bytes()).decode("ascii")]}]})
+    request = urllib.request.Request(base + "/api/chat", data=body.encode("utf-8"), method="POST",
+        headers={"Content-Type": "application/json", "Accept": "application/json"})
+    with _open_ollama(request, timeout=int(os.environ.get("MEDIALAB_OLLAMA_TIMEOUT", "3600"))) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    text = re.sub(r"<think>.*?</think>", " ", str(payload.get("message", {}).get("content", "")), flags=re.S)
+    return text.strip()
+
+
+def _read_picture(path: Path, vision_model: str | None,
+                  url: str = "http://127.0.0.1:11434") -> tuple[str | None, str]:
+    """A vision model reads formulas; Tesseract reads plain text only. Use the model when it is
+    installed and fall back to Tesseract otherwise."""
+    if vision_model:
+        try:
+            text = _ollama_vision(url, vision_model, path)
+            if len(text) >= 5:
+                return text, "ollama-vision:" + vision_model
+        except Exception:  # no Ollama, no model, or the model failed: Tesseract still works
+            pass
+    return _ocr_local(path)
 
 
 def collect_intake(prompt: str = "", documents: list[Path] | None = None,
-                   *, enable_ocr: bool = False) -> dict[str, Any]:
+                   *, enable_ocr: bool = True, vision_model: str | None = None,
+                   ollama_url: str = "http://127.0.0.1:11434") -> dict[str, Any]:
+    """`enable_ocr` is kept for old callers; pictures and scanned PDFs are always read when the
+    machine has Tesseract. `vision_model` is an Ollama model that reads pictures, formulas included."""
     prompt = str(prompt or "").strip()
     if not prompt and not documents:
         raise ValueError("Cần prompt hoặc ít nhất một tài liệu.")
@@ -126,28 +186,31 @@ def collect_intake(prompt: str = "", documents: list[Path] | None = None,
             raise FileNotFoundError("Không tìm thấy tài liệu: " + str(path))
         if path.stat().st_size > MAX_BYTES:
             raise ValueError(path.name + ": file vượt 64 MB.")
-        if path.suffix.casefold() in {".doc", ".ppt", ".xls", ".pages", ".key", ".indd"}:
-            raise ValueError(path.name + ": chuyển sang DOCX, PPTX, PDF hoặc TXT.")
+        if path.suffix.casefold() in {".pages", ".key", ".indd"}:
+            raise ValueError(path.name + ": xuất ra PDF, DOCX hoặc TXT rồi gửi lại.")
         source_id = _source_id(path)
         extraction = "text_layer"
-        try:
-            extracted = extract_script_text(path)
-        except ValueError as exc:
-            extracted = ""
-            warnings.append(path.name + ": " + str(exc))
-        if enable_ocr and path.suffix.casefold() in {
-            ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"
-        }:
-            ocr_text, ocr_engine = _ocr_local(path)
+        suffix = path.suffix.casefold()
+        extracted, text_error = "", ""
+        if suffix not in IMAGE_SUFFIXES:
+            try:
+                extracted = extract_script_text(path)
+            except ValueError as exc:
+                text_error = str(exc)
+        # A photo or a scanned PDF has no text to pull out, so it is read with OCR. A PDF that has
+        # text keeps it: OCR on top of a real text layer only adds mistakes.
+        if suffix in IMAGE_SUFFIXES or (suffix == ".pdf" and not extracted.strip()):
+            ocr_text, ocr_engine = _read_picture(path, vision_model, ollama_url) if suffix in IMAGE_SUFFIXES \
+                else _ocr_local(path)
             if ocr_text:
                 extracted, extraction = ocr_text, ocr_engine
-                if path.suffix.casefold() == ".pdf":
-                    warnings.append(path.name + ": OCR xử lý tối đa 10 trang đầu.")
-            elif extracted.strip():
-                warnings.append(path.name + ": OCR không khả dụng; dùng text layer đã trích xuất.")
+                if suffix == ".pdf":
+                    warnings.append(path.name + ": PDF quét chỉ đọc 10 trang đầu.")
             else:
                 warnings.append(path.name + ": " + ocr_engine)
                 continue
+        elif text_error:
+            warnings.append(path.name + ": " + text_error)
         if not extracted.strip():
             warnings.append(path.name + ": không có text layer hoặc OCR output.")
             continue

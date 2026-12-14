@@ -157,6 +157,15 @@ def create_app(home: Path | None = None, start_runner: bool = True) -> FastAPI:
             raise HTTPException(404, "Không tìm thấy việc") from None
         return {"status": job["status"], "log": read_log(job["log_path"])}
 
+    @app.get("/api/projects/{pid}/script")
+    def download_script(pid: str) -> FileResponse:
+        project_or_404(pid)
+        lesson = store.project_dir(pid) / "artifacts" / "lesson.json"
+        if not lesson.is_file():
+            raise HTTPException(404, "Project này chưa có kịch bản. Bấm Chạy trước.")
+        # Another member opens this file with "Chèn kịch bản" and gets the same video, no AI needed.
+        return FileResponse(lesson, media_type="application/json", filename=f"{pid}.lesson.json")
+
     @app.post("/api/projects/{pid}/review")
     def open_review(pid: str) -> dict[str, str]:
         project = project_or_404(pid)

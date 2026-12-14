@@ -1,0 +1,51 @@
+{
+  "he-dieu-hanh-deadlock.doc": {
+    "lines": ["Hệ điều hành: Deadlock", "Bốn điều kiện Coffman: loại trừ tương hỗ, giữ và chờ, không trưng dụng, chờ vòng.", "Phá một điều kiện là tránh được deadlock."],
+    "expect": ["điều kiện Coffman", "chờ vòng"]
+  },
+  "he-dieu-hanh-thay-trang.docx": {
+    "lines": ["Hệ điều hành: Thay trang", "Giải thuật FIFO thay trang vào bộ nhớ sớm nhất.", "Giải thuật LRU thay trang lâu nhất chưa được dùng."],
+    "expect": ["FIFO", "lâu nhất chưa được dùng"]
+  },
+  "mang-may-tinh-do-tre.ppt": {
+    "lines": ["Độ trễ truyền: thời gian đẩy hết gói tin lên đường truyền", "Công thức: độ trễ truyền bằng kích thước gói chia cho băng thông", "Độ trễ lan truyền: khoảng cách chia cho tốc độ lan truyền"],
+    "expect": ["kích thước gói chia cho băng thông", "tốc độ lan truyền"]
+  },
+  "mang-may-tinh-tcp.pptx": {
+    "lines": ["Bắt tay ba bước: SYN, SYN-ACK, ACK", "Kiểm soát tắc nghẽn: cửa sổ tăng dần rồi giảm một nửa khi mất gói"],
+    "expect": ["Bắt tay ba bước", "giảm một nửa"]
+  },
+  "co-so-du-lieu-bang.xls": {
+    "lines": ["MSSV | Họ tên | Khoa", "25520001 | Nguyễn Văn An | Hệ thống Thông tin", "25520002 | Trần Thị Bình | Khoa học Máy tính"],
+    "expect": ["Nguyễn Văn An", "Hệ thống Thông tin"]
+  },
+  "co-so-du-lieu-khoa.xlsx": {
+    "lines": ["Bảng | Khóa chính | Khóa ngoại", "SINHVIEN | MSSV | MAKHOA", "KHOA | MAKHOA | không có"],
+    "expect": ["Khóa chính", "SINHVIEN"]
+  },
+  "giai-tich-tich-phan-boi-ba.pdf": {
+    "lines": ["Giải tích: tích phân bội ba", "Thể tích vật thể V bằng tích phân bội ba của hàm 1 trên miền Omega.", "Đổi sang tọa độ trụ khi miền có dạng hình trụ."],
+    "expect": ["tích phân bội ba", "tọa độ trụ"]
+  },
+  "dai-so-tuyen-tinh-quet.pdf": {
+    "scanned": true,
+    "lines": ["Đại số tuyến tính: ma trận nghịch đảo", "Ma trận vuông khả nghịch khi định thức khác không.", "Nhân ma trận với nghịch đảo ra ma trận đơn vị."],
+    "expect": ["định thức", "ma trận đơn vị"]
+  },
+  "nhap-mon-lap-trinh-vong-lap.png": {
+    "lines": ["Nhập môn lập trình: vòng lặp", "Vòng lặp for chạy một khối lệnh nhiều lần.", "Vòng lặp while dừng khi điều kiện sai."],
+    "expect": ["vòng lặp", "điều kiện sai"]
+  },
+  "giai-tich-chuoi-so.odt": {
+    "lines": ["Giải tích: chuỗi số", "Nếu chuỗi hội tụ thì số hạng tổng quát dần về 0."],
+    "expect": ["chuỗi hội tụ", "số hạng tổng quát"]
+  },
+  "nhap-mon-lap-trinh-ham.txt": {
+    "lines": ["Nhập môn lập trình: hàm", "Hàm nhận tham số và trả về một giá trị."],
+    "expect": ["tham số", "trả về một giá trị"]
+  },
+  "dai-so-tuyen-tinh-vecto.md": {
+    "lines": ["# Đại số tuyến tính: không gian vectơ", "- Tập vectơ độc lập tuyến tính khi tổ hợp bằng 0 chỉ có nghiệm tầm thường."],
+    "expect": ["độc lập tuyến tính", "nghiệm tầm thường"]
+  }
+}
