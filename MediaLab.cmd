@@ -8,5 +8,6 @@ if not exist .venv\setup-v6-done (
   pause
   exit /b 1
 )
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\windows\ollama-models.ps1"
 .venv\Scripts\python.exe -m medialab
 pause
