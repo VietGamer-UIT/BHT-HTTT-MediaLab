@@ -15,9 +15,17 @@ on:
 permissions:
   contents: read
 
+# Đẩy commit mới lên PR thì dừng lần chạy cũ, không để nó chạy tiếp gần hai tiếng.
+concurrency:
+  group: naive-user-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   naive-user:
     name: One short question to a finished video
+    # Máy CI không có GPU nên Ollama và giọng đọc chạy bằng CPU, mất hơn 100 phút cho một video.
+    # Vì vậy phần này chỉ chạy khi bấm tay ở tab Actions; PR chỉ chạy phần kịch bản có sẵn bên dưới.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-2022
     timeout-minutes: 150
     env:
