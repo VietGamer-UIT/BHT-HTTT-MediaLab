@@ -37,7 +37,7 @@ jobs:
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\ollama-models.ps1
           ollama list
-          if (-not ((ollama list) -match 'qwen3-vl:4b-instruct')) { throw 'Mô hình đọc ảnh chưa được tải.' }
+          if (-not ((ollama list) -match 'qwen3-vl:4b-instruct')) { throw 'vision model was not downloaded' }
 
       - name: Read the formula picture
         shell: cmd
