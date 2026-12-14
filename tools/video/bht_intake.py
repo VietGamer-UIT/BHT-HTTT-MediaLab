@@ -233,7 +233,8 @@ def _ollama_json(url: str, model: str, prompt: str) -> dict[str, Any]:
     return result
 
 
-def _ollama_text(url: str, model: str, prompt: str) -> str:
+def _ollama_raw(url: str, model: str, prompt: str) -> str:
+    """The model's plain-text answer with its line breaks kept."""
     base = _local_ollama_url(url)
     body = json.dumps({"model": model, "stream": False, "think": False,
                        "messages": [{"role": "user", "content": prompt}],
@@ -246,7 +247,12 @@ def _ollama_text(url: str, model: str, prompt: str) -> str:
     except Exception as exc:
         raise RuntimeError("Ollama generation failed: " + type(exc).__name__ + ": " + str(exc)) from exc
     text = str(payload.get("message", {}).get("content", ""))
-    text = re.sub(r"<think>.*?</think>", " ", text, flags=re.S)
+    return re.sub(r"<think>.*?</think>", " ", text, flags=re.S)
+
+
+def _ollama_text(url: str, model: str, prompt: str) -> str:
+    """The model's answer as one paragraph of narration, without list marks."""
+    text = _ollama_raw(url, model, prompt)
     lines = [re.sub(r"^\s*(?:[-*#>]+|\d+[.)])\s*", "", line).strip() for line in text.splitlines()]
     return " ".join(line.replace("**", "") for line in lines if line)
 
@@ -326,6 +332,11 @@ def _tidy_llm_lesson(lesson: Any) -> dict[str, Any]:
             section[key] = [x for x in section.get(key) or [] if isinstance(x, str)]
         sections.append(section)
     lesson["sections"] = sections
+    # A worked example or a chart written as a bare string cannot be computed or drawn; drop it.
+    for key in ("worked_examples", "charts"):
+        if key in lesson:
+            value = lesson[key]
+            lesson[key] = [x for x in value if isinstance(x, dict)] if isinstance(value, list) else []
     glossary = lesson.get("glossary")
     if isinstance(glossary, dict):
         lesson["glossary"] = [{"term": str(k), "canonical": str(k), "meaning_vi": str(v)}
@@ -411,7 +422,7 @@ def draft_lesson_with_ollama(intake: dict[str, Any], *, model: str = "qwen3:4b",
             fact["note"] = (
                 "Lời diễn giải/suy luận do Ollama tạo; cần đối chiếu trực tiếp với tài liệu nguồn."
             )
-    lesson = _drop_dangling_refs(_fit_schema(lesson, json.loads(SCHEMA.read_text(encoding="utf-8"))))
+    lesson = _fix_cue_links(_drop_dangling_refs(_fit_schema(lesson, json.loads(SCHEMA.read_text(encoding="utf-8")))))
     question = " ".join(str(row.get("text") or "") for row in intake.get("excerpts", [])
                         if row.get("source_id") == "user-prompt")[:400]
     return _thicken_narration(lesson, question, base_url, model)
@@ -429,6 +440,25 @@ def _drop_dangling_refs(lesson: dict[str, Any]) -> dict[str, Any]:
             holder["fact_refs"] = [ref for ref in holder["fact_refs"] if ref in facts]
         if "source_refs" in holder:
             holder["source_refs"] = [ref for ref in holder["source_refs"] if ref in sources]
+    return lesson
+
+
+WORKED_CUES = {"network_delay", "paging", "bankers", "working_set"}
+
+
+def _fix_cue_links(lesson: dict[str, Any]) -> dict[str, Any]:
+    """A chart cue must point at a chart in the lesson, and a worked-example cue at a worked example.
+    The model often writes those cues with no id or a made-up one; show them as a plain step instead
+    of stopping the video later in the pipeline."""
+    charts = {str(c.get("id")) for c in lesson.get("charts") or [] if isinstance(c, dict)}
+    examples = {str(w.get("id")) for w in lesson.get("worked_examples") or [] if isinstance(w, dict)}
+    for section in lesson.get("sections") or []:
+        for cue in section.get("visual_cues") or []:
+            target = str(cue.get("source_id") or "")
+            if (cue.get("type") == "chart" and target not in charts) or (
+                    cue.get("type") in WORKED_CUES and target not in examples):
+                cue["type"] = "step"
+                cue.pop("source_id", None)
     return lesson
 
 
@@ -520,7 +550,8 @@ def draft_lesson_guided(intake: dict[str, Any], *, model: str = "qwen3:4b",
             + " Mỗi câu dưới 20 chữ, văn nói tự nhiên, đúng kiến thức giáo trình đại học, không bịa số liệu hay "
             "trích dẫn, giữ nguyên thuật ngữ tiếng Anh. Trả lời đúng theo mẫu, không thêm gì khác:\n" + form
         )
-        raw = _ollama_text(base_url, model, prompt)
+        # Keep the line breaks: the template is read line by line.
+        raw = _ollama_raw(base_url, model, prompt)
         new_title, speech, items = _parse_guided(raw)
         if len(speech.split()) < 8:
             raise ValueError("Mô hình không viết được phần " + label + ". Mô hình trả: " + raw[:300])
