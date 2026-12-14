@@ -1,0 +1,56 @@
+# Máy Windows sạch, cài MediaLab, cài Ollama, rồi mở MediaLab như một bạn trong Ban:
+# MediaLab.cmd tự tải mô hình đọc ảnh, sau đó đọc một ảnh đề bài có công thức.
+name: Formula picture
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: [tools/video/bht_intake.py, tools/video/bht_math_text.py, tools/video/bht_lesson.py, scripts/ci/math_render_check.py, scripts/windows/ollama-models.ps1, scripts/ci/vision_check.py, tests/fixtures/cong-thuc/**, MediaLab.cmd, .github/workflows/vision.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  read-formula:
+    name: Read a formula picture with the vision model
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MediaLab once, like MediaLab.cmd does
+        shell: cmd
+        run: scripts\windows\setup.cmd /auto
+
+      - name: Install Ollama the way a student would (no models)
+        shell: powershell
+        run: |
+          curl.exe -L --fail -o ollama.zip https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip
+          Expand-Archive ollama.zip -DestinationPath "$env:RUNNER_TEMP\ollama"
+          Add-Content $env:GITHUB_PATH "$env:RUNNER_TEMP\ollama"
+
+      - name: The step MediaLab.cmd runs on every start downloads the missing models
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\ollama-models.ps1
+          ollama list
+          if (-not ((ollama list) -match 'qwen3-vl:4b-instruct')) { throw 'vision model was not downloaded' }
+
+      - name: Read the formula picture
+        shell: cmd
+        run: .venv\Scripts\python.exe scripts\ci\vision_check.py
+
+      - name: Make a video from a script with typed formulas and grab frames
+        shell: cmd
+        run: .venv\Scripts\python.exe scripts\ci\math_render_check.py
+
+      - name: Keep the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: formula-frames
+          path: ci-output/*.png
+          if-no-files-found: ignore

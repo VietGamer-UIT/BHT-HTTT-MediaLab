@@ -79,6 +79,52 @@ if (-not (Get-Command npm -ErrorAction SilentlyContinue) -and -not (Test-Path -L
     Remove-Item -LiteralPath $folder -Recurse -Force
 }
 if (Test-Path -LiteralPath (Join-Path $node 'npm.cmd')) { $env:PATH = "$node;$env:PATH" }
+# Tesseract đọc chữ trong ảnh chụp và PDF quét, kèm dữ liệu tiếng Việt (khoảng 80 MB), đặt trong .tools.
+# Bộ cài của Tesseract cho Windows là file .exe; dùng 7-Zip bản chạy tại chỗ để giải nén, không cần quyền admin.
+$tess = Join-Path $tools 'tesseract'
+try {
+    if (-not (Test-Path -LiteralPath (Join-Path $tess 'tesseract.exe'))) {
+        New-Item -ItemType Directory -Force $tools | Out-Null
+        $seven = Join-Path $tools '7zip\7z.exe'
+        if (-not (Test-Path -LiteralPath $seven)) {
+            $zr = Join-Path $tools '7zr.exe'
+            $sevenSetup = Join-Path $tools '7zip-setup.exe'
+            Invoke-Checked 'Tải 7-Zip để giải nén (khoảng 2 MB)' { curl.exe -L --fail --retry 3 -s -o $zr 'https://github.com/ip7z/7zip/releases/download/24.09/7zr.exe' }
+            Invoke-Checked 'Tải 7-Zip bản đầy đủ' { curl.exe -L --fail --retry 3 -s -o $sevenSetup 'https://github.com/ip7z/7zip/releases/download/24.09/7z2409-x64.exe' }
+            Invoke-Checked 'Giải nén 7-Zip' { & $zr x $sevenSetup "-o$(Join-Path $tools '7zip')" -y | Out-Null }
+            Remove-Item -LiteralPath $zr, $sevenSetup -Force
+        }
+        $setupExe = Join-Path $tools 'tesseract-setup.exe'
+        $url = 'https://github.com/UB-Mannheim/tesseract/releases/download/v5.4.0.20240606/tesseract-ocr-w64-setup-5.4.0.20240606.exe'
+        curl.exe -L --fail --retry 3 --progress-bar -o $setupExe $url
+        if ($LASTEXITCODE -ne 0) {
+            # Bản ghim không còn thì lấy bản mới nhất trên trang phát hành.
+            $release = Invoke-RestMethod 'https://api.github.com/repos/UB-Mannheim/tesseract/releases/latest'
+            $url = ($release.assets | Where-Object name -match 'w64-setup.*\.exe$' | Select-Object -First 1).browser_download_url
+            Invoke-Checked 'Tải Tesseract' { curl.exe -L --fail --retry 3 --progress-bar -o $setupExe $url }
+        }
+        $folder = "$tess-new"
+        if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force }
+        Invoke-Checked 'Giải nén Tesseract' { & $seven x $setupExe "-o$folder" -y | Out-Null }
+        $exe = Get-ChildItem -LiteralPath $folder -Recurse -Filter 'tesseract.exe' | Select-Object -First 1
+        if (-not $exe) { throw 'Bộ cài Tesseract không có tesseract.exe.' }
+        Move-Item -LiteralPath $exe.DirectoryName -Destination $tess
+        Remove-Item -LiteralPath $setupExe -Force
+        if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force }
+    }
+    $tessdata = Join-Path $tess 'tessdata'
+    New-Item -ItemType Directory -Force $tessdata | Out-Null
+    foreach ($lang in 'vie', 'eng') {
+        $file = Join-Path $tessdata "$lang.traineddata"
+        if (-not (Test-Path -LiteralPath $file) -or (Get-Item -LiteralPath $file).Length -lt 1MB) {
+            Invoke-Checked "Tải dữ liệu đọc chữ $lang" { curl.exe -L --fail --retry 3 -s -o $file "https://github.com/tesseract-ocr/tessdata_best/raw/main/$lang.traineddata" }
+        }
+    }
+    $env:TESSDATA_PREFIX = $tessdata
+    Invoke-Checked 'Thử Tesseract' { & (Join-Path $tess 'tesseract.exe') --list-langs | Out-Null }
+} catch {
+    Write-Host "[CẢNH BÁO] Chưa cài được Tesseract ($($_.Exception.Message)). Ảnh chụp và PDF quét sẽ chưa đọc được; bấm đúp MediaLab.cmd lần sau để thử lại." -ForegroundColor Yellow
+}
 # Thư viện dựng video giải bài (Remotion). Chỉ cài khi chưa có, để chạy lại setup không tải lại.
 if (Get-Command npm -ErrorAction SilentlyContinue) {
     $rc = Join-Path $PSScriptRoot 'remotion-composer'
@@ -94,5 +140,5 @@ if (Get-Command npm -ErrorAction SilentlyContinue) {
 }
 Invoke-Checked 'Kiểm tra công cụ và cấu hình (không tự tải model lớn)' { & $venv -m lecture doctor }
 Set-Content -LiteralPath (Join-Path $PSScriptRoot '.venv\setup-done') -Value (Get-Date)
-Set-Content -LiteralPath (Join-Path $PSScriptRoot '.venv\setup-v5-done') -Value (Get-Date)
+Set-Content -LiteralPath (Join-Path $PSScriptRoot '.venv\setup-v6-done') -Value (Get-Date)
 Write-Host "`nXong. Bấm đúp MediaLab.cmd để mở MediaLab." -ForegroundColor Green

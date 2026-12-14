@@ -1,0 +1,15 @@
+# Thể tích vật thể Ω
+Môn: Giải tích 2
+
+## Đề bài
+Tính thể tích vật thể Ω.
+
+## Phân tích miền
+Miền Ω nằm trong hình trụ, mặt dưới là mặt nón, mặt trên là mặt pa-ra-bô-lô-ít.
+- Hình trụ: x^2 + z^2 <= 4
+- Mặt dưới: y = căn(x^2 + z^2) - 1
+- Mặt trên: y <= 3 + x^2 + z^2
+
+## Kết quả
+Ta tính tích phân bội ba trên miền này.
+- V = \iiint_Ω dV

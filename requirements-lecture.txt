@@ -8,6 +8,9 @@ fastapi>=0.110
 uvicorn>=0.29
 faster-whisper>=1.2
 pypdf>=5.0
+Pillow>=10.0              # scanned PDF pages for OCR
+olefile>=0.46             # old Word and PowerPoint files (.doc, .ppt)
+xlrd>=2.0                 # old Excel files (.xls)
 av<17                      # 19 broke faster-whisper
 opencv-python-headless>=4.8
 msvc-runtime; sys_platform == "win32"   # new Windows machines lack the C++ runtime

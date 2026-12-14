@@ -12,7 +12,11 @@ foreach ($tool in 'python', 'node', 'npm', 'ffmpeg') {
 }
 
 & cmd /c "scripts\windows\setup.cmd /auto"
-if (-not (Test-Path '.venv\setup-v5-done')) { throw 'Cài đặt chưa xong (không thấy .venv\setup-v5-done)' }
+if (-not (Test-Path '.venv\setup-v6-done')) { throw 'Cài đặt chưa xong (không thấy .venv\setup-v6-done)' }
+
+# Mọi đuôi tài liệu các bạn hay gửi (Word, PowerPoint, Excel cũ và mới, PDF, PDF quét, ảnh, TXT, Markdown).
+& '.venv\Scripts\python.exe' 'scripts\ci\document_check.py'
+if ($LASTEXITCODE -ne 0) { throw 'Có tài liệu mẫu đọc không đúng' }
 
 $hub = Start-Process -FilePath '.venv\Scripts\python.exe' -ArgumentList '-m', 'medialab', '--no-browser' `
     -RedirectStandardOutput 'ci-output\hub.log' -RedirectStandardError 'ci-output\hub-err.log' -PassThru -NoNewWindow

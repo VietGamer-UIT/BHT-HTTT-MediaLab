@@ -42,7 +42,7 @@ Không bắt buộc. [Ollama](https://ollama.com) là phần mềm chạy mô h�
 | Video ngắn từ câu hỏi | Máy dựng khung bài từ câu hỏi và tài liệu bạn đưa vào. Bạn nên sửa lời giảng trên trang duyệt trước khi dựng bản chính | Mô hình viết lời giảng nháp theo khuôn BHT. Bạn vẫn phải đọc lại |
 | Trợ lý chat ở góc phải | Trả lời các câu hỏi thường gặp về cách dùng | Trả lời tự do hơn |
 
-Muốn dùng Ollama: cài Ollama từ trang chủ, mở Command Prompt chạy `ollama pull qwen3:4b` (khoảng 2,5 GB), rồi mở lại MediaLab. Nếu Ollama tắt hoặc lỗi giữa chừng, MediaLab tự chuyển sang cách không dùng Ollama, không gọi dịch vụ trả phí nào.
+Muốn dùng Ollama: cài Ollama từ trang chủ rồi mở lại MediaLab. Mỗi lần mở, `MediaLab.cmd` tự tải mô hình còn thiếu: `qwen3:4b` soạn lời giảng (khoảng 2,5 GB) và `qwen3-vl:4b-instruct` đọc ảnh đề bài có công thức (khoảng 3,3 GB). Lần đầu chờ tải xong mới vào được app. Nếu Ollama tắt hoặc lỗi giữa chừng, MediaLab tự chuyển sang cách không dùng Ollama, không gọi dịch vụ trả phí nào.
 
 ## Làm video
 
@@ -50,6 +50,10 @@ Trong ứng dụng:
 
 1. **Biên tập video:** kéo video quay bài giảng vào khung, chọn tỉ lệ khung hình rồi bấm chạy. Máy làm phần nặng và dừng ở những bước cần người xem: chỗ cắt, thông tin riêng tư, bản dựng, gói đăng.
 2. **Video giải bài:** gõ câu hỏi ngắn, ví dụ "Thrashing là gì, vì sao máy chậm?", thêm tài liệu nếu có, chọn dọc hoặc ngang rồi bấm tạo.
+
+### Tài liệu đính kèm
+
+MediaLab đọc được PDF (cả PDF chụp/quét), Word (`.docx`, `.doc`), PowerPoint (`.pptx`, `.ppt`), Excel (`.xlsx`, `.xls`), OpenDocument (`.odt`), `.txt`, `.md` và ảnh (`.png`, `.jpg`). Ảnh và PDF quét được đọc bằng Tesseract, `MediaLab.cmd` tự cài ở lần chạy đầu. Máy có Ollama thì ảnh được đọc bằng mô hình `qwen3-vl:4b-instruct`, đọc được cả công thức. Máy không có Ollama thì dùng Tesseract: đọc chữ tốt nhưng hay sai công thức, nên bạn chép đề thành chữ vào ô đề bài cho chắc. File `.pages`, `.key` của Apple thì xuất ra PDF trước.
 
 ### Đã có kịch bản sẵn
 
@@ -63,6 +67,10 @@ Bấm **Chèn kịch bản mẫu** trên thẻ Video giải bài để xem mẫu
 - Dòng `Hình: so-do.png` cho phần đó hiện ảnh của bạn. Nhớ đính kèm file ảnh cùng tên.
 
 Phần đầu hiện thành màn tiêu đề, phần cuối có ý thì thành phần tóm tắt. Bạn cũng có thể lưu kịch bản ra file `.txt` rồi đính kèm thay vì dán. Ai quen JSON thì đính kèm file `.lesson.json` theo `schemas/artifacts/bht-lesson.schema.json`, xem mẫu trong `examples/lessons/`.
+
+Bài đã chạy xong có nút **Tải kịch bản**. File `.lesson.json` này gửi cho bạn khác, bạn đó đính kèm vào thẻ Video giải bài là dựng ra đúng video ấy, không cần AI. Máy nào soạn bài không ổn thì nhờ máy khác soạn rồi gửi kịch bản qua.
+
+Giọng đọc luôn là VieNeu-TTS. Nếu giọng đọc không chạy được trên máy, MediaLab vẫn dựng một bản nháp chỉ có phụ đề và ghi rõ trong nhật ký. Bấm đúp `MediaLab.cmd` để cài lại giọng đọc rồi dựng lại.
 
 Mỗi lần máy chạy một việc nặng. Dự án lưu ở `%USERPROFILE%\MediaLab`. Video tạo ra là bản nháp: người soạn kiểm tra kiến thức, công thức, phụ đề, và người được giao duyệt xem hết trước khi đăng. MediaLab không tự đăng lên mạng xã hội.
 

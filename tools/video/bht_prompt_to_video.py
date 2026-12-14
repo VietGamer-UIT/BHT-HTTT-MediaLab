@@ -13,6 +13,7 @@ from pathlib import Path
 from tools.video.bht_explainer_pipeline import prepare_pipeline, validate_lesson_contract
 from tools.video.bht_script import ready_lesson
 from tools.video.bht_intake import (
+    VISION_MODEL,
     build_intake_scaffold,
     collect_intake,
     draft_lesson_guided,
@@ -32,6 +33,9 @@ def main() -> int:
     parser.add_argument("--use-ollama", action="store_true",
                         help="Draft narration with a model already installed in local Ollama.")
     parser.add_argument("--ollama-model", default="qwen3:4b")
+    parser.add_argument("--vision-model", default=VISION_MODEL,
+                        help="Ollama model that reads pictures and formulas, used only if already installed. "
+                             "Empty string: Tesseract only.")
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     parser.add_argument("--profile", choices=["vertical_9_16", "landscape_16_9", "square_1_1"],
                         default="vertical_9_16")
@@ -58,7 +62,8 @@ def main() -> int:
         if lesson is not None:
             print("Dùng kịch bản có sẵn, bỏ qua bước AI soạn bài.")
         else:
-            intake = collect_intake(args.prompt, args.input, enable_ocr=args.ocr)
+            intake = collect_intake(args.prompt, args.input, enable_ocr=args.ocr,
+                                    vision_model=args.vision_model or None, ollama_url=args.ollama_url)
             (root / "intake.json").write_text(
                 json.dumps(intake, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
             )

@@ -20,6 +20,7 @@ from typing import Any
 import jsonschema
 
 from tools.video.bht_algorithms import calculate_worked_example
+from tools.video.bht_math_text import pretty_cut
 from tools.video.bht_voice import brand_narration, split_sentences, synthesize_sections
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -114,15 +115,25 @@ def _prepare_voice(
     work = lesson_dir / "medialab-work"
     work.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
-    path, timeline = synthesize_sections(
-        sections, work, engine=engine, voice=voice,
-        piper_options={
-            "length_scale": float(lesson.get("voice_length_scale", 1.0)),
-            "sentence_silence": 0.0,
-        },
-    )
-    print(f"Giọng đọc xong sau {time.monotonic() - started:.0f} giây", flush=True)
-    return str(path), _audio_duration(path), timeline
+    options = {"length_scale": float(lesson.get("voice_length_scale", 1.0)), "sentence_silence": 0.0}
+    # The voice stays VieNeu for every video. If it fails to start (model half-downloaded, a busy
+    # file), load it again once; if it still fails, render a captions-only draft so the student can
+    # check the frames and script, and say plainly that the final video needs the voice fixed.
+    for attempt in (1, 2):
+        try:
+            path, timeline = synthesize_sections(sections, work, engine=engine, voice=voice, piper_options=options)
+        except Exception as exc:
+            print(f"[CẢNH BÁO] Giọng đọc {engine} lỗi (lần {attempt}): {exc}", flush=True)
+            if engine == "vieneu":
+                import tools.video.bht_voice as bht_voice
+                bht_voice._VIENEU = None
+            continue
+        print(f"Giọng đọc ({engine}) xong sau {time.monotonic() - started:.0f} giây", flush=True)
+        return str(path), _audio_duration(path), timeline
+    print("[CẢNH BÁO] Giọng đọc không chạy được trên máy này. Đây chỉ là BẢN NHÁP có phụ đề, không có lời đọc. "
+          "Bấm đúp MediaLab.cmd để cài lại giọng đọc rồi dựng lại, hoặc tải kịch bản về để máy khác dựng.", flush=True)
+    lesson["voice_mode"] = "silent"
+    return None, None, None
 
 
 def _estimated_timeline(lesson: dict[str, Any], audio_duration: float | None) -> list[list[tuple[float, float]]]:
@@ -568,7 +579,7 @@ def build_render_inputs(
                 cut["mascotThen"] = then
             if section_index == 0 and cue_index == 0 and cut.get("type") == "bht_scene" and cut.get("bhtKind") == "hero":
                 cut["opening"] = True
-            cuts.append(cut)
+            cuts.append(pretty_cut(cut))
 
     scene_plan = [
         {

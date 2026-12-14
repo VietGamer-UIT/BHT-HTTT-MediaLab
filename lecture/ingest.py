@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 import statistics
+import struct
 import unicodedata
 import zipfile
 from html.parser import HTMLParser
@@ -36,10 +37,11 @@ TEXT_EXTENSIONS = {
     ".csv", ".tsv", ".json", ".yaml", ".yml",
     ".srt", ".vtt", ".rtf", ".html", ".htm",
 }
-ARCHIVE_DOCUMENTS = {".docx", ".docm", ".pptx", ".pptm", ".odt"}
+ARCHIVE_DOCUMENTS = {".docx", ".docm", ".pptx", ".pptm", ".odt", ".xlsx", ".xlsm"}
+LEGACY_OFFICE = {".doc", ".ppt", ".xls"}
 PDF_EXTENSIONS = {".pdf"}
-DOCUMENT_EXTENSIONS = TEXT_EXTENSIONS | ARCHIVE_DOCUMENTS | PDF_EXTENSIONS
-UNSUPPORTED_DOCUMENT_EXTENSIONS = {".doc", ".ppt", ".xls", ".pages", ".key", ".indd"}
+DOCUMENT_EXTENSIONS = TEXT_EXTENSIONS | ARCHIVE_DOCUMENTS | PDF_EXTENSIONS | LEGACY_OFFICE
+UNSUPPORTED_DOCUMENT_EXTENSIONS = {".pages", ".key", ".indd"}
 
 # Never recurse into generated workspaces when a user drops a parent folder.
 GENERATED_DIRS = {
@@ -322,10 +324,19 @@ def extract_script_text(path: Path) -> str:
             raise ValueError(f"{path.name}: cấu trúc OpenDocument XML không hợp lệ.") from exc
     if ext == ".pdf":
         return _pdf_text(path)
+    if ext in LEGACY_OFFICE or ext in {".xlsx", ".xlsm"}:
+        from lecture import legacy_office
+
+        reader = {".doc": legacy_office.doc_text, ".ppt": legacy_office.ppt_text,
+                  ".xls": legacy_office.xls_text}.get(ext, legacy_office.xlsx_text)
+        try:
+            return _normalise_text(reader(path), path.name)
+        except (struct.error, ET.ParseError, IndexError, OSError) as exc:
+            raise ValueError(f"{path.name}: file bị hỏng hoặc định dạng lạ, không đọc được.") from exc
     if ext in UNSUPPORTED_DOCUMENT_EXTENSIONS:
         raise ValueError(
-            f"{path.name}: định dạng cũ/độc quyền chưa hỗ trợ trực tiếp. "
-            "Hãy lưu thành DOCX, PDF có text layer hoặc TXT."
+            f"{path.name}: định dạng của Apple/InDesign chưa hỗ trợ trực tiếp. "
+            "Hãy xuất ra PDF, DOCX hoặc TXT."
         )
     raise ValueError(f"{path.name}: định dạng tài liệu chưa được hỗ trợ.")
 
