@@ -10,7 +10,7 @@ on:
         default: deadlock là gì
   pull_request:
     branches: [main]
-    paths: [tools/video/**, remotion-composer/src/**, medialab/**, lib/branding.py, scripts/ci/naive_user_check.py]
+    paths: [tools/video/**, remotion-composer/src/**, medialab/**, lib/branding.py, scripts/ci/naive_user_check.py, examples/kich-ban-mau.txt, .github/workflows/naive-user.yml]
 
 permissions:
   contents: read
@@ -59,6 +59,45 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: first-time-user-video
+          path: |
+            ci-output/*.mp4
+            ci-output/*.png
+          if-no-files-found: ignore
+
+  script-user:
+    name: Ready-made script to a finished video, no AI
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      MEDIALAB_HOME: ${{ github.workspace }}\ci-output\home
+      PYTHONUTF8: '1'
+      NAIVE_MODE: script
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MediaLab once, like MediaLab.cmd does
+        shell: cmd
+        run: scripts\windows\setup.cmd /auto
+
+      - name: Browser for clicking through the app (CI only)
+        shell: cmd
+        run: .venv\Scripts\python.exe -m pip install -q playwright && .venv\Scripts\python.exe -m playwright install chromium
+
+      - name: Open MediaLab, insert the sample script, press the button, wait for the video
+        shell: powershell
+        run: |
+          $hub = Start-Process -FilePath '.venv\Scripts\python.exe' -ArgumentList '-m', 'medialab', '--no-browser' -PassThru -NoNewWindow
+          Start-Sleep 15
+          .venv\Scripts\python.exe scripts\ci\naive_user_check.py
+          $code = $LASTEXITCODE
+          Stop-Process -Id $hub.Id -Force
+          exit $code
+
+      - name: Keep the video and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ready-script-video
           path: |
             ci-output/*.mp4
             ci-output/*.png

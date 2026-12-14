@@ -20,6 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "ci-output"
 HOME = Path(os.environ["MEDIALAB_HOME"])
 QUESTION = os.environ.get("NAIVE_QUESTION", "deadlock là gì")
+# "script": the student already has a script, presses "Chèn kịch bản mẫu" and skips the AI step.
+MODE = os.environ.get("NAIVE_MODE", "question")
 
 
 def main() -> int:
@@ -29,7 +31,11 @@ def main() -> int:
         page.goto("http://127.0.0.1:8760/")
         page.screenshot(path=str(OUT / "1-mo-app.png"))
         page.click("a[data-v='giai-bai']")
-        page.fill("#prob", QUESTION)
+        if MODE == "script":
+            page.click("#gtpl")
+            page.uncheck("#gollama")
+        else:
+            page.fill("#prob", QUESTION)
         page.screenshot(path=str(OUT / "2-go-cau-hoi.png"))
         page.click("#ggo")
         page.wait_for_timeout(3000)
