@@ -19,6 +19,8 @@ git clone https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab.git && cd BHT-HTTT-
 
 Lần sau chỉ cần bấm đúp `MediaLab.cmd`.
 
+Khi repo có bản mới, đóng cửa sổ đen của MediaLab, mở Command Prompt trong thư mục `BHT-HTTT-MediaLab`, chạy `git pull` rồi bấm đúp `MediaLab.cmd`. Gặp lỗi lạ thì cập nhật như vậy trước khi báo lỗi, vì có thể bản mới đã sửa rồi.
+
 Lần đầu, `MediaLab.cmd` tự cài mọi thứ vào ngay trong thư mục repo (`.venv` và `.tools`), không đụng tới phần mềm khác trên máy:
 
 - Python 3.12 riêng cho MediaLab và các thư viện cần dùng.

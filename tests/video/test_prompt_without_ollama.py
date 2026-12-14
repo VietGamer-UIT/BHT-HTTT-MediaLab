@@ -90,7 +90,7 @@ def test_a_bare_question_gets_the_five_bht_parts(monkeypatch):
 
     reply = ("TIÊU ĐỀ: Deadlock là gì?\nLỜI:\n" + " ".join(["Hai tiến trình giữ tài nguyên và chờ nhau mãi."] * 6)
              + "\nÝ:\n- Giữ tài nguyên\n- Chờ tài nguyên khác\n- Không ai nhường")
-    monkeypatch.setattr(bht_intake, "_ollama_text", lambda *a, **k: reply)
+    monkeypatch.setattr(bht_intake, "_ollama_raw", lambda *a, **k: reply)
     intake = bht_intake.collect_intake("deadlock là gì", [])
     lesson = bht_intake.draft_lesson_guided(intake)
     assert [s["id"] for s in lesson["sections"]] == ["hook", "khai-niem", "vi-du", "luu-y", "chot"]
@@ -98,3 +98,74 @@ def test_a_bare_question_gets_the_five_bht_parts(monkeypatch):
     assert lesson["sections"][1]["visual_cues"][0]["items"] == ["Giữ tài nguyên", "Chờ tài nguyên khác", "Không ai nhường"]
     assert "items" not in lesson["sections"][0]["visual_cues"][0]
     assert lesson["target_duration_seconds"] > 60
+
+
+def test_a_worked_example_as_text_or_a_loose_chart_cue_does_not_stop_the_video(monkeypatch):
+    """A math question once crashed with "'str' object has no attribute 'get'" because the model
+    wrote worked_examples as plain strings. The draft must still pass the pipeline's own check."""
+    from tools.video import bht_intake
+    from tools.video.bht_explainer_pipeline import validate_lesson_contract
+
+    narration = " ".join(["Thể tích bằng tích phân bội ba của một trên miền Omega."] * 6)
+    lesson = {"title": "Thể tích bằng tích phân bội ba", "audience": "Sinh viên năm nhất",
+              "learning_objectives": ["Tính thể tích bằng tích phân bội ba"], "target_duration_seconds": 120,
+              "facts": [], "worked_examples": ["V = 1/6"],
+              "sections": [{"id": "kn", "label": "Khái niệm", "narration": narration,
+                            "visual_cues": [{"type": "chart", "description": "Biểu đồ", "source_id": "c9"},
+                                            {"type": "paging", "description": "Bảng"}]}]}
+    monkeypatch.setattr(bht_intake, "_ollama_json", lambda *a, **k: json.loads(json.dumps(lesson)))
+    monkeypatch.setattr(bht_intake, "_ollama_text", lambda *a, **k: narration)
+    intake = bht_intake.collect_intake("Giải bài tính thể tích của tích phân bội ba", [])
+    out = bht_intake.draft_lesson_with_ollama(intake, voice_mode="silent")
+    validate_lesson_contract(out)
+    assert not out.get("worked_examples")
+    assert [c["type"] for c in out["sections"][0]["visual_cues"]] == ["step", "step"]
+
+
+def test_the_five_parts_work_through_a_real_ollama_reply(tmp_path):
+    """Run the command against a stand-in Ollama server, so the HTTP reply goes through the same code
+    as on a real machine. The template must keep its line breaks or no part can be read."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    text = ("TIÊU ĐỀ: Thể tích bằng tích phân bội ba\nLỜI:\n"
+            + " ".join(["Ta chia vật thể thành những khối hộp rất nhỏ rồi cộng lại."] * 5)
+            + "\nÝ:\n- Chia nhỏ miền\n- Đặt cận\n- Tính từng lớp\n- Cộng lại")
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def _send(self, data):
+            body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            self._send({"models": [{"name": "qwen3:4b"}]})
+
+        def do_POST(self):
+            request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            # The JSON draft gets an object with no sections, as a small model often returns.
+            content = '{"title": "x"}' if request.get("format") == "json" else text
+            self._send({"message": {"content": content}})
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "tools.video.bht_prompt_to_video",
+             "--prompt", "Giải bài tính thể tích của tích phân bội ba", "--use-ollama",
+             "--ollama-url", f"http://127.0.0.1:{server.server_port}",
+             "--voice-mode", "silent", "--output", str(tmp_path / "out.mp4"),
+             "--artifacts-dir", str(tmp_path / "art")],
+            cwd=ROOT, capture_output=True, text=True, timeout=300,
+        )
+    finally:
+        server.shutdown()
+    lesson = json.loads((tmp_path / "art" / "lesson.json").read_text(encoding="utf-8"))
+    assert lesson["title"] == "Thể tích bằng tích phân bội ba", result.stderr
+    assert [s["id"] for s in lesson["sections"]] == ["hook", "khai-niem", "vi-du", "luu-y", "chot"]

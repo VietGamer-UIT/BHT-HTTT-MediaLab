@@ -10,7 +10,7 @@ import json
 import sys
 from pathlib import Path
 
-from tools.video.bht_explainer_pipeline import prepare_pipeline
+from tools.video.bht_explainer_pipeline import prepare_pipeline, validate_lesson_contract
 from tools.video.bht_script import ready_lesson
 from tools.video.bht_intake import (
     build_intake_scaffold,
@@ -74,12 +74,16 @@ def main() -> int:
                         intake, model=args.ollama_model, base_url=args.ollama_url,
                         output_profile=args.profile, voice_mode=args.voice_mode,
                     )
+                    # Check the draft the same way the pipeline will, so a broken draft falls back here
+                    # instead of stopping the whole video later.
+                    validate_lesson_contract(lesson)
                     break
                 except RuntimeError as exc:
                     # No Ollama on this machine: keep going with the offline scaffold.
                     print("Ollama không dùng được, chuyển sang khung bài offline: " + str(exc), file=sys.stderr)
                     break
                 except Exception as exc:  # the model wrote something we cannot use; try the simpler way
+                    lesson = None
                     print(f"Kịch bản Ollama chưa dùng được ({type(exc).__name__}: {exc})", file=sys.stderr)
         if lesson is None:
             lesson = build_intake_scaffold(
