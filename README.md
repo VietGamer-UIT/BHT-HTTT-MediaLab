@@ -19,7 +19,9 @@ git clone https://github.com/VietGamer-UIT/BHT-HTTT-MediaLab.git && cd BHT-HTTT-
 
 Lần sau chỉ cần bấm đúp `MediaLab.cmd`.
 
-Khi repo có bản mới, đóng cửa sổ đen của MediaLab, mở Command Prompt trong thư mục `BHT-HTTT-MediaLab`, chạy `git pull` rồi bấm đúp `MediaLab.cmd`. Gặp lỗi lạ thì cập nhật như vậy trước khi báo lỗi, vì có thể bản mới đã sửa rồi.
+Mỗi lần mở, `MediaLab.cmd` tự lấy bản mới nhất trên GitHub nếu máy có mạng và repo được clone bằng `git`. Bản clone trước ngày 15/12/2026 chưa có phần tự cập nhật này, nên cần cập nhật tay một lần: đóng cửa sổ đen của MediaLab, mở Command Prompt trong thư mục `BHT-HTTT-MediaLab`, chạy `git pull` rồi bấm đúp `MediaLab.cmd`. Ai tải repo dạng ZIP thì tải lại ZIP mới. Lỡ sửa file trong repo thì MediaLab bỏ qua bước cập nhật và chạy bản đang có; chạy `git checkout -- .` để trả các file về như cũ.
+
+Trong lúc dựng video, MediaLab giữ cho Windows không tự ngủ, nhưng gập màn hình laptop thì máy vẫn có thể ngủ. Nên cắm sạc và để máy mở khi dựng.
 
 Lần đầu, `MediaLab.cmd` tự cài mọi thứ vào ngay trong thư mục repo (`.venv` và `.tools`), không đụng tới phần mềm khác trên máy:
 
