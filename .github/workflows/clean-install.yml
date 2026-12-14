@@ -32,7 +32,9 @@ jobs:
 
       - name: Windows stays awake while a job runs
         shell: powershell
-        run: .venv\Scripts\python.exe -c "from medialab.jobs import keep_awake; assert keep_awake(True) and keep_awake(False); print('KEEP AWAKE: OK')"
+        run: |
+          .venv\Scripts\python.exe -c "from medialab.jobs import keep_awake; assert keep_awake(True) and keep_awake(False); print('KEEP AWAKE OK')"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Keep the video and logs
         if: always()
