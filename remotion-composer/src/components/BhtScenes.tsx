@@ -99,7 +99,7 @@ const Statement: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
           boxShadow: `0 0 ${30 + 14 * Math.sin(frame / 8)}px rgba(76,194,255,0.35)`, color: BHT.accent, fontWeight: 900,
         }}>!</div>
         <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 22 * L.unit }}>
-          {cut.text && <KineticText text={cut.text} size={(cut.figure ? 38 : L.vertical ? 50 : 46) * L.unit} delay={6} step={2} align={L.vertical && !cut.figure ? "center" : "left"} weight={700} />}
+          {cut.text && !(cut.figure && cut.text === cut.title) && <KineticText text={cut.text} size={(cut.figure ? 38 : L.vertical ? 50 : 46) * L.unit} delay={6} step={2} align={L.vertical && !cut.figure ? "center" : "left"} weight={700} />}
           {items.map((item, i) => {
             const s = spring({ frame: frame - 20 - i * per, fps, config: { damping: 14 } });
             return (

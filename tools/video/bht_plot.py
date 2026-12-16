@@ -276,7 +276,9 @@ def _plane_figure(equations, inequalities, ranges) -> dict[str, Any]:
         ylo, yhi = ylo - 1, yhi + 1
     pad = (yhi - ylo) * 0.08
     return {"kind": "2d", "axes": [h, v], "x": _round(xs), "xRange": [lo, hi],
-            "yRange": [round(float(ylo - pad), 3), round(float(yhi + pad), 3)], "curves": curves, "regions": regions}
+            "yRange": [round(float(ylo - pad), 3), round(float(yhi + pad), 3)], "curves": curves, "regions": regions,
+            # A region with no curve is a shape (a disc, a triangle), so both axes keep one unit.
+            "equal": bool(regions) and not curves}
 
 
 def plot_figure(line: str) -> dict[str, Any]:
