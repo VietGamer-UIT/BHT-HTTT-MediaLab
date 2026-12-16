@@ -1,0 +1,24 @@
+# Vẽ đồ thị ngay trong video
+Môn: Giải tích
+
+## Mở đầu
+Video này thử dòng Đồ thị trong kịch bản.
+
+## Đường cong
+Parabol y bằng x bình phương trừ một cắt trục hoành tại hai điểm.
+Đồ thị: y = x^2 - 1; y = 2x + 2, x từ -3 đến 3
+
+## Hai mặt cong
+Vật thể nằm giữa mặt pa-ra-bô-lô-ít ở trên và mặt nón ở dưới, trong hình trụ bán kính hai.
+Đồ thị: y = 3 + x^2 + z^2; y = căn(x^2 + z^2) - 1; x^2 + z^2 <= 4
+
+## Miền lấy tích phân
+Miền D là phần hình tròn nằm phía trên đường thẳng y bằng x.
+- Hình tròn: x^2 + y^2 <= 4
+- Nửa trên: y >= x
+Đồ thị: x^2 + y^2 <= 4; y >= x
+
+## Tóm lại
+Chỉ cần một dòng Đồ thị là có hình.
+- Đường 2D, mặt 3D, miền tô màu
+Đồ thị: y = sin(x); y = cos(x), x từ 0 đến 2pi

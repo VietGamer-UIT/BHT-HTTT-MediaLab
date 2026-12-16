@@ -281,6 +281,7 @@ interface Cut {
   caption?: string;
   // Flow scene props (type: "flow_scene")
   flowSteps?: string[];
+  figure?: any;
   kicker?: string;
   mascotPose?: "idle" | "wave" | "point" | "explain" | "think" | "surprise" | "cheer";
   mascotThen?: "idle" | "wave" | "point" | "explain" | "think" | "surprise" | "cheer";
@@ -743,7 +744,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
   }
 
   if (cut.type === "flow_scene" && cut.flowSteps && cut.flowSteps.length > 0) {
-    return maybeWrapWithBg(<FlowScene title={cut.title} kicker={cut.kicker} steps={cut.flowSteps} caption={cut.caption} />);
+    return maybeWrapWithBg(<FlowScene title={cut.title} kicker={cut.kicker} steps={cut.flowSteps} caption={cut.caption} figure={cut.figure} />);
   }
 
   // --- Chart types — use theme.chartColors as default palette ---

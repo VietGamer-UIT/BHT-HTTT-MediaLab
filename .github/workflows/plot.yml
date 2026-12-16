@@ -1,0 +1,37 @@
+# Kịch bản có dòng Đồ thị: MediaLab phải tự vẽ đường 2D, mặt 3D và miền tô màu trong video.
+name: Plot in video
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: [tools/video/bht_plot.py, tools/video/bht_script.py, tools/video/bht_lesson.py, remotion-composer/src/**, scripts/ci/plot_render_check.py, tests/fixtures/do-thi/**, .github/workflows/plot.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  plot:
+    name: Draw graphs from a script line
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MediaLab once, like MediaLab.cmd does
+        shell: cmd
+        run: scripts\windows\setup.cmd /auto
+
+      - name: Make a video from a script with graph lines and check each graph
+        shell: cmd
+        run: .venv\Scripts\python.exe scripts\ci\plot_render_check.py
+
+      - name: Keep the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plot-frames
+          path: ci-output/do-thi-*.png
+          if-no-files-found: ignore

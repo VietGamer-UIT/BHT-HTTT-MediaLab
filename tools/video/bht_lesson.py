@@ -21,6 +21,7 @@ import jsonschema
 
 from tools.video.bht_algorithms import calculate_worked_example
 from tools.video.bht_math_text import pretty_cut
+from tools.video.bht_plot import plot_figure
 from tools.video.bht_voice import brand_narration, split_sentences, synthesize_sections
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -299,6 +300,7 @@ def _cue_cut(
     description = cue["description"]
     base = {"in_seconds": start, "out_seconds": end, "reason": description}
     source_id = cue.get("source_id")
+    figure = {"plot": plot_figure(cue["plot"])} if cue.get("plot") else None
 
     if cue_type == "chart":
         chart = chart_lookup.get(str(source_id))
@@ -359,7 +361,11 @@ def _cue_cut(
         items = cue.get("items")
         if not items:
             raise ValueError(f"Flow cue ở section {section['id']} cần danh sách items.")
-        return {**base, "type": "flow_scene", "title": section["label"], "flowSteps": list(items), "caption": description}
+        return {**base, "type": "flow_scene", "title": section["label"], "flowSteps": list(items), "caption": description,
+                **({"figure": figure} if figure else {})}
+
+    if figure and cue_type == "diagram":
+        return {**base, "type": "bht_scene", "bhtKind": "figure", "title": section["label"], "figure": figure}
 
     if source_id and str(source_id) in asset_lookup:
         asset = asset_lookup[str(source_id)]
@@ -384,12 +390,16 @@ def _cue_cut(
             }
 
     if cue_type == "recap" and items:
-        return {**base, "type": "bht_scene", "bhtKind": "recap", "title": section["label"], "items": items, "subtitle": description}
+        return {**base, "type": "bht_scene", "bhtKind": "recap", "title": section["label"], "items": items, "subtitle": description,
+                **({"figure": figure} if figure else {})}
 
     kind = {"formula": "formula", "step": "statement", "recap": "statement"}.get(cue_type, "statement")
+    if figure:
+        kind = "statement"
     return {
         **base, "type": "bht_scene", "bhtKind": kind,
         "title": section["label"], "text": description, "items": items or None,
+        **({"figure": figure} if figure else {}),
     }
 
 

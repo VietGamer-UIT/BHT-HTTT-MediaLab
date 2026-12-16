@@ -1,21 +1,23 @@
 import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { BHT, BhtBoard, useBhtLayout } from "./BhtBoard";
+import { PlotFigure, PlotView } from "./PlotView";
 
 /** Steps appear one at a time, joined by a drawing connector; the current step glows. */
-export const FlowScene: React.FC<{ title?: string; steps: string[]; caption?: string; kicker?: string }> = ({ title, steps, caption, kicker }) => {
+export const FlowScene: React.FC<{ title?: string; steps: string[]; caption?: string; kicker?: string; figure?: PlotFigure | null }> = ({ title, steps, caption, kicker, figure }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
   const L = useBhtLayout();
   const n = Math.max(1, steps.length);
-  const column = L.vertical || n > 4;
+  const column = L.vertical || n > 4 || !!figure;
   const per = (durationInFrames * 0.8) / n;
   const current = Math.min(n - 1, Math.floor(frame / per));
   const aw = L.width - L.left - L.right;
-  const ah = (L.bottom - L.top) * 0.7;
-  const font = (column ? Math.min(40, (ah / n) * 0.42 / L.unit) : 34) * L.unit;
+  const ah = (L.bottom - L.top) * (figure ? (L.vertical ? 0.3 : 0.6) : 0.7);
+  const font = (column ? Math.min(figure ? 34 : 40, (ah / n) * 0.42 / L.unit) : 34) * L.unit;
   return (
     <BhtBoard kicker={kicker ?? "Từng bước"} title={title || caption}>
+      <WithFigure figure={figure} font={font}>
       <div style={{
         display: "flex", flexDirection: column ? "column" : "row", alignItems: column ? "stretch" : "center",
         justifyContent: "center", gap: (column ? 14 : 0) * L.unit, width: column ? Math.min(aw, 900 * L.unit) : aw, margin: "0 auto",
@@ -53,6 +55,19 @@ export const FlowScene: React.FC<{ title?: string; steps: string[]; caption?: st
           );
         })}
       </div>
+      </WithFigure>
     </BhtBoard>
+  );
+};
+
+/** Puts the list above the figure in 9:16 and beside it in 16:9; without a figure it changes nothing. */
+export const WithFigure: React.FC<{ figure?: PlotFigure | null; font: number; children: React.ReactNode }> = ({ figure, font, children }) => {
+  const L = useBhtLayout();
+  if (!figure) return <>{children}</>;
+  return (
+    <div style={{ height: "100%", display: "flex", flexDirection: L.vertical ? "column" : "row", gap: 20 * L.unit, alignItems: "stretch" }}>
+      <div style={{ flex: "none", width: L.vertical ? "100%" : "44%", display: "flex", flexDirection: "column", justifyContent: "center" }}>{children}</div>
+      <PlotView figure={figure} fontSize={font * 0.72} />
+    </div>
   );
 };

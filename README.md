@@ -67,8 +67,21 @@ Bấm **Chèn kịch bản mẫu** trên thẻ Video giải bài để xem mẫu
 - Mỗi phần bắt đầu bằng `## Tên phần`. Các dòng thường bên dưới là lời đọc.
 - Dòng bắt đầu bằng `- ` là ý hiện trên màn hình, tối đa 8 ý mỗi phần.
 - Dòng `Hình: so-do.png` cho phần đó hiện ảnh của bạn. Nhớ đính kèm file ảnh cùng tên.
+- Dòng `Đồ thị: ...` cho MediaLab tự vẽ hình ngay trên máy, xem mục dưới.
 
 Phần đầu hiện thành màn tiêu đề, phần cuối có ý thì thành phần tóm tắt. Bạn cũng có thể lưu kịch bản ra file `.txt` rồi đính kèm thay vì dán. Ai quen JSON thì đính kèm file `.lesson.json` theo `schemas/artifacts/bht-lesson.schema.json`, xem mẫu trong `examples/lessons/`.
+
+#### Dòng Đồ thị
+
+Bài Toán toàn công thức thì khó hình dung. Thêm một dòng `Đồ thị:` vào phần nào, MediaLab vẽ hình vào giữa màn hình của phần đó, không cần vẽ tay hay chụp ảnh. Công thức gõ như dòng ý: `x^2`, `căn(...)`, `<=`, `pi`, các hàm `sin`, `cos`, `tan`, `exp`, `ln`. Nhiều thứ trên cùng một hình thì cách nhau bằng dấu chấm phẩy.
+
+| Muốn vẽ | Viết | Ra |
+| --- | --- | --- |
+| Đường cong | `Đồ thị: y = x^2 - 1; y = 2x + 2, x từ -3 đến 3` | Hai đường trên mặt phẳng, vẽ dần ra |
+| Miền phẳng | `Đồ thị: x^2 + y^2 <= 4; y >= x` | Phần thỏa mọi bất đẳng thức được tô màu |
+| Mặt cong 3D | `Đồ thị: y = 3 + x^2 + z^2; y = căn(x^2 + z^2) - 1; x^2 + z^2 <= 4` | Các mặt dạng lưới, xoay chậm, chỉ vẽ trên miền đã cho |
+
+Biểu thức có hai biến bên phải dấu bằng thì là mặt 3D, một biến thì là đường cong. Không ghi khoảng thì trục chạy từ -3 đến 3. Phần chỉ có lời đọc và dòng Đồ thị thì hình chiếm cả khung; phần có thêm ý thì ý nằm trên, hình nằm dưới. Mỗi phần một dòng Đồ thị. Dòng viết sai thì MediaLab báo ngay tên phần, trước khi dựng.
 
 Bài đã chạy xong có nút **Tải kịch bản**. File `.lesson.json` này gửi cho bạn khác, bạn đó đính kèm vào thẻ Video giải bài là dựng ra đúng video ấy, không cần AI. Máy nào soạn bài không ổn thì nhờ máy khác soạn rồi gửi kịch bản qua.
 
