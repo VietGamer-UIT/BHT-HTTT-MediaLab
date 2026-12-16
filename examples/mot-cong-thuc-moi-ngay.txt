@@ -1,0 +1,27 @@
+# Tích phân kép là thể tích
+Môn: Một công thức mỗi ngày
+
+## Hook
+Hook: Tích phân kép thật ra chỉ là đổ nước vào khuôn?
+Tích phân kép, nghe thì sợ, nhưng thật ra nó giống đổ nước vào một cái khuôn.
+Hôm nay mình xem đúng một công thức thôi.
+
+## Công thức
+Cho mặt cong z bằng f của x, y, nằm phía trên miền D.
+Tích phân kép của f trên D chính là thể tích khối nằm dưới mặt cong và trên miền D.
+- V = ∬ f(x, y) dA, lấy trên miền D
+Đồ thị: z = 4 - x^2 - y^2; x^2 + y^2 <= 4
+
+## Ví dụ
+Lấy mặt z bằng bốn trừ x bình phương trừ y bình phương, trên hình tròn bán kính hai.
+Đổi sang tọa độ cực, mình tích phân bốn trừ r bình phương, nhân r, với r từ không đến hai.
+Được bốn, nhân thêm hai pi cho cả vòng tròn, ra thể tích tám pi.
+- Miền D: x^2 + y^2 <= 4
+- V = 2π · ∫₀² (4 - r^2) r dr
+- V = 8π
+Đồ thị: x^2 + y^2 <= 4
+
+## Chốt
+Lần sau thấy tích phân kép, cứ nghĩ tới thể tích dưới mặt cong.
+Mai mình gặp lại với một công thức khác nhé.
+- ∬ f dA là thể tích dưới mặt z = f(x, y)

@@ -61,13 +61,14 @@ MediaLab đọc được PDF (cả PDF chụp/quét), Word (`.docx`, `.doc`), Po
 
 Câu hỏi ngắn thì máy phải tự soạn bài, nên kết quả tùy vào máy và mô hình. Muốn chắc ăn, bạn tự viết kịch bản rồi dán vào ô đề bài. MediaLab dựng thẳng ra video, không qua bước AI soạn bài, có Ollama hay không cũng được.
 
-Bấm **Chèn kịch bản mẫu** trên thẻ Video giải bài để xem mẫu, hoặc mở `examples/kich-ban-mau.txt`. Quy ước rất ít:
+Bấm **Chèn kịch bản mẫu** trên thẻ Video giải bài để xem mẫu, hoặc mở `examples/kich-ban-mau.txt`. Nút **Mẫu Một công thức mỗi ngày** chèn một video ngắn chừng một phút cho chuỗi Toán: mở bằng hook, một công thức có đồ thị 3D, một ví dụ, một câu chốt (`examples/mot-cong-thuc-moi-ngay.txt`). Quy ước rất ít:
 
 - Dòng đầu `# Tên video`. Dòng `Môn: Hệ điều hành` ngay dưới là tùy chọn.
 - Mỗi phần bắt đầu bằng `## Tên phần`. Các dòng thường bên dưới là lời đọc.
 - Dòng bắt đầu bằng `- ` là ý hiện trên màn hình, tối đa 8 ý mỗi phần.
 - Dòng `Hình: so-do.png` cho phần đó hiện ảnh của bạn. Nhớ đính kèm file ảnh cùng tên.
 - Dòng `Đồ thị: ...` cho MediaLab tự vẽ hình ngay trên máy, xem mục dưới.
+- Dòng `Hook: Tích phân kép thật ra chỉ là đổ nước vào khuôn?` ở phần đầu cho cảnh mở đầu hiện to câu đó, tên video thu nhỏ bên dưới. Hook chỉ hiện chữ, lời đọc vẫn là các dòng thường; phần đầu không có lời đọc thì MediaLab đọc luôn câu hook.
 
 Phần đầu hiện thành màn tiêu đề, phần cuối có ý thì thành phần tóm tắt. Bạn cũng có thể lưu kịch bản ra file `.txt` rồi đính kèm thay vì dán. Ai quen JSON thì đính kèm file `.lesson.json` theo `schemas/artifacts/bht-lesson.schema.json`, xem mẫu trong `examples/lessons/`.
 

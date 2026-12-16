@@ -381,6 +381,12 @@
                   "minLength": 3,
                   "maxLength": 300,
                   "description": "Một dòng 'Đồ thị:' trong kịch bản; MediaLab tự vẽ đường 2D, mặt 3D hoặc miền tô màu."
+                },
+                "hook": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 120,
+                  "description": "Câu mở đầu hiện to ở cảnh đầu tiên, tên video thu nhỏ bên dưới."
                 }
               }
             }

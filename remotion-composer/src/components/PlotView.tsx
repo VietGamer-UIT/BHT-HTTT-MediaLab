@@ -9,7 +9,7 @@ export type PlotFigure = {
   plot?: Plot2D | Plot3D;
 };
 type Plot2D = {
-  kind: "2d"; axes: [string, string]; x: (number | null)[]; xRange: [number, number]; yRange: [number, number];
+  kind: "2d"; equal?: boolean; axes: [string, string]; x: (number | null)[]; xRange: [number, number]; yRange: [number, number];
   curves: { label: string; color: string; y: (number | null)[] }[];
   regions: { label: string; color: string; runs: [number, number, number, number][]; edge?: [number, number][] }[];
 };
@@ -52,8 +52,16 @@ const Plane: React.FC<{ plot: Plot2D }> = ({ plot }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const W = 1000, H = 720, ml = 70, mr = 30, mt = 24, mb = 56;
-  const [x0, x1] = plot.xRange;
-  const [y0, y1] = plot.yRange;
+  let [x0, x1] = plot.xRange;
+  let [y0, y1] = plot.yRange;
+  if (plot.equal) {
+    // Same unit on both axes, so a circle stays round: widen whichever range is too short for the box.
+    const pw = W - ml - mr, ph = H - mt - mb;
+    const unit = Math.min(pw / (x1 - x0), ph / (y1 - y0));
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    [x0, x1] = [cx - pw / unit / 2, cx + pw / unit / 2];
+    [y0, y1] = [cy - ph / unit / 2, cy + ph / unit / 2];
+  }
   const px = (x: number) => ml + ((x - x0) / (x1 - x0)) * (W - ml - mr);
   const py = (y: number) => H - mb - ((y - y0) / (y1 - y0)) * (H - mt - mb);
   const xs = niceStep(x1 - x0), ys = niceStep(y1 - y0);

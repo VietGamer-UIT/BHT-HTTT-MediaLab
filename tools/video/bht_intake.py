@@ -19,6 +19,7 @@ from xml.etree import ElementTree as ET
 import jsonschema
 
 from lecture.ingest import extract_script_text
+from tools.video.bht_plot import PlotError, plot_figure
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "schemas" / "artifacts" / "bht-lesson.schema.json"
@@ -590,6 +591,8 @@ def _fit_schema(lesson: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any
     raise ValueError("Kịch bản của mô hình sai khuôn quá nhiều chỗ.")
 
 
+GRAPH_SECTIONS = {"khai-niem", "vi-du"}
+
 GUIDED_SECTIONS = (
     ("hook", "Câu hỏi", "title",
      "Mở đầu bằng một tình huống đời thường làm bạn sinh viên tò mò, rồi nêu lại câu hỏi. 3 đến 4 câu.", 0),
@@ -612,6 +615,9 @@ def _parse_guided(text: str) -> tuple[str, str, list[str]]:
         if head.startswith("TIÊU ĐỀ:"):
             title = line.split(":", 1)[1].strip().strip('"')
             continue
+        if head.startswith(("HOOK:", "ĐỒ THỊ:")):
+            # Read separately by _guided_extra; never part of the spoken text.
+            continue
         if head.startswith("LỜI:"):
             part, line = "speech", line.split(":", 1)[1].strip()
         elif head.startswith("Ý:") or head.startswith("Ý CHÍNH:"):
@@ -625,6 +631,20 @@ def _parse_guided(text: str) -> tuple[str, str, list[str]]:
         else:
             speech.append(clean)
     return title[:100], " ".join(speech), items
+
+
+def _guided_extra(text: str) -> tuple[str, str]:
+    """The hook line and the graph line of a guided answer, each empty when the model left it out."""
+    hook = plot = ""
+    for raw in text.splitlines():
+        line = re.sub(r"^[*_#\s]+", "", raw.strip()).replace("**", "").strip()
+        head = line.upper()
+        value = line.split(":", 1)[1].strip().strip('"`') if ":" in line else ""
+        if head.startswith("HOOK:"):
+            hook = value
+        elif head.startswith("ĐỒ THỊ:") and value and not value.startswith("<"):
+            plot = value
+    return (hook if 3 <= len(hook) <= 120 else ""), plot
 
 
 def draft_lesson_guided(intake: dict[str, Any], *, model: str = "qwen3:4b",
@@ -641,9 +661,13 @@ def draft_lesson_guided(intake: dict[str, Any], *, model: str = "qwen3:4b",
     context = "\n".join(str(row.get("text") or "") for row in intake["excerpts"])[:3000]
     sections, title, before = [], "", ""
     for section_id, label, cue_type, ask, want_items in GUIDED_SECTIONS:
-        form = ("TIÊU ĐỀ: <tên video dưới 10 chữ>\n" if section_id == "hook" else "") + "LỜI:\n<lời thoại>"
+        form = ("TIÊU ĐỀ: <tên video dưới 10 chữ>\nHOOK: <một câu hỏi gây tò mò dưới 12 chữ, hiện to trên màn hình>\n"
+                if section_id == "hook" else "") + "LỜI:\n<lời thoại>"
         if want_items:
             form += "\nÝ:\n" + "\n".join("- <ý ngắn dưới 8 chữ>" for _ in range(want_items))
+        if section_id in GRAPH_SECTIONS:
+            form += ("\nĐỒ THỊ: <chỉ khi bài có hàm số hoặc miền, ví dụ y = x^2 - 1, x từ -3 đến 3 "
+                     "hoặc x^2 + y^2 <= 4; không có thì bỏ hẳn dòng này>")
         prompt = (
             "/no_think\nBạn viết lời cho video ngắn của Ban Học tập Khoa Hệ thống Thông tin, UIT, "
             "giảng cho sinh viên năm nhất như anh chị khóa trên. Câu hỏi của bạn ấy: " + (question or "xem tài liệu")
@@ -659,8 +683,17 @@ def draft_lesson_guided(intake: dict[str, Any], *, model: str = "qwen3:4b",
         if len(speech.split()) < 8:
             raise ValueError("Mô hình không viết được phần " + label + ". Mô hình trả: " + raw[:300])
         title = title or new_title
+        hook, plot = _guided_extra(raw)
         cue: dict[str, Any] = {"type": cue_type, "description": label + ": " + (items[0] if items else speech[:80]),
                                "source_refs": [source_id]}
+        if hook and section_id == "hook":
+            cue["hook"] = hook
+        if plot and section_id in GRAPH_SECTIONS:
+            try:
+                plot_figure(plot)
+                cue["plot"] = plot
+            except PlotError:
+                pass  # A graph the model wrote wrong is dropped; the scene still works without it.
         if items and cue_type != "title":
             cue["items"] = items[:8]
         elif cue_type in {"flow", "recap"}:

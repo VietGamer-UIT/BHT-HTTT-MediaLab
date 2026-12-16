@@ -19,7 +19,7 @@ from lib.branding import load_brand  # noqa: E402
 from tools.video.bht_script import ready_lesson  # noqa: E402
 
 SCRIPT = ROOT / "tests" / "fixtures" / "do-thi" / "do-thi.txt"
-OUT = ROOT / "ci-output" / "do-thi"
+KINDS = "2d,2d,2d,3d"
 
 
 def intro_offset(edit_decisions: dict, vertical: bool) -> float:
@@ -56,18 +56,29 @@ def ink_share(frame: Path, width: int, height: int) -> float:
     return hits / max(1, total)
 
 
+def show(frame: Path) -> None:
+    small = frame.with_suffix(".jpg")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(frame), "-vf", "scale=360:-2", "-q:v", "7",
+                    str(small)], check=True)
+    print(f"FRAME {frame.name} {base64.b64encode(small.read_bytes()).decode()}")
+
+
 def main() -> int:
+    script = Path(sys.argv[1]) if len(sys.argv) > 1 else SCRIPT
+    want = sorted((sys.argv[2] if len(sys.argv) > 2 else KINDS).split(","))
+    name = script.stem
+    OUT = ROOT / "ci-output" / name
     OUT.mkdir(parents=True, exist_ok=True)
-    lesson = ready_lesson("", [str(SCRIPT)], OUT, output_profile="vertical_9_16", voice_mode="silent")
+    lesson = ready_lesson("", [str(script)], OUT, output_profile="vertical_9_16", voice_mode="silent")
     lesson["script_review"] = {"status": "approved"}
     lesson_path = OUT / "lesson.json"
     lesson_path.write_text(json.dumps(lesson, ensure_ascii=False), encoding="utf-8")
-    video = OUT / "do-thi.mp4"
+    video = OUT / f"{name}.mp4"
     prepared = prepare_pipeline(lesson_path, video, OUT, render_runtime="remotion")
     cuts = [c for c in prepared["payload"]["edit_decisions"]["cuts"] if c.get("figure")]
     kinds = [c["figure"]["plot"]["kind"] for c in cuts]
     print("Cảnh có đồ thị:", ", ".join(f"{c['id']} ({k})" for c, k in zip(cuts, kinds)))
-    if sorted(kinds) != ["2d", "2d", "2d", "3d"]:
+    if sorted(kinds) != want:
         print("THIẾU cảnh đồ thị trong dữ liệu dựng")
         return 1
     render_prepared(prepared)
@@ -78,9 +89,16 @@ def main() -> int:
     offset = intro_offset(prepared["payload"]["edit_decisions"], height > width)
     print(f"Bài bắt đầu ở giây {offset:.2f} của video (sau intro).")
     failed = 0
+    opening = prepared["payload"]["edit_decisions"]["cuts"][0]
+    if opening.get("hook"):
+        print(f"Cảnh mở đầu là hook: {opening['title']} / {opening.get('subtitle')}")
+        frame = ROOT / "ci-output" / f"{name}-0.png"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{offset + 0.75 * opening['out_seconds']:.2f}",
+                        "-i", str(video), "-frames:v", "1", str(frame)], check=True)
+        show(frame)
     for index, cut in enumerate(cuts, start=1):
         at = offset + cut["in_seconds"] + 0.8 * (cut["out_seconds"] - cut["in_seconds"])
-        frame = ROOT / "ci-output" / f"do-thi-{index}.png"
+        frame = ROOT / "ci-output" / f"{name}-{index}.png"
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{at:.2f}", "-i", str(video), "-frames:v", "1",
                         str(frame)], check=True)
         share = ink_share(frame, width, height)
@@ -88,10 +106,7 @@ def main() -> int:
         failed += not ok
         print(f"{'CÓ HÌNH' if ok else 'TRỐNG  '} {cut['id']} ({cut['figure']['plot']['kind']}): "
               f"{share * 100:.2f}% điểm ảnh mang màu nét vẽ")
-        small = frame.with_suffix(".jpg")
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(frame), "-vf", "scale=360:-2", "-q:v", "7",
-                        str(small)], check=True)
-        print(f"FRAME {frame.name} {base64.b64encode(small.read_bytes()).decode()}")
+        show(frame)
     return 1 if failed else 0
 
 

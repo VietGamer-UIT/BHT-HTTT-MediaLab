@@ -50,7 +50,7 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
         if not line:
             continue
         if line.startswith("## "):
-            current = {"label": line[3:].strip()[:60], "speech": [], "items": [], "image": None, "plot": None}
+            current = {"label": line[3:].strip()[:60], "speech": [], "items": [], "image": None, "plot": None, "hook": None}
             sections.append(current)
         elif line.startswith("# ") and not title:
             title = line[2:].strip()
@@ -69,6 +69,13 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
             except PlotError as error:
                 raise ValueError(f"Phần \"{current['label']}\", dòng Đồ thị: {error}") from error
             current["plot"] = formula
+        elif line.casefold().startswith("hook:"):
+            if len(sections) > 1:
+                raise ValueError(f"Dòng Hook nằm ở phần \"{current['label']}\". Hook chỉ dùng ở phần đầu tiên.")
+            hook = line.split(":", 1)[1].strip()
+            if not 3 <= len(hook) <= 120:
+                raise ValueError("Dòng Hook cần từ 3 đến 120 ký tự, một câu ngắn là đẹp nhất.")
+            current["hook"] = hook
         elif line.casefold().startswith("hình:"):
             name = Path(line.split(":", 1)[1].strip()).name
             if name.casefold() not in images:
@@ -78,6 +85,9 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
             current["speech"].append(line)
     if len(title) < 3:
         raise ValueError("Dòng đầu kịch bản phải là tên video, bắt đầu bằng '# '.")
+    for part in sections:
+        if part["hook"] and not part["speech"]:
+            part["speech"].append(part["hook"])
     sections = [s for s in sections if s["speech"]]
     if not sections:
         raise ValueError("Kịch bản cần ít nhất một phần '## ' có lời đọc.")
@@ -95,6 +105,8 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
         elif index == 0 and not part["plot"]:
             # The opening card shows the video's own name in large type, not the part's label.
             cue = {"type": "title", "description": part["label"]}
+            if part["hook"]:
+                cue["hook"] = part["hook"]
             part["label"] = title[:60]
         elif last and part["items"]:
             cue = {"type": "recap", "description": part["label"]}

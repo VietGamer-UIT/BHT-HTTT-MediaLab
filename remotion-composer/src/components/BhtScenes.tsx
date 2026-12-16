@@ -7,6 +7,7 @@ import { PlotFigure, PlotView } from "./PlotView";
 export type BhtSceneCut = {
   bhtKind: "hero" | "statement" | "formula" | "recap" | "stat" | "bars" | "figure";
   figure?: PlotFigure | null;
+  hook?: boolean;
   kicker?: string; title?: string; subtitle?: string | null; text?: string;
   items?: string[] | null; value?: string; unit?: string | null; opening?: boolean;
   bars?: { label: string; value: number }[]; highlight?: "min" | "max" | null;
@@ -67,7 +68,7 @@ const Hero: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
             transform: `scale(${interpolate(ring, [0, 1], [0.7, 1])})`, textAlign: "center",
           }}>{cut.kicker}</div>
         )}
-        <KineticText text={cut.title ?? ""} size={(L.vertical ? 84 : (cut.opening ? 84 : 76)) * L.unit} delay={6} />
+        <KineticText text={cut.title ?? ""} size={(cut.hook ? (words <= 7 ? 84 : words <= 12 ? 70 : 58) : L.vertical ? 84 : (cut.opening ? 84 : 76)) * L.unit} delay={6} />
         {cut.subtitle && (
           <div style={{
             opacity: sub, transform: `translateY(${interpolate(sub, [0, 1], [20, 0])}px)`,
@@ -98,7 +99,7 @@ const Statement: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
           boxShadow: `0 0 ${30 + 14 * Math.sin(frame / 8)}px rgba(76,194,255,0.35)`, color: BHT.accent, fontWeight: 900,
         }}>!</div>
         <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 22 * L.unit }}>
-          {cut.text && <KineticText text={cut.text} size={(cut.figure ? 38 : L.vertical ? 50 : 46) * L.unit} delay={6} step={2} align={L.vertical && !cut.figure ? "center" : "left"} weight={700} />}
+          {cut.text && !(cut.figure && cut.text === cut.title) && <KineticText text={cut.text} size={(cut.figure ? 38 : L.vertical ? 50 : 46) * L.unit} delay={6} step={2} align={L.vertical && !cut.figure ? "center" : "left"} weight={700} />}
           {items.map((item, i) => {
             const s = spring({ frame: frame - 20 - i * per, fps, config: { damping: 14 } });
             return (
