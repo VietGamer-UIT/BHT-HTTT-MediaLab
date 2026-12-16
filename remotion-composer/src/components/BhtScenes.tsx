@@ -7,6 +7,7 @@ import { PlotFigure, PlotView } from "./PlotView";
 export type BhtSceneCut = {
   bhtKind: "hero" | "statement" | "formula" | "recap" | "stat" | "bars" | "figure";
   figure?: PlotFigure | null;
+  hook?: boolean;
   kicker?: string; title?: string; subtitle?: string | null; text?: string;
   items?: string[] | null; value?: string; unit?: string | null; opening?: boolean;
   bars?: { label: string; value: number }[]; highlight?: "min" | "max" | null;
@@ -67,7 +68,7 @@ const Hero: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
             transform: `scale(${interpolate(ring, [0, 1], [0.7, 1])})`, textAlign: "center",
           }}>{cut.kicker}</div>
         )}
-        <KineticText text={cut.title ?? ""} size={(L.vertical ? 84 : (cut.opening ? 84 : 76)) * L.unit} delay={6} />
+        <KineticText text={cut.title ?? ""} size={(cut.hook ? (words <= 7 ? 84 : words <= 12 ? 70 : 58) : L.vertical ? 84 : (cut.opening ? 84 : 76)) * L.unit} delay={6} />
         {cut.subtitle && (
           <div style={{
             opacity: sub, transform: `translateY(${interpolate(sub, [0, 1], [20, 0])}px)`,

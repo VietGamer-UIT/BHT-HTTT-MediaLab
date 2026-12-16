@@ -364,7 +364,7 @@ def _cue_cut(
         return {**base, "type": "flow_scene", "title": section["label"], "flowSteps": list(items), "caption": description,
                 **({"figure": figure} if figure else {})}
 
-    if figure and cue_type == "diagram":
+    if figure and cue_type == "diagram" and not cue.get("items"):
         return {**base, "type": "bht_scene", "bhtKind": "figure", "title": section["label"], "figure": figure}
 
     if source_id and str(source_id) in asset_lookup:
@@ -373,6 +373,10 @@ def _cue_cut(
 
     items = [str(item) for item in cue.get("items") or []]
     if cue_type == "title":
+        if cue.get("hook"):
+            # The hook is what stops the scroll, so it gets the big type; the video's name sits under it.
+            return {**base, "type": "bht_scene", "bhtKind": "hero", "hook": True,
+                    "title": cue["hook"], "subtitle": section.get("label") or description}
         return {
             **base, "type": "bht_scene", "bhtKind": "hero",
             "title": section.get("label") or description,
@@ -589,6 +593,8 @@ def build_render_inputs(
                 cut["mascotThen"] = then
             if section_index == 0 and cue_index == 0 and cut.get("type") == "bht_scene" and cut.get("bhtKind") == "hero":
                 cut["opening"] = True
+                if cut.get("hook"):
+                    cut["subtitle"] = str(lesson.get("title") or cut.get("subtitle") or "")[:120]
             cuts.append(pretty_cut(cut))
 
     scene_plan = [
