@@ -1,9 +1,12 @@
 import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { BHT, BhtBoard, BhtBackdrop, useBhtLayout, useSceneMotion } from "./BhtBoard";
+import { WithFigure } from "./FlowScene";
+import { PlotFigure, PlotView } from "./PlotView";
 
 export type BhtSceneCut = {
-  bhtKind: "hero" | "statement" | "formula" | "recap" | "stat" | "bars";
+  bhtKind: "hero" | "statement" | "formula" | "recap" | "stat" | "bars" | "figure";
+  figure?: PlotFigure | null;
   kicker?: string; title?: string; subtitle?: string | null; text?: string;
   items?: string[] | null; value?: string; unit?: string | null; opening?: boolean;
   bars?: { label: string; value: number }[]; highlight?: "min" | "max" | null;
@@ -86,27 +89,29 @@ const Statement: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
   const icon = spring({ frame: frame - 2, fps, config: { damping: 10 } });
   return (
     <BhtBoard kicker={cut.kicker} title={cut.title}>
-      <div style={{ display: "flex", flexDirection: L.vertical ? "column" : "row", alignItems: "center", gap: 40 * L.unit }}>
+      <WithFigure figure={cut.figure} font={36 * L.unit}>
+      <div style={{ display: "flex", flexDirection: L.vertical && !cut.figure ? "column" : "row", alignItems: "center", gap: (cut.figure ? 24 : 40) * L.unit }}>
         <div style={{
-          flex: "none", width: 130 * L.unit, height: 130 * L.unit, borderRadius: 34 * L.unit, background: BHT.surface,
+          flex: "none", width: (cut.figure ? 90 : 130) * L.unit, height: (cut.figure ? 90 : 130) * L.unit, borderRadius: 34 * L.unit, background: BHT.surface,
           border: `3px solid ${BHT.primary}`, display: "flex", alignItems: "center", justifyContent: "center",
           fontSize: 70 * L.unit, transform: `scale(${icon}) rotate(${interpolate(icon, [0, 1], [-30, 0])}deg)`,
           boxShadow: `0 0 ${30 + 14 * Math.sin(frame / 8)}px rgba(76,194,255,0.35)`, color: BHT.accent, fontWeight: 900,
         }}>!</div>
         <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 22 * L.unit }}>
-          {cut.text && <KineticText text={cut.text} size={(L.vertical ? 50 : 46) * L.unit} delay={6} step={2} align={L.vertical ? "center" : "left"} weight={700} />}
+          {cut.text && <KineticText text={cut.text} size={(cut.figure ? 38 : L.vertical ? 50 : 46) * L.unit} delay={6} step={2} align={L.vertical && !cut.figure ? "center" : "left"} weight={700} />}
           {items.map((item, i) => {
             const s = spring({ frame: frame - 20 - i * per, fps, config: { damping: 14 } });
             return (
               <div key={i} style={{
                 opacity: s, transform: `translateX(${interpolate(s, [0, 1], [-40, 0])}px)`,
-                display: "flex", gap: 16 * L.unit, alignItems: "center", fontSize: 36 * L.unit, fontWeight: 700,
-                background: BHT.surface, borderRadius: 18, padding: `${14 * L.unit}px ${22 * L.unit}px`, borderLeft: `6px solid ${BHT.accent}`,
+                display: "flex", gap: 16 * L.unit, alignItems: "center", fontSize: (cut.figure ? 30 : 36) * L.unit, fontWeight: 700,
+                background: BHT.surface, borderRadius: 18, padding: `${(cut.figure ? 8 : 14) * L.unit}px ${22 * L.unit}px`, borderLeft: `6px solid ${BHT.accent}`,
               }}><span style={{ color: BHT.accent }}>{i + 1}</span>{item}</div>
             );
           })}
         </div>
       </div>
+      </WithFigure>
     </BhtBoard>
   );
 };
@@ -147,24 +152,26 @@ const Recap: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
   const per = (durationInFrames * 0.75) / Math.max(1, items.length);
   return (
     <BhtBoard kicker={cut.kicker} title={cut.title}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 20 * L.unit }}>
+      <WithFigure figure={cut.figure} font={36 * L.unit}>
+      <div style={{ display: "flex", flexDirection: "column", gap: (cut.figure ? 10 : 20) * L.unit }}>
         {items.map((item, i) => {
           const s = spring({ frame: frame - 8 - i * per, fps, config: { damping: 14 } });
           const tick = spring({ frame: frame - 20 - i * per, fps, config: { damping: 8 } });
           return (
             <div key={i} style={{
               opacity: s, transform: `translateY(${interpolate(s, [0, 1], [30, 0])}px)`, display: "flex", alignItems: "center", gap: 22 * L.unit,
-              background: BHT.surface, borderRadius: 20, padding: `${18 * L.unit}px ${24 * L.unit}px`, border: `2px solid ${BHT.line}`,
+              background: BHT.surface, borderRadius: 20, padding: `${(cut.figure ? 10 : 18) * L.unit}px ${24 * L.unit}px`, border: `2px solid ${BHT.line}`,
             }}>
               <div style={{
                 flex: "none", width: 54 * L.unit, height: 54 * L.unit, borderRadius: "50%", background: BHT.good, color: BHT.bg,
                 display: "flex", alignItems: "center", justifyContent: "center", fontSize: 34 * L.unit, fontWeight: 900, transform: `scale(${tick})`,
               }}>✓</div>
-              <div style={{ fontSize: (L.vertical ? 40 : 36) * L.unit, fontWeight: 700 }}>{item}</div>
+              <div style={{ fontSize: (cut.figure ? 30 : L.vertical ? 40 : 36) * L.unit, fontWeight: 700 }}>{item}</div>
             </div>
           );
         })}
       </div>
+      </WithFigure>
     </BhtBoard>
   );
 };
@@ -228,6 +235,18 @@ const Bars: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
   );
 };
 
+/** A card that is mostly the figure: a graph the video draws, or the user's picture, under the title. */
+const FigureCard: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
+  const L = useBhtLayout();
+  return (
+    <BhtBoard kicker={cut.kicker} title={cut.title}>
+      <div style={{ height: "100%", display: "flex" }}>
+        {cut.figure && <PlotView figure={cut.figure} fontSize={28 * L.unit} />}
+      </div>
+    </BhtBoard>
+  );
+};
+
 export const BhtScene: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
   switch (cut.bhtKind) {
     case "hero": return <Hero cut={cut} />;
@@ -235,6 +254,7 @@ export const BhtScene: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
     case "recap": return <Recap cut={cut} />;
     case "stat": return <Stat cut={cut} />;
     case "bars": return <Bars cut={cut} />;
+    case "figure": return <FigureCard cut={cut} />;
     default: return <Statement cut={cut} />;
   }
 };

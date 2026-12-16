@@ -17,6 +17,8 @@ from typing import Any
 
 import jsonschema
 
+from tools.video.bht_plot import PlotError, plot_figure
+
 SCHEMA = Path(__file__).resolve().parents[2] / "schemas" / "artifacts" / "bht-lesson.schema.json"
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 
@@ -35,6 +37,9 @@ def _slug(text: str, used: set[str]) -> str:
     return slug
 
 
+PLOT_KEYS = {"đồ thị", "do thi", "plot"}
+
+
 def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict[str, Any], list[Path]]:
     """Read the plain-text script. Returns the lesson and the image files it uses."""
     images = images or {}
@@ -45,7 +50,7 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
         if not line:
             continue
         if line.startswith("## "):
-            current = {"label": line[3:].strip()[:60], "speech": [], "items": [], "image": None}
+            current = {"label": line[3:].strip()[:60], "speech": [], "items": [], "image": None, "plot": None}
             sections.append(current)
         elif line.startswith("# ") and not title:
             title = line[2:].strip()
@@ -54,6 +59,16 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
                 kicker = line.split(":", 1)[1].strip()[:60]
         elif line.startswith(("- ", "* ", "• ")):
             current["items"].append(line[2:].strip()[:80])
+        elif ":" in line and line.split(":", 1)[0].strip().casefold() in PLOT_KEYS:
+            formula = line.split(":", 1)[1].strip()
+            if current["plot"]:
+                raise ValueError(f"Phần \"{current['label']}\" có hai dòng Đồ thị. Mỗi phần vẽ một hình; "
+                                 "muốn nhiều đường thì ghi chung một dòng, cách nhau bằng dấu chấm phẩy.")
+            try:
+                plot_figure(formula)
+            except PlotError as error:
+                raise ValueError(f"Phần \"{current['label']}\", dòng Đồ thị: {error}") from error
+            current["plot"] = formula
         elif line.casefold().startswith("hình:"):
             name = Path(line.split(":", 1)[1].strip()).name
             if name.casefold() not in images:
@@ -75,7 +90,9 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
             if part["image"] not in needed:
                 needed.append(part["image"])
                 assets.append({"path": part["image"].name, "purpose": part["label"], "permission": "user_owned"})
-        elif index == 0:
+        elif part["plot"] and not part["items"]:
+            cue = {"type": "diagram", "description": part["label"]}
+        elif index == 0 and not part["plot"]:
             # The opening card shows the video's own name in large type, not the part's label.
             cue = {"type": "title", "description": part["label"]}
             part["label"] = title[:60]
@@ -87,6 +104,8 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
             cue = {"type": "step", "description": part["label"]}
         if part["items"] and cue["type"] not in {"title", "diagram"}:
             cue["items"] = part["items"][:8]
+        if part["plot"] and part["image"] is None:
+            cue["plot"] = part["plot"]
         out.append({"id": _slug(part["label"], used), "label": part["label"], "narration": speech,
                     "estimated_duration_seconds": min(120, max(3, round(len(speech.split()) / 2.6, 1))),
                     "visual_cues": [cue]})
