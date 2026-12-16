@@ -15,15 +15,33 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from tools.video.bht_explainer_pipeline import prepare_pipeline, render_prepared  # noqa: E402
+from lib.branding import load_brand  # noqa: E402
 from tools.video.bht_script import ready_lesson  # noqa: E402
 
 SCRIPT = ROOT / "tests" / "fixtures" / "do-thi" / "do-thi.txt"
 OUT = ROOT / "ci-output" / "do-thi"
-INK = ((0x4C, 0xC2, 0xFF), (0xFF, 0xB8, 0x4D), (0x4A, 0xDE, 0x9B))
+
+
+def intro_offset(edit_decisions: dict, vertical: bool) -> float:
+    """Where the lesson starts in the final video: after the brand intro, less the cross-fade."""
+    brand = load_brand(edit_decisions)
+    intro = (brand or {}).get("intro") or {}
+    if not intro.get("enabled"):
+        return 0.0
+    seconds = float(intro.get("seconds") or 0.0)
+    clip = intro.get("video_vertical" if vertical else "video") or intro.get("video")
+    path = Path(brand["profile_path"]).parent / clip if clip else None
+    if path and path.is_file():
+        seconds = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                        str(path)], check=True, capture_output=True, text=True).stdout.strip())
+    return seconds - float(brand.get("transition_seconds", 0.5))
 
 
 def ink_share(frame: Path, width: int, height: int) -> float:
-    """Share of pixels in the middle band (where the board sits) that carry a curve colour."""
+    """Share of pixels in the middle band (where the board sits) bright and coloured enough to be a stroke or fill.
+
+    The board itself is dark navy and the text is white, so neither counts.
+    """
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(frame), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                          check=True, capture_output=True).stdout
     top, bottom = int(height * 0.22), int(height * 0.6)
@@ -33,7 +51,7 @@ def ink_share(frame: Path, width: int, height: int) -> float:
         for x in range(0, width, 2):
             r, g, b = raw[row + x * 3: row + x * 3 + 3]
             total += 1
-            if any(abs(r - cr) + abs(g - cg) + abs(b - cb) < 90 for cr, cg, cb in INK):
+            if max(r, g, b) - min(r, g, b) > 80 and max(r, g, b) > 110:
                 hits += 1
     return hits / max(1, total)
 
@@ -57,14 +75,16 @@ def main() -> int:
                             "stream=width,height", "-of", "csv=p=0", str(video)],
                            check=True, capture_output=True, text=True).stdout.strip().split(",")
     width, height = int(probe[0]), int(probe[1])
+    offset = intro_offset(prepared["payload"]["edit_decisions"], height > width)
+    print(f"Bài bắt đầu ở giây {offset:.2f} của video (sau intro).")
     failed = 0
     for index, cut in enumerate(cuts, start=1):
-        at = cut["in_seconds"] + 0.8 * (cut["out_seconds"] - cut["in_seconds"])
+        at = offset + cut["in_seconds"] + 0.8 * (cut["out_seconds"] - cut["in_seconds"])
         frame = ROOT / "ci-output" / f"do-thi-{index}.png"
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{at:.2f}", "-i", str(video), "-frames:v", "1",
                         str(frame)], check=True)
         share = ink_share(frame, width, height)
-        ok = share > 0.004
+        ok = share > 0.015
         failed += not ok
         print(f"{'CÓ HÌNH' if ok else 'TRỐNG  '} {cut['id']} ({cut['figure']['plot']['kind']}): "
               f"{share * 100:.2f}% điểm ảnh mang màu nét vẽ")

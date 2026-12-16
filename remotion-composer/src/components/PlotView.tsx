@@ -11,7 +11,7 @@ export type PlotFigure = {
 type Plot2D = {
   kind: "2d"; axes: [string, string]; x: (number | null)[]; xRange: [number, number]; yRange: [number, number];
   curves: { label: string; color: string; y: (number | null)[] }[];
-  regions: { label: string; color: string; runs: [number, number, number, number][] }[];
+  regions: { label: string; color: string; runs: [number, number, number, number][]; edge?: [number, number][] }[];
 };
 type Plot3D = {
   kind: "3d"; axes: [string, string, string]; domain?: string | null;
@@ -98,10 +98,15 @@ const Plane: React.FC<{ plot: Plot2D }> = ({ plot }) => {
         {plot.regions.map((r, i) => {
           const o = spring({ frame: frame - 10 - i * 12, fps, config: { damping: 20 } });
           return (
-            <g key={`r${i}`} opacity={0.42 * o}>
-              {r.runs.map(([a, b, c, d], j) => (
-                <rect key={j} x={px(a)} y={py(d)} width={Math.max(0.5, px(b) - px(a))} height={Math.max(0.5, py(c) - py(d)) + 0.6} fill={r.color} />
-              ))}
+            <g key={`r${i}`}>
+              <g opacity={0.5 * o}>
+                {r.runs.map(([a, b, c, d], j) => (
+                  <rect key={j} x={px(a)} y={py(d)} width={Math.max(0.5, px(b) - px(a)) + 0.6} height={Math.max(0.5, py(c) - py(d)) + 0.6} fill={r.color} />
+                ))}
+              </g>
+              <g opacity={o} fill={r.color}>
+                {(r.edge ?? []).map(([a, b], j) => <circle key={j} cx={px(a)} cy={py(b)} r={3.4} />)}
+              </g>
             </g>
           );
         })}

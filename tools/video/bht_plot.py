@@ -242,7 +242,7 @@ def _plane_figure(equations, inequalities, ranges) -> dict[str, Any]:
             # A region alone: look at a square window that is wider than the region itself.
             ranges[v] = ranges.get(v, (lo, hi))
         vlo, vhi = ranges.get(v, (min(low + [lo]), max(high + [hi])))
-        cells = 90
+        cells = 200
         gx, gy = np.meshgrid(np.linspace(lo, hi, cells), np.linspace(vlo, vhi, cells))
         keep = _inside(inequalities, {h: gx, v: gy})
         if not keep.any():
@@ -260,8 +260,13 @@ def _plane_figure(equations, inequalities, ranges) -> dict[str, Any]:
                                  round(float(gy[row, 0] - dy / 2), 3), round(float(gy[row, 0] + dy / 2), 3)])
                 else:
                     col += 1
+        # The rim of the region, drawn as a solid outline so the shape reads even through a pale fill.
+        padded = np.pad(keep, 1)
+        inner = padded[:-2, 1:-1] & padded[2:, 1:-1] & padded[1:-1, :-2] & padded[1:-1, 2:]
+        rim = keep & ~inner
+        edge = [[round(float(gx[r, c]), 3), round(float(gy[r, c]), 3)] for r, c in zip(*np.nonzero(rim))]
         regions.append({"label": pretty_math("; ".join(i["text"] for i in inequalities)),
-                        "color": COLORS[len(curves) % len(COLORS)], "runs": runs})
+                        "color": COLORS[len(curves) % len(COLORS)], "runs": runs, "edge": edge})
         low.append(vlo)
         high.append(vhi)
     ylo, yhi = (min(low), max(high)) if low else (-3.0, 3.0)
