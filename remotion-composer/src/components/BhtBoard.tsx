@@ -99,12 +99,61 @@ export const useSceneMotion = () => {
   };
 };
 
+/** Sentence starts (seconds from the card's start) as frames. */
+export const beatFrames = (beats: number[] | undefined, fps: number): number[] => (beats ?? []).map((b) => Math.round(b * fps));
+
+/**
+ * When item i shows. The first sentence of a card introduces it, so item i lands on sentence i + 1;
+ * with fewer sentences than items, the rest spread over the card.
+ */
+export const revealFrame = (i: number, count: number, beats: number[], duration: number, from = 0.08, to = 0.75): number => {
+  if (i + 1 < beats.length) return beats[i + 1];
+  const known = Math.max(0, Math.min(count, beats.length - 1));
+  const start = known > 0 ? beats[known] + 24 : duration * from;
+  const left = Math.max(1, count - known);
+  const span = Math.max(0, duration * to - start);
+  return Math.round(start + ((i - known) * span) / left);
+};
+
+/** A quick bump on every new sentence, so the picture moves with the voice instead of sitting still. */
+export const usePunch = (beats?: number[]): number => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const last = beatFrames(beats, fps).filter((b) => b > 0 && b <= frame).pop();
+  if (last === undefined) return 1;
+  const d = frame - last;
+  return 1 + 0.045 * Math.max(0, 1 - d / 7) * (d < 2 ? d / 2 : 1);
+};
+
+/** Part n of m as segments under the logo: done parts green, the current one fills amber. */
+export const PartBar: React.FC<{ progress?: [number, number] }> = ({ progress }) => {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const L = useBhtLayout();
+  if (!progress || progress[1] < 2) return null;
+  const [at, of] = progress;
+  const fill = Math.min(1, frame / Math.max(1, durationInFrames - 10));
+  return (
+    <div style={{ display: "flex", gap: 8 * L.unit, justifyContent: L.vertical ? "center" : "flex-start", marginBottom: 10 * L.unit }}>
+      {Array.from({ length: of }, (_, i) => (
+        <div key={i} style={{ width: (L.vertical ? 70 : 56) * L.unit, height: 9 * L.unit, borderRadius: 5, background: BHT.line, overflow: "hidden" }}>
+          <div style={{
+            height: "100%", borderRadius: 5, width: i + 1 < at ? "100%" : i + 1 === at ? `${fill * 100}%` : "0%",
+            background: i + 1 < at ? BHT.good : BHT.accent,
+          }} />
+        </div>
+      ))}
+    </div>
+  );
+};
+
 /** Kicker + title under the logo band, content in the safe box. */
-export const BhtBoard: React.FC<{ title?: string; kicker?: string; children: React.ReactNode; align?: "center" | "start" }> = ({ title, kicker, children, align = "center" }) => {
+export const BhtBoard: React.FC<{ title?: string; kicker?: string; children: React.ReactNode; align?: "center" | "start"; beats?: number[]; progress?: [number, number] }> = ({ title, kicker, children, align = "center", beats, progress }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const L = useBhtLayout();
   const { style } = useSceneMotion();
+  const punch = usePunch(beats);
   const bar = spring({ frame: frame - 6, fps, config: { damping: 20 } });
   return (
     <AbsoluteFill style={{ color: BHT.text, fontFamily: BHT.font }}>
@@ -113,6 +162,7 @@ export const BhtBoard: React.FC<{ title?: string; kicker?: string; children: Rea
         position: "absolute", left: L.left, right: L.right, top: L.top, height: L.bottom - L.top,
         display: "flex", flexDirection: "column", gap: 22 * L.unit, ...style,
       }}>
+        <PartBar progress={progress} />
         {(kicker || title) && (
           <div style={{ textAlign: L.vertical ? "center" : "left" }}>
             {kicker && (
@@ -128,7 +178,7 @@ export const BhtBoard: React.FC<{ title?: string; kicker?: string; children: Rea
             }} />
           </div>
         )}
-        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", justifyContent: align === "center" ? "center" : "flex-start" }}>{children}</div>
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", justifyContent: align === "center" ? "center" : "flex-start", transform: `scale(${punch})` }}>{children}</div>
       </div>
     </AbsoluteFill>
   );

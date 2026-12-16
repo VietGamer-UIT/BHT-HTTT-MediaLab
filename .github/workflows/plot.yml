@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
-    paths: [tools/video/bht_plot.py, tools/video/bht_script.py, tools/video/bht_lesson.py, remotion-composer/src/**, scripts/ci/plot_render_check.py, tests/fixtures/do-thi/**, examples/mot-cong-thuc-moi-ngay.txt, .github/workflows/plot.yml]
+    paths: [tools/video/bht_plot.py, tools/video/bht_script.py, tools/video/bht_lesson.py, remotion-composer/src/**, scripts/ci/plot_render_check.py, scripts/ci/beats_render_check.py, tests/fixtures/do-thi/**, examples/tich-phan-kep.txt, examples/hook-hai-nhip-nhanh.txt, .github/workflows/plot.yml]
 
 permissions:
   contents: read
@@ -28,9 +28,13 @@ jobs:
         shell: cmd
         run: .venv\Scripts\python.exe scripts\ci\plot_render_check.py
 
-      - name: The "one formula a day" sample opens on its hook and draws its graphs
+      - name: The double integral sample opens on its hook and draws its graphs
         shell: cmd
-        run: .venv\Scripts\python.exe scripts\ci\plot_render_check.py examples\mot-cong-thuc-moi-ngay.txt 2d,3d
+        run: .venv\Scripts\python.exe scripts\ci\plot_render_check.py examples\tich-phan-kep.txt 2d,3d
+
+      - name: The funny hook sample shows each beat, the stamp, the trap and the quick quiz
+        shell: cmd
+        run: .venv\Scripts\python.exe scripts\ci\beats_render_check.py
 
       - name: Keep the frames
         if: always()

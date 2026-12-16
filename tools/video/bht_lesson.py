@@ -20,7 +20,7 @@ from typing import Any
 import jsonschema
 
 from tools.video.bht_algorithms import calculate_worked_example
-from tools.video.bht_math_text import pretty_cut
+from tools.video.bht_math_text import pretty_cut, pretty_math
 from tools.video.bht_plot import plot_figure
 from tools.video.bht_voice import brand_narration, split_sentences, synthesize_sections
 
@@ -301,6 +301,8 @@ def _cue_cut(
     base = {"in_seconds": start, "out_seconds": end, "reason": description}
     source_id = cue.get("source_id")
     figure = {"plot": plot_figure(cue["plot"])} if cue.get("plot") else None
+    if cue.get("trap"):
+        base["trap"] = {key: pretty_math(value) for key, value in cue["trap"].items()}
 
     if cue_type == "chart":
         chart = chart_lookup.get(str(source_id))
@@ -372,7 +374,13 @@ def _cue_cut(
         return {**base, "type": "image", "source": asset["id"], "title": description}
 
     items = [str(item) for item in cue.get("items") or []]
+    if cue_type == "quiz":
+        return {**base, "type": "bht_scene", "bhtKind": "quiz", "title": "Đố nhanh", "text": cue.get("quiz") or description}
     if cue_type == "title":
+        if cue.get("hook") and (items or cue.get("stamp")):
+            # The joke told beat by beat: a shout, then chat bubbles or punchlines, then the stamp.
+            return {**base, "type": "bht_scene", "bhtKind": "meme", "title": cue["hook"], "items": items or None,
+                    **({"stamp": cue["stamp"]} if cue.get("stamp") else {})}
         if cue.get("hook"):
             # The hook is what stops the scroll, so it gets the big type; the video's name sits under it.
             return {**base, "type": "bht_scene", "bhtKind": "hero", "hook": True,
@@ -497,7 +505,7 @@ def _write_srt(cues: list[tuple[float, float, list[str]]], output: Path) -> None
 MASCOT_POSES = {
     "title": "think", "paging": "point", "working_set": "point", "bankers": "point",
     "network_delay": "point", "chart": "point", "flow": "explain", "step": "explain",
-    "formula": "explain", "worked_example": "point", "recap": "cheer", "stat_card": "cheer",
+    "formula": "explain", "worked_example": "point", "recap": "cheer", "stat_card": "cheer", "quiz": "think",
 }
 # Sections about tips or common mistakes get the surprised face ("!").
 TIP_WORDS = re.compile(r"\b(mẹo|lưu ý|chú ý|dễ sai|hay sai|nhầm|bẫy|cẩn thận|tips?)\b", re.IGNORECASE)
@@ -574,17 +582,28 @@ def build_render_inputs(
     for section_index, (section, spans, (section_start, section_end)) in enumerate(zip(sections, timeline, bounds)):
         cues = section["visual_cues"]
         count, sentences = len(cues), len(spans)
+        splits = [(i * sentences // count, (i + 1) * sentences // count) for i in range(count)]
+        if count >= 2 and cues[-1]["type"] == "quiz" and sentences >= count:
+            # The quick quiz is the last line; everything before it belongs to the lesson card.
+            splits = [(i * (sentences - 1) // (count - 1), (i + 1) * (sentences - 1) // (count - 1))
+                      for i in range(count - 1)] + [(sentences - 1, sentences)]
         for cue_index, cue in enumerate(cues):
+            beats: list[float] = []
             if sentences >= count:
-                first = cue_index * sentences // count
-                after = (cue_index + 1) * sentences // count
+                first, after = splits[cue_index]
                 cue_start = section_start if cue_index == 0 else spans[first][0] - 0.2
                 cue_end = section_end if cue_index == count - 1 else spans[after][0] - 0.2
+                beats = [round(max(0.0, spans[k][0] - cue_start), 2) for k in range(first, after)]
             else:
                 share = (section_end - section_start) / count
                 cue_start, cue_end = section_start + cue_index * share, section_start + (cue_index + 1) * share
             cut = _cue_cut(cue, section, cue_start, cue_end, charts, facts, asset_lookup, worked_examples)
             cut["id"] = f"{section['id']}-{cue_index + 1}"
+            if beats:
+                # When each sentence starts, relative to this card: the scene changes on every one.
+                cut["beats"] = beats
+            if section_index > 0:
+                cut["progress"] = [section_index, len(sections) - 1]
             if cut.get("type") in ("bht_scene", "flow_scene", "algorithm_simulator_scene"):
                 cut.setdefault("kicker", str(lesson.get("kicker") or lesson.get("title") or "")[:60])
             pose, then = _mascot_poses(cue, section, section_index, cue_index, section_index == len(sections) - 1)

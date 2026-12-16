@@ -1,0 +1,48 @@
+# Ma trận chuyển cơ sở: đến đâu, nghịch đảo ở đó
+Môn: Đại số tuyến tính
+
+## Hook
+Hook: ÊÊÊ! KHOAN LƯỚT!
+- Đề: Đổi tọa độ của v từ cơ sở α sang β
+- Bạn: B⁻¹A hay A⁻¹B ta?
+- Bạn: Thôi chọn đại A⁻¹B cho nhanh
+Dấu: TOANG!
+Ê khoan lướt!
+Đề bảo đổi tọa độ của vectơ v từ cơ sở alpha sang cơ sở beta.
+Bạn phân vân, B nghịch đảo nhân A, hay A nghịch đảo nhân B?
+Thôi chọn đại một cái cho nhanh.
+Và thế là toang.
+
+## Giống đổi đơn vị
+Đổi một mét ra centimet thì ai cũng làm được.
+Vectơ cũng vậy, cùng một vectơ, nhìn theo cơ sở này ra bộ số này, theo cơ sở khác ra bộ số khác.
+Ma trận chuyển cơ sở chính là bảng quy đổi giữa hai bộ số đó.
+- 1 m = 100 cm
+- Cùng một v: [v]α và [v]β
+
+## Hai công thức
+Xếp các vectơ của cơ sở alpha thành từng cột, được ma trận A, làm y vậy với beta được ma trận B.
+Muốn đổi tọa độ từ alpha sang beta, nhân với B nghịch đảo nhân A.
+Chiều ngược lại thì đổi vai, A nghịch đảo nhân B.
+Mẹo nhớ là muốn đến cơ sở nào thì nghịch đảo ma trận của cơ sở đó.
+- A = (α₁ α₂ α₃), B = (β₁ β₂ β₃)
+- [v]β = B⁻¹A · [v]α
+- [v]α = A⁻¹B · [v]β
+Bẫy: Sang β mà nghịch đảo A => Sang β thì nghịch đảo B
+
+## Áp dụng
+Cho alpha một là trừ một, một, một, alpha hai là hai, trừ một, không, alpha ba là trừ ba, một, trừ hai.
+Beta một là một, trừ một, hai, beta hai là không, một, hai, beta ba là trừ hai, hai, trừ ba.
+Xếp thành cột được A và B, rồi tính B nghịch đảo nhân A.
+Ra ma trận có hàng đầu năm, trừ mười, mười ba, hàng hai không, một, trừ hai, hàng ba ba, trừ sáu, tám.
+- A = [−1 2 −3; 1 −1 1; 1 0 −2]
+- B = [1 0 −2; −1 1 2; 2 2 −3]
+- B⁻¹A = [5 −10 13; 0 1 −2; 3 −6 8]
+
+## Chốt
+Hai ma trận B nghịch đảo A và A nghịch đảo B là nghịch đảo của nhau, nhân lại ra ma trận đơn vị.
+Nhớ đúng một câu, đến đâu, nghịch đảo ở đó.
+Đố nhanh nè, đổi tọa độ từ beta về alpha thì nghịch đảo ma trận nào, ghi đáp án ở bình luận nha!
+- (B⁻¹A) · (A⁻¹B) = I
+- Đến đâu, nghịch đảo ở đó
+Đố nhanh: Đổi tọa độ từ β về α thì nghịch đảo ma trận nào?

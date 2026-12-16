@@ -1,10 +1,10 @@
 # Tích phân kép là thể tích
-Môn: Một công thức mỗi ngày
+Môn: Giải tích
 
 ## Hook
 Hook: Tích phân kép thật ra chỉ là đổ nước vào khuôn?
 Tích phân kép, nghe thì sợ, nhưng thật ra nó giống đổ nước vào một cái khuôn.
-Hôm nay mình xem đúng một công thức thôi.
+Xem hình là hiểu liền.
 
 ## Công thức
 Cho mặt cong z bằng f của x, y, nằm phía trên miền D.
@@ -23,5 +23,5 @@ Lấy mặt z bằng bốn trừ x bình phương trừ y bình phương, trên 
 
 ## Chốt
 Lần sau thấy tích phân kép, cứ nghĩ tới thể tích dưới mặt cong.
-Mai mình gặp lại với một công thức khác nhé.
+Nhớ hình này là nhớ luôn công thức.
 - ∬ f dA là thể tích dưới mặt z = f(x, y)

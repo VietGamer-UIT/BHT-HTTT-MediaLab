@@ -323,7 +323,8 @@
                     "paging",
                     "bankers",
                     "working_set",
-                    "flow"
+                    "flow",
+                    "quiz"
                   ]
                 },
                 "description": {
@@ -387,6 +388,38 @@
                   "minLength": 3,
                   "maxLength": 120,
                   "description": "Câu mở đầu hiện to ở cảnh đầu tiên, tên video thu nhỏ bên dưới."
+                },
+                "stamp": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20,
+                  "description": "Con dấu đóng lên cảnh hook ở câu cuối, ví dụ TOANG!"
+                },
+                "trap": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "wrong"
+                  ],
+                  "properties": {
+                    "wrong": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 80
+                    },
+                    "right": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "description": "Một dòng 'Bẫy:' trong kịch bản: chỗ hay sai bị gạch, cách đúng hiện sau."
+                },
+                "quiz": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 120,
+                  "description": "Câu đố nhanh cuối bài để người xem trả lời ở bình luận."
                 }
               }
             }

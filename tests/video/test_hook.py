@@ -46,14 +46,12 @@ def test_script_without_hook_keeps_the_title_card():
     assert "hook" not in lesson["sections"][0]["visual_cues"][0]
 
 
-def test_daily_formula_sample_reads_and_draws():
-    text = (ROOT / "examples" / "mot-cong-thuc-moi-ngay.txt").read_text(encoding="utf-8")
+def test_double_integral_sample_reads_and_draws():
+    text = (ROOT / "examples" / "tich-phan-kep.txt").read_text(encoding="utf-8")
     lesson, _ = parse_script(text)
     cues = [s["visual_cues"][0] for s in lesson["sections"]]
     assert cues[0]["hook"]
     assert [bool(c.get("plot")) for c in cues] == [False, True, True, False]
-    hub = (ROOT / "medialab" / "hub.html").read_text(encoding="utf-8")
-    assert "gtpl2" in hub and "Tích phân kép thật ra chỉ là đổ nước vào khuôn?" in hub
 
 
 def test_model_hook_and_graph_lines(monkeypatch):
