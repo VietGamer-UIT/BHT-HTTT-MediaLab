@@ -1,11 +1,13 @@
 import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { BHT, BhtBoard, BhtBackdrop, useBhtLayout, useSceneMotion } from "./BhtBoard";
+import { BHT, BhtBoard, BhtBackdrop, beatFrames, revealFrame, useBhtLayout, useSceneMotion } from "./BhtBoard";
+import { MemeScene, QuizCard, Trap, TrapCard, trapFrame } from "./BhtBeats";
 import { WithFigure } from "./FlowScene";
 import { PlotFigure, PlotView } from "./PlotView";
 
 export type BhtSceneCut = {
-  bhtKind: "hero" | "statement" | "formula" | "recap" | "stat" | "bars" | "figure";
+  bhtKind: "hero" | "statement" | "formula" | "recap" | "stat" | "bars" | "figure" | "meme" | "quiz";
+  beats?: number[]; progress?: [number, number]; trap?: Trap | null; stamp?: string;
   figure?: PlotFigure | null;
   hook?: boolean;
   kicker?: string; title?: string; subtitle?: string | null; text?: string;
@@ -86,10 +88,11 @@ const Statement: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
   const { fps, durationInFrames } = useVideoConfig();
   const L = useBhtLayout();
   const items = cut.items ?? [];
-  const per = (durationInFrames * 0.7) / Math.max(1, items.length);
+  const B = beatFrames(cut.beats, fps);
+  const at = (i: number) => (B.length > 1 ? revealFrame(i, items.length, B, durationInFrames) : 20 + (i * durationInFrames * 0.7) / Math.max(1, items.length));
   const icon = spring({ frame: frame - 2, fps, config: { damping: 10 } });
   return (
-    <BhtBoard kicker={cut.kicker} title={cut.title}>
+    <BhtBoard kicker={cut.kicker} title={cut.title} beats={cut.beats} progress={cut.progress}>
       <WithFigure figure={cut.figure} font={36 * L.unit}>
       <div style={{ display: "flex", flexDirection: L.vertical && !cut.figure ? "column" : "row", alignItems: "center", gap: (cut.figure ? 24 : 40) * L.unit }}>
         <div style={{
@@ -101,7 +104,7 @@ const Statement: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
         <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 22 * L.unit }}>
           {cut.text && !(cut.figure && cut.text === cut.title) && <KineticText text={cut.text} size={(cut.figure ? 38 : L.vertical ? 50 : 46) * L.unit} delay={6} step={2} align={L.vertical && !cut.figure ? "center" : "left"} weight={700} />}
           {items.map((item, i) => {
-            const s = spring({ frame: frame - 20 - i * per, fps, config: { damping: 14 } });
+            const s = spring({ frame: frame - at(i), fps, config: { damping: 14 } });
             return (
               <div key={i} style={{
                 opacity: s, transform: `translateX(${interpolate(s, [0, 1], [-40, 0])}px)`,
@@ -110,6 +113,7 @@ const Statement: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
               }}><span style={{ color: BHT.accent }}>{i + 1}</span>{item}</div>
             );
           })}
+          {cut.trap && <TrapCard trap={cut.trap} font={(cut.figure ? 28 : 34) * L.unit} at={trapFrame(items.length, B, durationInFrames, items.length ? at(items.length - 1) : 0)} />}
         </div>
       </div>
       </WithFigure>
@@ -129,7 +133,7 @@ const Formula: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
   const eq = spring({ frame: frame - 16, fps, config: { damping: 9 } });
   const glow = 0.35 + 0.2 * Math.sin(frame / 10);
   return (
-    <BhtBoard kicker={cut.kicker} title={cut.title}>
+    <BhtBoard kicker={cut.kicker} title={cut.title} beats={cut.beats} progress={cut.progress}>
       <div style={{
         alignSelf: "center", maxWidth: "100%", background: "rgba(20,41,74,0.85)", borderRadius: 28, border: `3px solid ${BHT.primary}`,
         boxShadow: `0 0 60px rgba(76,194,255,${glow})`, padding: `${40 * L.unit}px ${48 * L.unit}px`,
@@ -150,14 +154,15 @@ const Recap: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
   const { fps, durationInFrames } = useVideoConfig();
   const L = useBhtLayout();
   const items = cut.items ?? [];
-  const per = (durationInFrames * 0.75) / Math.max(1, items.length);
+  const B = beatFrames(cut.beats, fps);
+  const at = (i: number) => (B.length > 1 ? revealFrame(i, items.length, B, durationInFrames) : 8 + (i * durationInFrames * 0.75) / Math.max(1, items.length));
   return (
-    <BhtBoard kicker={cut.kicker} title={cut.title}>
+    <BhtBoard kicker={cut.kicker} title={cut.title} beats={cut.beats} progress={cut.progress}>
       <WithFigure figure={cut.figure} font={36 * L.unit}>
       <div style={{ display: "flex", flexDirection: "column", gap: (cut.figure ? 10 : 20) * L.unit }}>
         {items.map((item, i) => {
-          const s = spring({ frame: frame - 8 - i * per, fps, config: { damping: 14 } });
-          const tick = spring({ frame: frame - 20 - i * per, fps, config: { damping: 8 } });
+          const s = spring({ frame: frame - at(i), fps, config: { damping: 14 } });
+          const tick = spring({ frame: frame - at(i) - 12, fps, config: { damping: 8 } });
           return (
             <div key={i} style={{
               opacity: s, transform: `translateY(${interpolate(s, [0, 1], [30, 0])}px)`, display: "flex", alignItems: "center", gap: 22 * L.unit,
@@ -171,6 +176,7 @@ const Recap: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
             </div>
           );
         })}
+        {cut.trap && <TrapCard trap={cut.trap} font={(cut.figure ? 28 : 34) * L.unit} at={trapFrame(items.length, B, durationInFrames, items.length ? at(items.length - 1) : 0)} />}
       </div>
       </WithFigure>
     </BhtBoard>
@@ -185,7 +191,7 @@ const Stat: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
   const grow = spring({ frame: frame - 6, fps, config: { damping: 30, mass: 1.4 } });
   const shown = Number.isFinite(target) ? (Number.isInteger(target) ? Math.round(target * grow) : (target * grow).toFixed(1)) : cut.value;
   return (
-    <BhtBoard kicker={cut.kicker} title={cut.title}>
+    <BhtBoard kicker={cut.kicker} title={cut.title} beats={cut.beats} progress={cut.progress}>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20 * L.unit }}>
         <div style={{ fontSize: 190 * L.unit, fontWeight: 900, color: BHT.accent, textShadow: "0 0 60px rgba(255,184,77,0.45)" }}>
           {shown}{cut.unit ? <span style={{ fontSize: 70 * L.unit, color: BHT.text }}> {cut.unit}</span> : null}
@@ -206,7 +212,7 @@ const Bars: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
   const areaH = (L.bottom - L.top) * (L.vertical ? 0.62 : 0.55);
   const barW = Math.min(220 * L.unit, ((L.width - L.left - L.right) * 0.8) / Math.max(1, bars.length) - 30 * L.unit);
   return (
-    <BhtBoard kicker={cut.kicker} title={cut.title}>
+    <BhtBoard kicker={cut.kicker} title={cut.title} beats={cut.beats} progress={cut.progress}>
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 40 * L.unit, height: areaH + 120 * L.unit }}>
         {bars.map((bar, i) => {
           const g = spring({ frame: frame - 10 - i * 10, fps, config: { damping: 15, mass: 1.2 } });
@@ -240,16 +246,25 @@ const Bars: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
 const FigureCard: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
   const L = useBhtLayout();
   return (
-    <BhtBoard kicker={cut.kicker} title={cut.title}>
-      <div style={{ height: "100%", display: "flex" }}>
+    <BhtBoard kicker={cut.kicker} title={cut.title} beats={cut.beats} progress={cut.progress}>
+      <div style={{ height: "100%", display: "flex", flexDirection: "column", gap: 14 * L.unit }}>
         {cut.figure && <PlotView figure={cut.figure} fontSize={28 * L.unit} />}
+        {cut.trap && <FigureTrap trap={cut.trap} beats={cut.beats} />}
       </div>
     </BhtBoard>
   );
 };
 
+const FigureTrap: React.FC<{ trap: Trap; beats?: number[] }> = ({ trap, beats }) => {
+  const { fps, durationInFrames } = useVideoConfig();
+  const L = useBhtLayout();
+  return <div style={{ flex: "none" }}><TrapCard trap={trap} font={28 * L.unit} at={trapFrame(0, beatFrames(beats, fps), durationInFrames, 0)} /></div>;
+};
+
 export const BhtScene: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
   switch (cut.bhtKind) {
+    case "meme": return <MemeScene shout={cut.title ?? ""} lines={cut.items ?? []} stamp={cut.stamp} beats={cut.beats} />;
+    case "quiz": return <QuizCard question={cut.text ?? ""} kicker={cut.kicker} progress={cut.progress} beats={cut.beats} />;
     case "hero": return <Hero cut={cut} />;
     case "formula": return <Formula cut={cut} />;
     case "recap": return <Recap cut={cut} />;

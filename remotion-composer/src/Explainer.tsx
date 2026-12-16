@@ -744,7 +744,8 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
   }
 
   if (cut.type === "flow_scene" && cut.flowSteps && cut.flowSteps.length > 0) {
-    return maybeWrapWithBg(<FlowScene title={cut.title} kicker={cut.kicker} steps={cut.flowSteps} caption={cut.caption} figure={cut.figure} />);
+    return maybeWrapWithBg(<FlowScene title={cut.title} kicker={cut.kicker} steps={cut.flowSteps} caption={cut.caption} figure={cut.figure}
+      beats={(cut as any).beats} progress={(cut as any).progress} trap={(cut as any).trap} />);
   }
 
   // --- Chart types — use theme.chartColors as default palette ---

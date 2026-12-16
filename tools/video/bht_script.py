@@ -38,6 +38,22 @@ def _slug(text: str, used: set[str]) -> str:
 
 
 PLOT_KEYS = {"đồ thị", "do thi", "plot"}
+TRAP_KEYS = {"bẫy", "bay", "trap"}
+QUIZ_KEYS = {"đố nhanh", "do nhanh", "quiz"}
+STAMP_KEYS = {"dấu", "dau", "stamp"}
+
+
+def _key(line: str) -> str:
+    return line.split(":", 1)[0].strip().casefold() if ":" in line else ""
+
+
+def _trap(value: str, label: str) -> dict[str, str]:
+    """'Bẫy: chỗ hay sai => cách đúng'. The part after => is optional."""
+    wrong, _, right = value.partition("=>")
+    wrong, right = wrong.strip(), right.strip()
+    if not 2 <= len(wrong) <= 80 or len(right) > 80:
+        raise ValueError(f"Phần \"{label}\", dòng Bẫy: ghi chỗ hay sai rồi => cách đúng, mỗi bên dưới 80 ký tự.")
+    return {"wrong": wrong, **({"right": right} if right else {})}
 
 
 def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict[str, Any], list[Path]]:
@@ -50,7 +66,8 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
         if not line:
             continue
         if line.startswith("## "):
-            current = {"label": line[3:].strip()[:60], "speech": [], "items": [], "image": None, "plot": None, "hook": None}
+            current = {"label": line[3:].strip()[:60], "speech": [], "items": [], "image": None, "plot": None, "hook": None,
+                       "trap": None, "quiz": None, "stamp": None}
             sections.append(current)
         elif line.startswith("# ") and not title:
             title = line[2:].strip()
@@ -59,7 +76,7 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
                 kicker = line.split(":", 1)[1].strip()[:60]
         elif line.startswith(("- ", "* ", "• ")):
             current["items"].append(line[2:].strip()[:80])
-        elif ":" in line and line.split(":", 1)[0].strip().casefold() in PLOT_KEYS:
+        elif _key(line) in PLOT_KEYS:
             formula = line.split(":", 1)[1].strip()
             if current["plot"]:
                 raise ValueError(f"Phần \"{current['label']}\" có hai dòng Đồ thị. Mỗi phần vẽ một hình; "
@@ -76,6 +93,22 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
             if not 3 <= len(hook) <= 120:
                 raise ValueError("Dòng Hook cần từ 3 đến 120 ký tự, một câu ngắn là đẹp nhất.")
             current["hook"] = hook
+        elif _key(line) in TRAP_KEYS:
+            if current["trap"]:
+                raise ValueError(f"Phần \"{current['label']}\" có hai dòng Bẫy. Mỗi phần một bẫy thôi.")
+            current["trap"] = _trap(line.split(":", 1)[1], current["label"])
+        elif _key(line) in QUIZ_KEYS:
+            quiz = line.split(":", 1)[1].strip()
+            if not 3 <= len(quiz) <= 120:
+                raise ValueError("Dòng Đố nhanh cần từ 3 đến 120 ký tự.")
+            current["quiz"] = quiz
+        elif _key(line) in STAMP_KEYS:
+            if len(sections) > 1:
+                raise ValueError(f"Dòng Dấu nằm ở phần \"{current['label']}\". Con dấu chỉ dùng ở phần đầu, cùng với Hook.")
+            stamp = line.split(":", 1)[1].strip()
+            if not 1 <= len(stamp) <= 20:
+                raise ValueError("Dòng Dấu cần một hai chữ thôi, ví dụ: Dấu: TOANG!")
+            current["stamp"] = stamp
         elif line.casefold().startswith("hình:"):
             name = Path(line.split(":", 1)[1].strip()).name
             if name.casefold() not in images:
@@ -88,6 +121,10 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
     for part in sections:
         if part["hook"] and not part["speech"]:
             part["speech"].append(part["hook"])
+        if part["quiz"] and not part["speech"]:
+            part["speech"].append(part["quiz"])
+        if part["stamp"] and not part["hook"]:
+            raise ValueError("Dòng Dấu cần đi cùng dòng Hook ở phần đầu.")
     sections = [s for s in sections if s["speech"]]
     if not sections:
         raise ValueError("Kịch bản cần ít nhất một phần '## ' có lời đọc.")
@@ -100,6 +137,8 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
             if part["image"] not in needed:
                 needed.append(part["image"])
                 assets.append({"path": part["image"].name, "purpose": part["label"], "permission": "user_owned"})
+        elif part["quiz"] and not part["items"] and not part["plot"] and not part["trap"]:
+            cue = {"type": "quiz", "description": part["label"], "quiz": part["quiz"]}
         elif part["plot"] and not part["items"]:
             cue = {"type": "diagram", "description": part["label"]}
         elif index == 0 and not part["plot"]:
@@ -114,13 +153,21 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
             cue = {"type": "flow", "description": part["label"]}
         else:
             cue = {"type": "step", "description": part["label"]}
-        if part["items"] and cue["type"] not in {"title", "diagram"}:
+        if part["items"] and (cue["type"] not in {"title", "diagram", "quiz"} or cue.get("hook")):
+            # A hook's lines are the joke told beat by beat: chat bubbles or short punchlines.
             cue["items"] = part["items"][:8]
+        if part["stamp"] and cue.get("hook"):
+            cue["stamp"] = part["stamp"]
         if part["plot"] and part["image"] is None:
             cue["plot"] = part["plot"]
+        if part["trap"] and cue["type"] != "title":
+            cue["trap"] = part["trap"]
+        cues = [cue]
+        if part["quiz"] and cue["type"] != "quiz":
+            cues.append({"type": "quiz", "description": part["label"], "quiz": part["quiz"]})
         out.append({"id": _slug(part["label"], used), "label": part["label"], "narration": speech,
                     "estimated_duration_seconds": min(120, max(3, round(len(speech.split()) / 2.6, 1))),
-                    "visual_cues": [cue]})
+                    "visual_cues": cues})
     lesson: dict[str, Any] = {
         "title": title[:120], "language": "vi", "audience": "Sinh viên UIT",
         "learning_objectives": ["Hiểu được: " + title[:200]],

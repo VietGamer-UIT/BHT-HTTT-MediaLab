@@ -1,29 +1,34 @@
 import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { BHT, BhtBoard, useBhtLayout } from "./BhtBoard";
+import { BHT, BhtBoard, beatFrames, revealFrame, useBhtLayout } from "./BhtBoard";
+import { Trap, TrapCard, trapFrame } from "./BhtBeats";
 import { PlotFigure, PlotView } from "./PlotView";
 
 /** Steps appear one at a time, joined by a drawing connector; the current step glows. */
-export const FlowScene: React.FC<{ title?: string; steps: string[]; caption?: string; kicker?: string; figure?: PlotFigure | null }> = ({ title, steps, caption, kicker, figure }) => {
+export const FlowScene: React.FC<{ title?: string; steps: string[]; caption?: string; kicker?: string; figure?: PlotFigure | null; beats?: number[]; progress?: [number, number]; trap?: Trap | null }> = ({ title, steps, caption, kicker, figure, beats, progress, trap }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
   const L = useBhtLayout();
   const n = Math.max(1, steps.length);
   const column = L.vertical || n > 4 || !!figure;
   const per = (durationInFrames * 0.8) / n;
-  const current = Math.min(n - 1, Math.floor(frame / per));
+  const B = beatFrames(beats, fps);
+  // Each step lands on its own sentence when the voice gives one; otherwise steps share the card evenly.
+  const at = (i: number) => (B.length > 1 ? revealFrame(i, n, B, durationInFrames, 0.05, 0.8) : i * per);
+  const current = Math.max(0, steps.reduce((c, _, i) => (frame >= at(i) ? i : c), 0));
+  const slots = n + (trap ? 1.3 : 0);
   const aw = L.width - L.left - L.right;
   const ah = (L.bottom - L.top) * (figure ? (L.vertical ? 0.3 : 0.6) : 0.7);
-  const font = (column ? Math.min(figure ? 34 : 40, (ah / n) * 0.42 / L.unit) : 34) * L.unit;
+  const font = (column ? Math.min(figure ? 34 : 40, (ah / slots) * 0.42 / L.unit) : 34) * L.unit;
   return (
-    <BhtBoard kicker={kicker ?? "Từng bước"} title={title || caption}>
+    <BhtBoard kicker={kicker ?? "Từng bước"} title={title || caption} beats={beats} progress={progress}>
       <WithFigure figure={figure} font={font}>
       <div style={{
         display: "flex", flexDirection: column ? "column" : "row", alignItems: column ? "stretch" : "center",
         justifyContent: "center", gap: (column ? 14 : 0) * L.unit, width: column ? Math.min(aw, 900 * L.unit) : aw, margin: "0 auto",
       }}>
         {steps.map((step, i) => {
-          const start = i * per;
+          const start = at(i);
           const enter = spring({ frame: frame - start, fps, config: { damping: 15, mass: 0.8 } });
           const on = i === current;
           const glow = on ? 0.5 + 0.5 * Math.sin(frame / 6) : 0;
@@ -41,7 +46,7 @@ export const FlowScene: React.FC<{ title?: string; steps: string[]; caption?: st
                 background: on ? "rgba(76,194,255,0.16)" : BHT.surface,
                 border: `2px solid ${on ? BHT.primary : BHT.line}`,
                 boxShadow: on ? `0 0 ${30 + 20 * glow}px rgba(76,194,255,0.45)` : "none",
-                opacity: enter * (i > current ? 0.55 : 1),
+                opacity: enter,
                 transform: `translate${column ? "X" : "Y"}(${(1 - enter) * 60}px) scale(${0.92 + 0.08 * enter})`,
               }}>
                 <div style={{
@@ -54,7 +59,9 @@ export const FlowScene: React.FC<{ title?: string; steps: string[]; caption?: st
             </React.Fragment>
           );
         })}
+        {trap && column && <TrapCard trap={trap} font={font * 0.85} at={trapFrame(n, B, durationInFrames, at(n - 1))} />}
       </div>
+      {trap && !column && <div style={{ marginTop: 18 * L.unit }}><TrapCard trap={trap} font={font * 0.85} at={trapFrame(n, B, durationInFrames, at(n - 1))} /></div>}
       </WithFigure>
     </BhtBoard>
   );

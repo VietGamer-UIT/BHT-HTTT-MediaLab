@@ -57,7 +57,7 @@ def pretty_math(text: str) -> str:
     return re.sub(r"[ \t]{2,}", " ", out).strip()
 
 
-SCREEN_KEYS = ("title", "subtitle", "text", "caption", "kicker")
+SCREEN_KEYS = ("title", "subtitle", "text", "caption", "kicker", "stamp")
 SCREEN_LISTS = ("items", "flowSteps")
 
 
