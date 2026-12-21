@@ -61,3 +61,10 @@ def test_vertical_frame_prefers_the_clubs_own_vertical_clip(tmp_path):
     (tmp_path / "outro-doc.mp4").write_bytes(b"vertical")
     assert render_card("outro", brand, 1080, 1920).name == "outro-doc.mp4"
     assert render_card("outro", brand, 1920, 1080).name == "outro.mp4"
+
+
+def test_lesson_video_opens_on_the_question_and_keeps_the_logo_for_the_end():
+    brand = branding.load_brand({"metadata": {"brand_intro": False}})
+    assert not brand["intro"]["enabled"]
+    assert brand["outro"]["enabled"] and brand["watermark"]["enabled"]
+    assert branding.load_brand({})["intro"]["enabled"]

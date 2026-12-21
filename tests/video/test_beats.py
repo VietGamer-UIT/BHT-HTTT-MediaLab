@@ -100,3 +100,14 @@ def test_sample_script_and_app_button():
     assert any(c.get("trap") for c in cuts)
     hub = (ROOT / "medialab" / "hub.html").read_text(encoding="utf-8")
     assert "Mẫu hook hài, nhịp nhanh" in hub and json.dumps(text, ensure_ascii=False) in hub
+
+
+def test_lesson_video_skips_the_logo_intro_but_keeps_the_outro():
+    from lib.branding import load_brand
+
+    lesson, _ = parse_script(SCRIPT)
+    lesson["voice_mode"] = "silent"
+    decisions = build_render_inputs(lesson, ROOT, ROOT / "out.mp4", render_runtime="remotion")["edit_decisions"]
+    assert decisions["metadata"]["brand_intro"] is False
+    brand = load_brand(decisions)
+    assert not brand["intro"]["enabled"] and brand["outro"]["enabled"]

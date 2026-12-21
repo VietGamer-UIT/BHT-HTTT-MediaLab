@@ -66,7 +66,8 @@ def main() -> int:
                            check=True, capture_output=True, text=True).stdout.strip().split(",")
     width, height = int(probe[0]), int(probe[1])
     offset = intro_offset(prepared["payload"]["edit_decisions"], height > width)
-    print(f"Bài bắt đầu ở giây {offset:.2f} của video (sau intro).")
+    print(f"Bài bắt đầu ở giây {offset:.2f} của video.")
+    assert offset == 0.0, "Video giải bài phải mở thẳng vào câu hỏi, không chạy logo ở đầu."
 
     beats = meme["beats"]
     lines = len(meme.get("items") or [])
@@ -80,6 +81,10 @@ def main() -> int:
     shots += [("dong-dau", meme["in_seconds"] + stamp_at + 1.0, "red"),
               ("bay", trap["in_seconds"] + min(trap_len - 0.4, trap_at + 2.2), "red"),
               ("do-nhanh", quiz["in_seconds"] + 0.75 * (quiz["out_seconds"] - quiz["in_seconds"]), None)]
+    total = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                  str(video)], check=True, capture_output=True, text=True).stdout.strip())
+    # The very first frames are the lesson itself, and the club's logo plays at the end.
+    shots = [("giay-dau", 0.3, None)] + shots + [("logo-cuoi", total - 1.5, None)]
     failed = 0
     for label, at, need in shots:
         frame = ROOT / "ci-output" / f"{name}-{label}.png"

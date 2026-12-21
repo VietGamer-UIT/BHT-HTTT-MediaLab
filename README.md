@@ -5,7 +5,7 @@ MediaLab là ứng dụng làm video của Ban Học tập Khoa Hệ thống Th�
 MediaLab làm hai loại video, cùng một bộ nhận diện BHT (logo, intro, outro, màu, giọng đọc, linh vật):
 
 - **Video lý thuyết dài:** bạn có sẵn video quay bài giảng hoặc quay màn hình. MediaLab phiên âm, đề xuất chỗ cắt, thêm phụ đề, logo, intro, outro rồi xuất video hoàn chỉnh.
-- **Series video ngắn 3 đến 5 phút:** bạn gõ một câu hỏi hoặc đưa đề bài, tài liệu. MediaLab viết kịch bản, tính lời giải nếu có số liệu, đọc bằng giọng nam tiếng Việt và dựng video. Mặc định khung dọc 9:16 cho TikTok, Reels; chọn 16:9 khi đăng YouTube.
+- **Series video ngắn 3 đến 5 phút:** bạn gõ một câu hỏi hoặc đưa đề bài, tài liệu. MediaLab viết kịch bản, tính lời giải nếu có số liệu, đọc bằng giọng nam tiếng Việt và dựng video. Mặc định khung dọc 9:16 cho TikTok, Reels; chọn 16:9 khi đăng YouTube. Video mở thẳng vào câu hỏi, logo của Ban chạy ở cuối video.
 
 ## Cài và mở trên Windows
 

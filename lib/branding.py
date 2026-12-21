@@ -51,6 +51,9 @@ def load_brand(edit_decisions: Optional[dict[str, Any]] = None) -> Optional[dict
     logo = path.parent / brand["logo"] if brand.get("logo") else None
     brand["logo_path"] = str(logo) if logo and logo.is_file() else None
     brand["profile_path"] = str(path)
+    if metadata.get("brand_intro") is False and brand.get("intro"):
+        # Short lesson videos open straight on the question; the logo plays at the end.
+        brand["intro"] = {**brand["intro"], "enabled": False}
     return brand
 
 
