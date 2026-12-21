@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
-    paths: [tools/video/bht_plot.py, tools/video/bht_script.py, tools/video/bht_lesson.py, remotion-composer/src/**, scripts/ci/plot_render_check.py, scripts/ci/beats_render_check.py, tests/fixtures/do-thi/**, examples/tich-phan-kep.txt, examples/hook-hai-nhip-nhanh.txt, .github/workflows/plot.yml]
+    paths: [lib/branding.py, tools/video/bht_plot.py, tools/video/bht_script.py, tools/video/bht_lesson.py, remotion-composer/src/**, scripts/ci/plot_render_check.py, scripts/ci/beats_render_check.py, tests/fixtures/do-thi/**, examples/tich-phan-kep.txt, examples/hook-hai-nhip-nhanh.txt, .github/workflows/plot.yml]
 
 permissions:
   contents: read

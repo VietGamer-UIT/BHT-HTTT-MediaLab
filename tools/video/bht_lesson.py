@@ -674,6 +674,8 @@ def build_render_inputs(
             "estimated_duration_seconds": round(sum(durations), 2),
             "voice_mode": voice_mode,
             "external_generation_budget_usd": 0.0,
+            # No logo clip before the lesson: the video opens on the question, the outro keeps the logo.
+            "brand_intro": False,
         },
     }
     result = {
