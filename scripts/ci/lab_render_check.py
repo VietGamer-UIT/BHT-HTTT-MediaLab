@@ -72,8 +72,10 @@ def main() -> int:
         ("cau-hoi-bung-chu", 0.35, None),
         ("hai-khung-code", mid(labs[0], 0.95), None),
         ("chuyen-canh", labs[1]["in_seconds"], None),
-        ("khoi-dem", soi["in_seconds"] + beats[2] + 1.2, "amber"),
-        ("so-ket-qua", soi["in_seconds"] + beats[-1] + 1.5, "red"),
+        # Blocks land on the word that names them ("đệm" ends its sentence), so look just before the next sentence.
+        ("khoi-dem", soi["in_seconds"] + beats[3] - 0.3, "amber"),
+        # The result lands on "24" in the last sentence; stay clear of the swipe into the next card.
+        ("so-ket-qua", soi["out_seconds"] - 0.45, "red"),
         ("bay", trap["out_seconds"] - 0.6, "red"),
         ("chot-chup-man-hinh", recap["out_seconds"] - 0.5, None),
         ("dap-an", quiz["out_seconds"] - 0.4, "amber"),
