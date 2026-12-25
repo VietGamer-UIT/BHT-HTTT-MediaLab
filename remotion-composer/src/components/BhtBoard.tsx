@@ -269,3 +269,37 @@ export const BhtTransitions: React.FC<{ cuts: { in_seconds: number }[] }> = ({ c
     </AbsoluteFill>
   );
 };
+
+/** A word of the narration and when it is said, in seconds from the card's start. */
+export type SpokenWord = { w: string; t: number };
+
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+const LINK_WORDS = new Set(["la", "va", "cua", "thi", "co", "mot", "cac", "nhung", "de", "o", "tu", "cho", "khi", "voi", "trong", "nay", "do", "ra", "vao", "len"]);
+
+/**
+ * When the voice says the thing on screen: the first time after `after` that a key word of `text`
+ * (a number first, else the longest word) is spoken. Falls back to the sentence beat when not said.
+ */
+export const spokenFrame = (text: string, words: SpokenWord[] | undefined, fps: number, after: number, fallback: number): number => {
+  if (!words || !words.length) return Math.max(after, fallback);
+  const tokens = plain(text).split(/[^a-z0-9]+/).filter((t) => t && !LINK_WORDS.has(t));
+  const order = [...new Set(tokens)].sort((a, b) => Number(/\d/.test(b)) - Number(/\d/.test(a)) || b.length - a.length);
+  const from = Math.max(after, fallback - 3 * fps);
+  for (const token of order.slice(0, 3)) {
+    const hit = words.find((x) => x.w === token && Math.round(x.t * fps) >= from);
+    if (hit) return Math.max(after, Math.round(hit.t * fps) - 2);
+  }
+  return Math.max(after, fallback);
+};
+
+/** Reveal frames for a list of things, each on the word that names it, never out of order. */
+export const spokenFrames = (texts: string[], words: SpokenWord[] | undefined, fps: number, fallback: (i: number) => number, start = 0): number[] => {
+  const out: number[] = [];
+  let after = start;
+  texts.forEach((text, i) => {
+    const f = spokenFrame(text, words, fps, after, fallback(i));
+    out.push(f);
+    after = f + 6;
+  });
+  return out;
+};

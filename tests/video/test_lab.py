@@ -122,3 +122,14 @@ def test_sample_struct_script_and_the_hub_button():
     assert kinds.count("lab") == 5 and kinds[-3:] == ["recap", "quiz", "teaser"]
     hub = (ROOT / "medialab" / "hub.html").read_text(encoding="utf-8")
     assert "Mẫu code và ô nhớ" in hub and "Ô nhớ: int a 4 | đệm 4" in hub
+
+
+def test_each_card_knows_which_words_are_said_and_when():
+    from tools.video.bht_lesson import spoken_key
+
+    assert spoken_key("Đệm,") == "dem" and spoken_key("sizeof(B)") == "sizeofb" and spoken_key("16") == "16"
+    soi = _cuts()[1]
+    said = [w["w"] for w in soi["words"]]
+    assert "int" in said and "double" in said and "dem" in said
+    times = [w["t"] for w in soi["words"]]
+    assert times == sorted(times) and times[0] >= 0 and times[-1] < soi["out_seconds"] - soi["in_seconds"]

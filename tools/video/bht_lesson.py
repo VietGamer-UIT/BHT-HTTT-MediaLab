@@ -12,6 +12,7 @@ import argparse
 import json
 import math
 import re
+import unicodedata
 import subprocess
 import time
 from pathlib import Path
@@ -424,12 +425,19 @@ def _cue_cut(
     }
 
 
+def spoken_key(word: str) -> str:
+    """A word as the scenes match it: lower case, no tone marks, letters and digits only."""
+    plain = unicodedata.normalize("NFD", word.casefold().replace("đ", "d"))
+    return re.sub(r"[^a-z0-9]", "", "".join(ch for ch in plain if unicodedata.category(ch) != "Mn"))
+
+
 CAPTION_BREAK_BEFORE = {
     "và", "là", "của", "khi", "thì", "nhưng", "để", "với", "trong", "giữa", "các", "những", "một",
     "không", "được", "sẽ", "đã", "đang", "vì", "nên", "mà", "hoặc", "hay", "từ", "cho", "theo",
     "như", "rằng", "nếu", "bằng", "ở", "tại", "sau", "trước", "rồi", "cũng", "lại", "về",
 }
-CAPTION_WORDS = {"vertical_9_16": 11, "landscape_16_9": 17, "square_1_1": 12}
+# Short one-line chunks, the way short-video captions read: a few words, cut at natural breaks.
+CAPTION_WORDS = {"vertical_9_16": 6, "landscape_16_9": 10, "square_1_1": 7}
 
 
 def caption_pages(sentence: str, limit: int) -> list[list[str]]:
@@ -654,6 +662,11 @@ def build_render_inputs(
 
     caption_cues = _caption_cues(lesson, timeline, CAPTION_WORDS[profile])
     captions = _caption_words(caption_cues)
+    for cut in cuts:
+        # The words spoken during this card, so a picture can land on the word that names it.
+        start, end = cut["in_seconds"], cut["out_seconds"]
+        cut["words"] = [{"w": spoken_key(word["word"]), "t": round(word["startMs"] / 1000 - start, 2)}
+                        for word in captions if start <= word["startMs"] / 1000 < end and spoken_key(word["word"])]
     if srt_path:
         _write_srt(caption_cues, Path(srt_path))
 
@@ -661,7 +674,7 @@ def build_render_inputs(
     vertical = profile == "vertical_9_16"
     caption_props = {
         "wordsPerPage": CAPTION_WORDS[profile] + 4,
-        "fontSize": 44 if vertical else 36,
+        "fontSize": 52 if vertical else 40,
         "color": "#F5F8FC",
         "highlightColor": "#FFB84D",
         "backgroundColor": "rgba(11,27,51,0.90)",

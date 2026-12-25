@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { BHT, BhtBackdrop, BhtBoard, beatFrames, revealFrame, useBhtLayout, useSceneMotion } from "./BhtBoard";
+import { BHT, BhtBackdrop, BhtBoard, SpokenWord, beatFrames, revealFrame, spokenFrames, useBhtLayout, useSceneMotion } from "./BhtBoard";
 import { Trap, TrapCard } from "./BhtBeats";
 
 export type CodeBlock = { file: string; lang?: string; lines: string[]; focus?: number[]; verdict?: "good" | "bad" };
@@ -168,7 +168,7 @@ const ResultChip: React.FC<{ result: LabResult; at: number; font: number }> = ({
 export type LabCut = {
   title?: string; kicker?: string; beats?: number[]; progress?: [number, number]; episode?: string;
   code?: CodeBlock[] | null; memory?: { segments: MemorySegment[] } | null; result?: LabResult | null;
-  items?: string[] | null; trap?: Trap | null; hook?: boolean;
+  items?: string[] | null; trap?: Trap | null; hook?: boolean; words?: SpokenWord[];
 };
 
 /**
@@ -189,11 +189,21 @@ export const LabScene: React.FC<{ cut: LabCut }> = ({ cut }) => {
   const events = steps + verdicts + items.length + (cut.result ? 1 : 0) + (cut.trap ? 1 : 0);
   const B = beatFrames(cut.beats, fps);
   const at = (i: number) => (B.length > 1 ? revealFrame(i, events, B, durationInFrames, 0.1, 0.82) : Math.round(12 + (i * durationInFrames * 0.72) / Math.max(1, events)));
-  const stepAt = Array.from({ length: steps }, (_, k) => at(k));
-  const verdictAt = verdicts ? at(steps) : Infinity;
-  const itemAt = (i: number) => at(steps + verdicts + i);
-  const resultAt = at(steps + verdicts + items.length);
-  const trapAt = at(steps + verdicts + items.length + (cut.result ? 1 : 0));
+  // Each event lands on the word that names it (a block's variable, an item, the number), else on its beat.
+  const stepText = (k: number) => (segments[k] ? segments[k].label : code[0]?.lines[focus[k]] ?? "");
+  const texts = [
+    ...Array.from({ length: steps }, (_, k) => stepText(k)),
+    ...(verdicts ? [""] : []),
+    ...items,
+    ...(cut.result ? [cut.result.text] : []),
+    ...(cut.trap ? [cut.trap.wrong] : []),
+  ];
+  const when = spokenFrames(texts, cut.words, fps, at, 8);
+  const stepAt = when.slice(0, steps);
+  const verdictAt = verdicts ? when[steps] : Infinity;
+  const itemAt = (i: number) => when[steps + verdicts + i];
+  const resultAt = when[steps + verdicts + items.length];
+  const trapAt = when[steps + verdicts + items.length + (cut.result ? 1 : 0)];
   const step = stepAt.filter((f) => f <= frame).length - 1;
   // With byte blocks, a variable's line lights with its block; padding lights the variable that needs it.
   const focusFor = (k: number): number | null => {

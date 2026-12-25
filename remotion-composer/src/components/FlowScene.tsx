@@ -1,11 +1,11 @@
 import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { BHT, BhtBoard, beatFrames, revealFrame, useBhtLayout } from "./BhtBoard";
+import { BHT, BhtBoard, SpokenWord, beatFrames, revealFrame, spokenFrames, useBhtLayout } from "./BhtBoard";
 import { Trap, TrapCard, trapFrame } from "./BhtBeats";
 import { PlotFigure, PlotView } from "./PlotView";
 
 /** Steps appear one at a time, joined by a drawing connector; the current step glows. */
-export const FlowScene: React.FC<{ title?: string; steps: string[]; caption?: string; kicker?: string; figure?: PlotFigure | null; beats?: number[]; progress?: [number, number]; trap?: Trap | null }> = ({ title, steps, caption, kicker, figure, beats, progress, trap }) => {
+export const FlowScene: React.FC<{ title?: string; steps: string[]; caption?: string; kicker?: string; figure?: PlotFigure | null; beats?: number[]; progress?: [number, number]; trap?: Trap | null; words?: SpokenWord[] }> = ({ title, steps, caption, kicker, figure, beats, progress, trap, words }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
   const L = useBhtLayout();
@@ -14,7 +14,9 @@ export const FlowScene: React.FC<{ title?: string; steps: string[]; caption?: st
   const per = (durationInFrames * 0.8) / n;
   const B = beatFrames(beats, fps);
   // Each step lands on its own sentence when the voice gives one; otherwise steps share the card evenly.
-  const at = (i: number) => (B.length > 1 ? revealFrame(i, n, B, durationInFrames, 0.05, 0.8) : i * per);
+  const beat = (i: number) => (B.length > 1 ? revealFrame(i, n, B, durationInFrames, 0.05, 0.8) : i * per);
+  const when = spokenFrames(steps, words, fps, beat, 0);
+  const at = (i: number) => when[i] ?? beat(i);
   const current = Math.max(0, steps.reduce((c, _, i) => (frame >= at(i) ? i : c), 0));
   const slots = n + (trap ? 1.3 : 0);
   const aw = L.width - L.left - L.right;

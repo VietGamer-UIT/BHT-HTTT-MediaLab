@@ -1,6 +1,6 @@
 import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { BHT, BhtBoard, BhtBackdrop, EpisodeChip, SlamText, beatFrames, revealFrame, useBhtLayout, useSceneMotion } from "./BhtBoard";
+import { BHT, BhtBoard, BhtBackdrop, EpisodeChip, SlamText, SpokenWord, beatFrames, revealFrame, spokenFrames, useBhtLayout, useSceneMotion } from "./BhtBoard";
 import { MemeScene, QuizCard, Trap, TrapCard, trapFrame } from "./BhtBeats";
 import { CodeBlock, LabResult, LabScene, MemorySegment, QuizOptions, TeaserCard } from "./BhtLab";
 import { WithFigure } from "./FlowScene";
@@ -9,7 +9,7 @@ import { PlotFigure, PlotView } from "./PlotView";
 export type BhtSceneCut = {
   bhtKind: "hero" | "statement" | "formula" | "recap" | "stat" | "bars" | "figure" | "meme" | "quiz" | "lab" | "teaser";
   code?: CodeBlock[] | null; memory?: { segments: MemorySegment[] } | null; result?: LabResult | null;
-  options?: string[] | null; episode?: string; snap?: boolean;
+  options?: string[] | null; episode?: string; snap?: boolean; words?: SpokenWord[];
   beats?: number[]; progress?: [number, number]; trap?: Trap | null; stamp?: string;
   figure?: PlotFigure | null;
   hook?: boolean;
@@ -95,7 +95,9 @@ const Statement: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
   const L = useBhtLayout();
   const items = cut.items ?? [];
   const B = beatFrames(cut.beats, fps);
-  const at = (i: number) => (B.length > 1 ? revealFrame(i, items.length, B, durationInFrames) : 20 + (i * durationInFrames * 0.7) / Math.max(1, items.length));
+  const beat = (i: number) => (B.length > 1 ? revealFrame(i, items.length, B, durationInFrames) : 20 + (i * durationInFrames * 0.7) / Math.max(1, items.length));
+  const when = spokenFrames(items, cut.words, fps, beat, 8);
+  const at = (i: number) => when[i] ?? beat(i);
   const icon = spring({ frame: frame - 2, fps, config: { damping: 10 } });
   return (
     <BhtBoard kicker={cut.kicker} title={cut.title} beats={cut.beats} progress={cut.progress}>
@@ -161,7 +163,9 @@ const Recap: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
   const L = useBhtLayout();
   const items = cut.items ?? [];
   const B = beatFrames(cut.beats, fps);
-  const at = (i: number) => (B.length > 1 ? revealFrame(i, items.length, B, durationInFrames) : 8 + (i * durationInFrames * 0.75) / Math.max(1, items.length));
+  const beat = (i: number) => (B.length > 1 ? revealFrame(i, items.length, B, durationInFrames) : 8 + (i * durationInFrames * 0.75) / Math.max(1, items.length));
+  const when = spokenFrames(items, cut.words, fps, beat, 8);
+  const at = (i: number) => when[i] ?? beat(i);
   return (
     <BhtBoard kicker={cut.kicker} title={cut.title} beats={cut.beats} progress={cut.progress}>
       <WithFigure figure={cut.figure} font={36 * L.unit}>
