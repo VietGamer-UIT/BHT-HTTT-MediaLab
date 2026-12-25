@@ -1,0 +1,99 @@
+# Struct: cùng 3 biến mà khác số byte?
+Môn: Nhập môn lập trình
+Tập: Tập 1/2 · X-quang RAM
+
+## Hook
+Hook: Cùng 3 biến, khác số byte?
+```cpp A.cpp ✓
+struct A {
+  double a;
+  int b;
+  int c;
+};
+```
+```cpp B.cpp ✗
+struct B {
+  int a;
+  double b;
+  int c;
+};
+```
+- A: 16 byte
+- B: 24 byte
+Nhìn hai struct này nè.
+Cùng một double và hai int, chỉ khác thứ tự thôi.
+Vậy mà struct A chiếm 16 byte.
+Còn struct B lại vọt lên 24 byte.
+Tại sao vậy? Mình soi X-quang RAM liền nha.
+
+## Quy tắc alignment
+Trong RAM, mỗi ô là một byte, số thứ tự của ô gọi là offset.
+Quy tắc là mỗi biến phải đứng ở offset chia hết cho kích thước của nó.
+int bốn byte thì chỉ đứng ở 0, 4, 8, 12.
+double tám byte thì chỉ đứng ở 0, 8, 16.
+- int: 0, 4, 8, 12...
+- double: 0, 8, 16...
+Số: offset % alignment == 0
+
+## Soi struct B
+```cpp B.cpp
+struct B {
+> int a;
+> double b;
+> int c;
+};
+```
+Ô nhớ: int a 4 | đệm 4 | double b 8 | int c 4 | đệm 4
+Số: sizeof(B) = 24 byte ✗
+Giờ soi struct B từng dòng.
+Đầu tiên, int a chiếm byte 0 tới 3.
+Kế tiếp double b cần offset chia hết cho 8, nên máy chèn 4 byte đệm.
+Vậy double b nằm từ byte 8 tới 15.
+int c nằm tiếp từ byte 16 tới 19.
+Tổng kích thước phải là bội của 8, nên cuối struct đệm thêm 4 byte.
+Cộng lại đúng 24 byte.
+
+## Mẹo giảm đệm
+```cpp A.cpp
+struct A {
+> double a;
+> int b;
+> int c;
+};
+```
+Ô nhớ: double a 8 | int b 4 | int c 4
+Số: sizeof(A) = 16 byte ✓
+Mẹo là xếp biến lớn lên trước.
+double a đứng từ byte 0 tới 7.
+int b nằm từ 8 tới 11.
+int c nằm từ 12 tới 15, khít luôn, không cần đệm.
+Thế là chỉ còn 16 byte.
+
+## Union
+```cpp U2.cpp
+union U2 {
+> char s[10];
+  int x;
+};
+```
+Ô nhớ: char s[10] 10 | đệm 2
+Số: 10 → 12 byte
+Bẫy: sizeof(union) = biến lớn nhất => Làm tròn theo alignment lớn nhất
+Còn union thì mọi biến dùng chung một chỗ.
+Mảng char mười byte chiếm từ byte 0 tới 9.
+Nhưng int x cần alignment bốn, nên union đệm thêm hai byte.
+Từ mười thành mười hai byte.
+Vậy nên đừng nghĩ sizeof union luôn bằng biến lớn nhất.
+
+## Ba quy tắc vàng
+Tóm lại có ba quy tắc vàng.
+Mỗi biến đứng ở offset chia hết cho alignment của nó.
+Tổng kích thước là bội của alignment lớn nhất.
+Union dùng chung một chỗ, rồi làm tròn theo alignment lớn nhất.
+Đố nhanh nè, struct gồm char, int rồi short thì tốn mấy byte?
+Tập sau mình thực chiến với struct trong đề thi, nhớ theo dõi nha.
+- offset % alignment == 0
+- Tổng = bội của alignment lớn nhất
+- union: chung một chỗ, làm tròn
+Đố nhanh: struct { char c; int x; short s; } tốn mấy byte? | A. 7 byte | B. 8 byte | C. 12 byte
+Tập sau: Thực chiến | Lỗi cú pháp hay quên | Truyền struct vào hàm | Hai cú lừa phòng thi

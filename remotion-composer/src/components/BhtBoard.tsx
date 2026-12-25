@@ -88,13 +88,14 @@ export const BhtBackdrop: React.FC = () => {
 export const useSceneMotion = () => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
-  const enter = spring({ frame, fps, config: { damping: 16, stiffness: 110 } });
-  const exit = interpolate(frame, [durationInFrames - 9, durationInFrames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const enter = spring({ frame, fps, config: { damping: 15, stiffness: 120 } });
+  const exit = interpolate(frame, [durationInFrames - 8, durationInFrames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  // Push in on arrival and keep pushing through on the way out: the cut reads as one camera move.
   return {
     enter, exit,
     style: {
-      opacity: Math.min(enter, exit),
-      transform: `translateY(${interpolate(enter, [0, 1], [46, 0])}px) scale(${interpolate(exit, [0, 1], [0.97, 1])})`,
+      opacity: Math.min(enter * 1.3, exit),
+      transform: `translateY(${interpolate(enter, [0, 1], [36, 0])}px) scale(${interpolate(enter, [0, 1], [1.12, 1]) * interpolate(exit, [0, 1], [1.06, 1])})`,
     } as React.CSSProperties,
   };
 };
@@ -122,7 +123,52 @@ export const usePunch = (beats?: number[]): number => {
   const last = beatFrames(beats, fps).filter((b) => b > 0 && b <= frame).pop();
   if (last === undefined) return 1;
   const d = frame - last;
-  return 1 + 0.045 * Math.max(0, 1 - d / 7) * (d < 2 ? d / 2 : 1);
+  return 1 + 0.06 * Math.max(0, 1 - d / 8) * (d < 2 ? d / 2 : 1);
+};
+
+/** Which sentence of the card is being read, for moves that alternate direction on every beat. */
+export const useBeatIndex = (beats?: number[]): number => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  return beatFrames(beats, fps).filter((b) => b <= frame).length;
+};
+
+/** Words slam in one by one, big and amber: the opening question that stops the scroll. */
+export const SlamText: React.FC<{ text: string; size: number; step?: number; align?: "center" | "left" }> = ({ text, size, step = 4, align = "center" }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const words = text.split(/\s+/).filter(Boolean);
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: align === "center" ? "center" : "flex-start", columnGap: size * 0.26, rowGap: size * 0.06, lineHeight: 1.1 }}>
+      {words.map((word, i) => {
+        const f = frame - 2 - i * step;
+        const s = spring({ frame: f, fps, config: { damping: 9, stiffness: 230 } });
+        const jolt = f >= 0 && f < 6 ? Math.sin(f * 2.5) * (6 - f) * 0.9 : 0;
+        const key = /[?!]$/.test(word) || i === words.length - 1;
+        return (
+          <span key={i} style={{
+            display: "inline-block", fontSize: size, fontWeight: 900, whiteSpace: "nowrap", color: key ? BHT.accent : BHT.text,
+            textShadow: "0 5px 0 rgba(0,0,0,0.35)", opacity: Math.min(1, s * 2),
+            transform: `translate(${jolt}px, 0) scale(${interpolate(s, [0, 1], [2.3, 1])}) rotate(${interpolate(s, [0, 1], [i % 2 ? 7 : -7, 0])}deg)`,
+          }}>{word}</span>
+        );
+      })}
+    </div>
+  );
+};
+
+/** Episode label as a small pill, e.g. "Tập 1/2 · X-quang RAM". */
+export const EpisodeChip: React.FC<{ text: string }> = ({ text }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const L = useBhtLayout();
+  const s = spring({ frame: frame - 10, fps, config: { damping: 12 } });
+  return (
+    <div style={{
+      display: "inline-block", padding: `${5 * L.unit}px ${16 * L.unit}px`, borderRadius: 999, background: BHT.accent, color: BHT.bg,
+      fontWeight: 900, fontSize: (L.vertical ? 24 : 20) * L.unit, transform: `scale(${s})`, whiteSpace: "nowrap",
+    }}>{text}</div>
+  );
 };
 
 /** Part n of m as segments under the logo: done parts green, the current one fills amber. */
@@ -148,12 +194,13 @@ export const PartBar: React.FC<{ progress?: [number, number] }> = ({ progress })
 };
 
 /** Kicker + title under the logo band, content in the safe box. */
-export const BhtBoard: React.FC<{ title?: string; kicker?: string; children: React.ReactNode; align?: "center" | "start"; beats?: number[]; progress?: [number, number] }> = ({ title, kicker, children, align = "center", beats, progress }) => {
+export const BhtBoard: React.FC<{ title?: string; kicker?: string; children: React.ReactNode; align?: "center" | "start"; beats?: number[]; progress?: [number, number]; episode?: string; hook?: boolean }> = ({ title, kicker, children, align = "center", beats, progress, episode, hook }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const L = useBhtLayout();
   const { style } = useSceneMotion();
   const punch = usePunch(beats);
+  const tilt = (useBeatIndex(beats) % 2 ? 0.5 : -0.5) * (punch - 1) / 0.06;
   const bar = spring({ frame: frame - 6, fps, config: { damping: 20 } });
   return (
     <AbsoluteFill style={{ color: BHT.text, fontFamily: BHT.font }}>
@@ -165,10 +212,16 @@ export const BhtBoard: React.FC<{ title?: string; kicker?: string; children: Rea
         <PartBar progress={progress} />
         {(kicker || title) && (
           <div style={{ textAlign: L.vertical ? "center" : "left" }}>
-            {kicker && (
-              <div style={{ display: "inline-block", color: BHT.primary, fontWeight: 800, letterSpacing: 2, fontSize: (L.vertical ? 24 : 20) * L.unit, textTransform: "uppercase" }}>{kicker}</div>
+            <div style={{ display: "flex", gap: 12 * L.unit, alignItems: "center", justifyContent: L.vertical ? "center" : "flex-start", flexWrap: "wrap" }}>
+              {kicker && (
+                <div style={{ display: "inline-block", color: BHT.primary, fontWeight: 800, letterSpacing: 2, fontSize: (L.vertical ? 24 : 20) * L.unit, textTransform: "uppercase" }}>{kicker}</div>
+              )}
+              {episode && <EpisodeChip text={episode} />}
+            </div>
+            {title && hook && (
+              <div style={{ marginTop: 6 * L.unit }}><SlamText text={title} size={(L.vertical ? 66 : 56) * L.unit} align={L.vertical ? "center" : "left"} /></div>
             )}
-            {title && (
+            {title && !hook && (
               <div style={{ fontWeight: 800, fontSize: (L.vertical ? 58 : 50) * L.unit, lineHeight: 1.18, marginTop: 6 * L.unit }}>{title}</div>
             )}
             <div style={{
@@ -178,8 +231,41 @@ export const BhtBoard: React.FC<{ title?: string; kicker?: string; children: Rea
             }} />
           </div>
         )}
-        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", justifyContent: align === "center" ? "center" : "flex-start", transform: `scale(${punch})` }}>{children}</div>
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", justifyContent: align === "center" ? "center" : "flex-start", transform: `scale(${punch}) rotate(${tilt}deg)` }}>{children}</div>
       </div>
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * A swipe between scenes: two angled bands in the brand colours cross the screen right on the cut,
+ * hiding it, with a short flash. Cheap divs only, so rendering stays fast.
+ */
+export const BhtTransitions: React.FC<{ cuts: { in_seconds: number }[] }> = ({ cuts }) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const cut = cuts.slice(1).map((c) => Math.round(c.in_seconds * fps)).find((at) => frame >= at - 7 && frame < at + 7);
+  if (cut === undefined) return null;
+  const p = (frame - (cut - 7)) / 14;
+  const diag = Math.hypot(width, height);
+  const main = Math.max(width, height) * 0.75;
+  // Each band's centre crosses from off-screen left to off-screen right; the wide one covers the cut.
+  const band = (offset: number, color: string, thick: number) => {
+    const reach = width / 2 + thick / 2 + diag * 0.35;
+    const centre = width / 2 + interpolate(p, [0, 1], [-reach, reach]) + offset;
+    return (
+      <div style={{
+        position: "absolute", left: centre - thick / 2, top: height / 2 - diag * 0.6, width: thick, height: diag * 1.2,
+        background: color, transform: "rotate(18deg)", boxShadow: `0 0 60px ${color}`,
+      }} />
+    );
+  };
+  const flash = Math.max(0, 1 - Math.abs(frame - cut) / 3) * 0.35;
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
+      {band(0, BHT.primary, main)}
+      {band(-main * 0.62, BHT.accent, main * 0.12)}
+      <AbsoluteFill style={{ background: "#fff", opacity: flash }} />
     </AbsoluteFill>
   );
 };

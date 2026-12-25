@@ -36,6 +36,7 @@ import { ProviderChip } from "./components/ProviderChip";
 import { resolveAsset } from "./lib/resolveAsset";
 import { BhtScene } from "./components/BhtScenes";
 import { BhtMascotLayer } from "./components/BhtMascot";
+import { BhtTransitions } from "./components/BhtBoard";
 import type { ParticleType } from "./components/ParticleOverlay";
 import { resolveTheme, type ThemeConfig, DEFAULT_THEME } from "./Root";
 
@@ -972,6 +973,9 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
 
       {/* Layer 2b: BHT mascot, one figure for the whole video */}
       {(props as { mascot?: { enabled?: boolean } }).mascot?.enabled && <BhtMascotLayer cuts={cuts as any} />}
+
+      {/* Layer 2c: swipe transitions on every BHT cut */}
+      {cuts.some((c) => c.type === "bht_scene") && <BhtTransitions cuts={cuts} />}
 
       {/* Layer 3: Captions (word-by-word highlight) */}
       {captions && captions.length > 0 && (

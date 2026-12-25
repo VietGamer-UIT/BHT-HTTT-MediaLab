@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
-    paths: [lib/branding.py, tools/video/bht_plot.py, tools/video/bht_script.py, tools/video/bht_lesson.py, remotion-composer/src/**, scripts/ci/plot_render_check.py, scripts/ci/beats_render_check.py, tests/fixtures/do-thi/**, examples/tich-phan-kep.txt, examples/hook-hai-nhip-nhanh.txt, .github/workflows/plot.yml]
+    paths: [lib/branding.py, tools/video/bht_plot.py, tools/video/bht_script.py, tools/video/bht_lesson.py, remotion-composer/src/**, scripts/ci/plot_render_check.py, scripts/ci/beats_render_check.py, tests/fixtures/do-thi/**, examples/tich-phan-kep.txt, examples/hook-hai-nhip-nhanh.txt, examples/struct-x-quang-ram.txt, scripts/ci/lab_render_check.py, .github/workflows/plot.yml]
 
 permissions:
   contents: read
@@ -35,6 +35,10 @@ jobs:
       - name: The funny hook sample shows each beat, the stamp, the trap and the quick quiz
         shell: cmd
         run: .venv\Scripts\python.exe scripts\ci\beats_render_check.py
+
+      - name: The struct sample shows code cards, byte cells, the result, quiz answers and the next episode
+        shell: cmd
+        run: .venv\Scripts\python.exe scripts\ci\lab_render_check.py
 
       - name: Keep the frames
         if: always()

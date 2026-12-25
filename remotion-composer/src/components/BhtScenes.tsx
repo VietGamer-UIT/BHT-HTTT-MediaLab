@@ -1,12 +1,15 @@
 import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { BHT, BhtBoard, BhtBackdrop, beatFrames, revealFrame, useBhtLayout, useSceneMotion } from "./BhtBoard";
+import { BHT, BhtBoard, BhtBackdrop, EpisodeChip, SlamText, beatFrames, revealFrame, useBhtLayout, useSceneMotion } from "./BhtBoard";
 import { MemeScene, QuizCard, Trap, TrapCard, trapFrame } from "./BhtBeats";
+import { CodeBlock, LabResult, LabScene, MemorySegment, QuizOptions, TeaserCard } from "./BhtLab";
 import { WithFigure } from "./FlowScene";
 import { PlotFigure, PlotView } from "./PlotView";
 
 export type BhtSceneCut = {
-  bhtKind: "hero" | "statement" | "formula" | "recap" | "stat" | "bars" | "figure" | "meme" | "quiz";
+  bhtKind: "hero" | "statement" | "formula" | "recap" | "stat" | "bars" | "figure" | "meme" | "quiz" | "lab" | "teaser";
+  code?: CodeBlock[] | null; memory?: { segments: MemorySegment[] } | null; result?: LabResult | null;
+  options?: string[] | null; episode?: string; snap?: boolean;
   beats?: number[]; progress?: [number, number]; trap?: Trap | null; stamp?: string;
   figure?: PlotFigure | null;
   hook?: boolean;
@@ -70,7 +73,10 @@ const Hero: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
             transform: `scale(${interpolate(ring, [0, 1], [0.7, 1])})`, textAlign: "center",
           }}>{cut.kicker}</div>
         )}
-        <KineticText text={cut.title ?? ""} size={(cut.hook ? (words <= 7 ? 84 : words <= 12 ? 70 : 58) : L.vertical ? 84 : (cut.opening ? 84 : 76)) * L.unit} delay={6} />
+        {cut.episode && <EpisodeChip text={cut.episode} />}
+        {cut.hook
+          ? <SlamText text={cut.title ?? ""} size={(words <= 7 ? 90 : words <= 12 ? 74 : 60) * L.unit} />
+          : <KineticText text={cut.title ?? ""} size={(L.vertical ? 84 : (cut.opening ? 84 : 76)) * L.unit} delay={6} />}
         {cut.subtitle && (
           <div style={{
             opacity: sub, transform: `translateY(${interpolate(sub, [0, 1], [20, 0])}px)`,
@@ -177,6 +183,13 @@ const Recap: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
           );
         })}
         {cut.trap && <TrapCard trap={cut.trap} font={(cut.figure ? 28 : 34) * L.unit} at={trapFrame(items.length, B, durationInFrames, items.length ? at(items.length - 1) : 0)} />}
+        {cut.snap && (
+          <div style={{
+            alignSelf: "center", marginTop: 6 * L.unit, padding: `${8 * L.unit}px ${24 * L.unit}px`, borderRadius: 999,
+            border: `2px solid ${BHT.accent}`, color: BHT.accent, fontWeight: 900, fontSize: 30 * L.unit,
+            transform: `scale(${spring({ frame: frame - Math.round(durationInFrames * 0.6), fps, config: { damping: 9 } })})`,
+          }}>Chụp màn hình lại nha!</div>
+        )}
       </div>
       </WithFigure>
     </BhtBoard>
@@ -264,7 +277,10 @@ const FigureTrap: React.FC<{ trap: Trap; beats?: number[] }> = ({ trap, beats })
 export const BhtScene: React.FC<{ cut: BhtSceneCut }> = ({ cut }) => {
   switch (cut.bhtKind) {
     case "meme": return <MemeScene shout={cut.title ?? ""} lines={cut.items ?? []} stamp={cut.stamp} beats={cut.beats} />;
-    case "quiz": return <QuizCard question={cut.text ?? ""} kicker={cut.kicker} progress={cut.progress} beats={cut.beats} />;
+    case "quiz": return <QuizCard question={cut.text ?? ""} kicker={cut.kicker} progress={cut.progress} beats={cut.beats}
+      extra={cut.options && cut.options.length ? <QuizOptions options={cut.options} beats={cut.beats} /> : undefined} />;
+    case "lab": return <LabScene cut={cut} />;
+    case "teaser": return <TeaserCard title={cut.title ?? ""} items={cut.items ?? []} beats={cut.beats} />;
     case "hero": return <Hero cut={cut} />;
     case "formula": return <Formula cut={cut} />;
     case "recap": return <Recap cut={cut} />;
