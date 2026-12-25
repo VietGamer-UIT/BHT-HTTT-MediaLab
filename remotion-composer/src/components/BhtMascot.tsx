@@ -7,7 +7,7 @@ import { bhtLayout } from "./BhtBoard";
  * eyes and a graduation cap. Drawn as SVG so it scales cleanly and costs nothing to render.
  * Poses follow the scene; all motion is driven by the frame number so renders are deterministic.
  */
-export type MascotPose = "idle" | "wave" | "point" | "explain" | "think" | "surprise" | "cheer";
+export type MascotPose = "idle" | "wave" | "point" | "explain" | "think" | "surprise" | "cheer" | "trap" | "snap";
 
 const ARM = "#2F55D6";
 const INK = "#14183D";
@@ -24,7 +24,7 @@ export const BhtMascotFigure: React.FC<{ pose: MascotPose; prev?: MascotPose; t:
   const id = "mlm" + React.useId().replace(/[^a-zA-Z0-9]/g, "");
   const k = Math.min(1, Math.max(0, t));
   const happy = pose === "cheer";
-  const surprised = pose === "surprise";
+  const surprised = pose === "surprise" || pose === "trap";
   const jump = happy ? Math.abs(Math.sin(frame / 7)) : 0;
   const bob = happy ? -30 * jump * k : -5 * (0.5 + 0.5 * Math.sin(frame / 12));
   const squash = happy ? 1 + 0.05 * (1 - jump) : 1 + 0.015 * Math.sin(frame / 12);
@@ -42,6 +42,9 @@ export const BhtMascotFigure: React.FC<{ pose: MascotPose; prev?: MascotPose; t:
     think: [rest, <Hand key="r" cx={126} cy={160} id={id} rx={12} ry={11} />],
     surprise: [<Hand key="l" cx={26} cy={124} rot={-55} id={id} />, <Hand key="r" cx={174} cy={124} rot={55} id={id} />],
     cheer: [<Hand key="l" cx={34} cy={100} rot={-35 - 10 * Math.sin(frame / 5)} id={id} />, <Hand key="r" cx={166} cy={100} rot={35 + 10 * Math.sin(frame / 5)} id={id} />],
+    // Both hands hold a prop in front of the belly: the "BẪY!" sign or a camera (drawn after the body).
+    trap: [rest, <Hand key="r" cx={168} cy={152} rot={-25} id={id} />],
+    snap: [rest, <Hand key="r" cx={168} cy={152} rot={-25} id={id} />],
   };
   const [back, front] = arms[pose] ?? arms.idle;
   const eye = (cx: number) => happy ? (
@@ -125,6 +128,26 @@ export const BhtMascotFigure: React.FC<{ pose: MascotPose; prev?: MascotPose; t:
           </g>
         </g>
       </g>
+      {(pose === "trap" || pose === "snap") && (
+        <g opacity={k} transform={`translate(0 ${bob + (pose === "trap" ? -3 * Math.abs(Math.sin(frame / 5)) : 0)})`}>
+          {pose === "trap" ? (
+            <g transform={`rotate(${-6 + 3 * Math.sin(frame / 6)} 105 168)`}>
+              <rect x={58} y={146} width={94} height={44} rx={8} fill="#FF6B81" stroke="#fff" strokeWidth={3} />
+              <text x={105} y={177} textAnchor="middle" fontSize={25} fontWeight={900} fill="#fff">BẪY!</text>
+            </g>
+          ) : (
+            <g>
+              <rect x={66} y={150} width={78} height={48} rx={9} fill="#1B2462" stroke="#9DB2CE" strokeWidth={2.5} />
+              <rect x={78} y={143} width={22} height={10} rx={3} fill="#1B2462" />
+              <circle cx={105} cy={174} r={15} fill="#0D0F2E" stroke="#4CC2FF" strokeWidth={4} />
+              <circle cx={100} cy={169} r={4} fill="#fff" opacity={0.8} />
+              {frame % 45 < 4 && <circle cx={130} cy={160} r={26} fill="#fff" opacity={0.85} />}
+            </g>
+          )}
+          <ellipse cx={58} cy={170} rx={11} ry={15} fill={`url(#${id}arm)`} />
+          <ellipse cx={152} cy={170} rx={11} ry={15} fill={`url(#${id}arm)`} />
+        </g>
+      )}
     </svg>
   );
 };

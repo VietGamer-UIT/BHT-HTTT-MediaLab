@@ -41,6 +41,12 @@ PLOT_KEYS = {"đồ thị", "do thi", "plot"}
 TRAP_KEYS = {"bẫy", "bay", "trap"}
 QUIZ_KEYS = {"đố nhanh", "do nhanh", "quiz"}
 STAMP_KEYS = {"dấu", "dau", "stamp"}
+MEMORY_KEYS = {"ô nhớ", "o nho", "memory"}
+RESULT_KEYS = {"số", "so", "result"}
+TEASER_KEYS = {"tập sau", "tap sau", "next"}
+EPISODE_KEYS = {"tập", "tap", "episode"}
+PAD_WORDS = ("đệm", "dem", "pad")
+CODE_LINES, CODE_WIDTH, MEMORY_CELLS = 10, 48, 64
 
 
 def _key(line: str) -> str:
@@ -56,24 +62,96 @@ def _trap(value: str, label: str) -> dict[str, str]:
     return {"wrong": wrong, **({"right": right} if right else {})}
 
 
+def _verdict(text: str) -> tuple[str, str | None]:
+    """A trailing ✓ or ✗ marks something right (green) or wrong (red)."""
+    text = text.strip()
+    for mark, verdict in (("✓", "good"), ("✔", "good"), ("✗", "bad"), ("✘", "bad"), ("❌", "bad")):
+        if text.endswith(mark):
+            return text[: -len(mark)].strip(), verdict
+    return text, None
+
+
+def _code_open(line: str, label: str) -> dict[str, Any]:
+    """'```cpp struct_B.cpp ✗' opens a code card: language, file name and an optional verdict."""
+    head, verdict = _verdict(line[3:])
+    words = head.split()
+    lang = words[0] if words and "." not in words[0] else ""
+    name = " ".join(words[1:] if lang else words)[:30]
+    return {"file": name or (f"code.{lang}" if lang else "code"), "lang": lang[:12], "lines": [], "focus": [],
+            **({"verdict": verdict} if verdict else {})}
+
+
+def _memory(value: str, label: str) -> dict[str, Any]:
+    """'Ô nhớ: int a 4 | đệm 4 | double b 8': byte cells in rows of 8, filled one block per sentence."""
+    segments, total = [], 0
+    for chunk in [c.strip() for c in value.split("|") if c.strip()]:
+        name, _, size = chunk.rpartition(" ")
+        if not size.isdigit() or not name.strip() or int(size) < 1:
+            raise ValueError(f"Phần \"{label}\", dòng Ô nhớ: mỗi khối ghi tên rồi số byte, cách nhau bằng |, "
+                             "ví dụ: Ô nhớ: int a 4 | đệm 4 | double b 8")
+        name = name.strip()[:24]
+        segments.append({"label": name, "size": int(size), **({"pad": True} if name.casefold().startswith(PAD_WORDS) else {})})
+        total += int(size)
+    if not segments or total > MEMORY_CELLS or len(segments) > 12:
+        raise ValueError(f"Phần \"{label}\", dòng Ô nhớ: tối đa 12 khối và {MEMORY_CELLS} byte.")
+    return {"segments": segments}
+
+
 def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict[str, Any], list[Path]]:
     """Read the plain-text script. Returns the lesson and the image files it uses."""
     images = images or {}
-    title, kicker, sections, used, needed = "", "", [], set(), []
+    title, kicker, episode, sections, used, needed = "", "", "", [], set(), []
     current: dict[str, Any] | None = None
+    block: dict[str, Any] | None = None
     for raw in text.splitlines():
         line = raw.strip()
+        if block is not None:
+            # Inside a code card the indentation is kept; a leading ">" marks a line to light up.
+            if line.startswith("```"):
+                if not any(code.strip() for code in block["lines"]):
+                    raise ValueError(f"Phần \"{current['label']}\" có khung code trống.")
+                block = None
+                continue
+            code = raw.rstrip().replace("\t", "    ")
+            if code.lstrip().startswith(">"):
+                code = code.replace(">", " ", 1) if code.startswith(">") else code.replace(">", "", 1)
+                block["focus"].append(len(block["lines"]))
+            if len(block["lines"]) >= CODE_LINES or len(code) > CODE_WIDTH:
+                raise ValueError(f"Phần \"{current['label']}\": khung code tối đa {CODE_LINES} dòng, "
+                                 f"mỗi dòng dưới {CODE_WIDTH} ký tự để đọc được trên điện thoại.")
+            block["lines"].append(code)
+            continue
         if not line:
             continue
         if line.startswith("## "):
             current = {"label": line[3:].strip()[:60], "speech": [], "items": [], "image": None, "plot": None, "hook": None,
-                       "trap": None, "quiz": None, "stamp": None}
+                       "trap": None, "quiz": None, "stamp": None, "code": [], "memory": None, "result": None,
+                       "options": [], "teaser": None}
             sections.append(current)
         elif line.startswith("# ") and not title:
             title = line[2:].strip()
         elif current is None:
             if line.casefold().startswith("môn:"):
                 kicker = line.split(":", 1)[1].strip()[:60]
+            elif _key(line) in EPISODE_KEYS:
+                episode = line.split(":", 1)[1].strip()[:60]
+        elif line.startswith("```"):
+            if len(current["code"]) >= 2:
+                raise ValueError(f"Phần \"{current['label']}\" có hơn hai khung code. Mỗi phần tối đa hai khung để so sánh.")
+            block = _code_open(line, current["label"])
+            current["code"].append(block)
+        elif _key(line) in MEMORY_KEYS:
+            current["memory"] = _memory(line.split(":", 1)[1], current["label"])
+        elif _key(line) in RESULT_KEYS:
+            value, verdict = _verdict(line.split(":", 1)[1])
+            if not 1 <= len(value) <= 40:
+                raise ValueError(f"Phần \"{current['label']}\", dòng Số: ghi ngắn dưới 40 ký tự, ví dụ: Số: sizeof(B) = 24 byte ✗")
+            current["result"] = {"text": value, **({"verdict": verdict} if verdict else {})}
+        elif _key(line) in TEASER_KEYS:
+            parts = [p.strip() for p in line.split(":", 1)[1].split("|") if p.strip()]
+            if not parts or len(parts[0]) > 40 or len(parts) > 5 or any(len(p) > 60 for p in parts[1:]):
+                raise ValueError("Dòng Tập sau: tên tập dưới 40 ký tự, rồi tối đa 4 ý, cách nhau bằng |.")
+            current["teaser"] = {"title": parts[0], "items": parts[1:]}
         elif line.startswith(("- ", "* ", "• ")):
             current["items"].append(line[2:].strip()[:80])
         elif _key(line) in PLOT_KEYS:
@@ -98,10 +176,13 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
                 raise ValueError(f"Phần \"{current['label']}\" có hai dòng Bẫy. Mỗi phần một bẫy thôi.")
             current["trap"] = _trap(line.split(":", 1)[1], current["label"])
         elif _key(line) in QUIZ_KEYS:
-            quiz = line.split(":", 1)[1].strip()
+            quiz, *options = [p.strip() for p in line.split(":", 1)[1].split("|")]
+            options = [o for o in options if o]
             if not 3 <= len(quiz) <= 120:
                 raise ValueError("Dòng Đố nhanh cần từ 3 đến 120 ký tự.")
-            current["quiz"] = quiz
+            if len(options) > 4 or any(len(o) > 24 for o in options):
+                raise ValueError("Dòng Đố nhanh: tối đa 4 đáp án sau dấu |, mỗi đáp án dưới 24 ký tự.")
+            current["quiz"], current["options"] = quiz, options
         elif _key(line) in STAMP_KEYS:
             if len(sections) > 1:
                 raise ValueError(f"Dòng Dấu nằm ở phần \"{current['label']}\". Con dấu chỉ dùng ở phần đầu, cùng với Hook.")
@@ -116,6 +197,8 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
             current["image"] = images[name.casefold()]
         else:
             current["speech"].append(line)
+    if block is not None:
+        raise ValueError(f"Phần \"{current['label']}\" mở khung code bằng ``` mà chưa đóng lại.")
     if len(title) < 3:
         raise ValueError("Dòng đầu kịch bản phải là tên video, bắt đầu bằng '# '.")
     for part in sections:
@@ -123,6 +206,8 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
             part["speech"].append(part["hook"])
         if part["quiz"] and not part["speech"]:
             part["speech"].append(part["quiz"])
+        if part["teaser"] and not part["speech"]:
+            part["speech"].append("Tập sau: " + part["teaser"]["title"] + ".")
         if part["stamp"] and not part["hook"]:
             raise ValueError("Dòng Dấu cần đi cùng dòng Hook ở phần đầu.")
     sections = [s for s in sections if s["speech"]]
@@ -132,13 +217,24 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
     for index, part in enumerate(sections):
         speech = " ".join(part["speech"])
         last = index == len(sections) - 1
+        lab = bool(part["code"] or part["memory"] or part["result"])
         if part["image"] is not None:
             cue: dict[str, Any] = {"type": "diagram", "description": part["label"], "source_id": part["image"].name}
             if part["image"] not in needed:
                 needed.append(part["image"])
                 assets.append({"path": part["image"].name, "purpose": part["label"], "permission": "user_owned"})
-        elif part["quiz"] and not part["items"] and not part["plot"] and not part["trap"]:
-            cue = {"type": "quiz", "description": part["label"], "quiz": part["quiz"]}
+        elif part["teaser"] and not (part["items"] or part["plot"] or part["trap"] or part["quiz"] or lab):
+            cue = {"type": "teaser", "description": part["label"], "teaser": part["teaser"]}
+        elif part["quiz"] and not part["items"] and not part["plot"] and not part["trap"] and not lab:
+            cue = {"type": "quiz", "description": part["label"], "quiz": part["quiz"],
+                   **({"options": part["options"]} if part["options"] else {})}
+        elif lab:
+            # Code, byte cells and the result number share one card that builds up sentence by sentence.
+            cue = {"type": "code", "description": part["label"]}
+            if index == 0:
+                if part["hook"]:
+                    cue["hook"] = part["hook"]
+                part["label"] = (part["hook"] or part["label"])[:60]
         elif part["plot"] and not part["items"]:
             cue = {"type": "diagram", "description": part["label"]}
         elif index == 0 and not part["plot"]:
@@ -153,7 +249,7 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
             cue = {"type": "flow", "description": part["label"]}
         else:
             cue = {"type": "step", "description": part["label"]}
-        if part["items"] and (cue["type"] not in {"title", "diagram", "quiz"} or cue.get("hook")):
+        if part["items"] and (cue["type"] not in {"title", "diagram", "quiz", "teaser"} or cue.get("hook")):
             # A hook's lines are the joke told beat by beat: chat bubbles or short punchlines.
             cue["items"] = part["items"][:8]
         if part["stamp"] and cue.get("hook"):
@@ -162,9 +258,16 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
             cue["plot"] = part["plot"]
         if part["trap"] and cue["type"] != "title":
             cue["trap"] = part["trap"]
+        if cue["type"] == "code":
+            for key in ("code", "memory", "result"):
+                if part[key]:
+                    cue[key] = part[key]
         cues = [cue]
         if part["quiz"] and cue["type"] != "quiz":
-            cues.append({"type": "quiz", "description": part["label"], "quiz": part["quiz"]})
+            cues.append({"type": "quiz", "description": part["label"], "quiz": part["quiz"],
+                         **({"options": part["options"]} if part["options"] else {})})
+        if part["teaser"] and cue["type"] != "teaser":
+            cues.append({"type": "teaser", "description": part["label"], "teaser": part["teaser"]})
         out.append({"id": _slug(part["label"], used), "label": part["label"], "narration": speech,
                     "estimated_duration_seconds": min(120, max(3, round(len(speech.split()) / 2.6, 1))),
                     "visual_cues": cues})
@@ -178,6 +281,8 @@ def parse_script(text: str, images: dict[str, Path] | None = None) -> tuple[dict
     }
     if kicker:
         lesson["kicker"] = kicker
+    if episode:
+        lesson["episode"] = episode
     if assets:
         lesson["assets"] = assets
     return lesson, needed

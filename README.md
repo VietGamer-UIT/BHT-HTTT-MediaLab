@@ -61,9 +61,9 @@ MediaLab đọc được PDF (cả PDF chụp/quét), Word (`.docx`, `.doc`), Po
 
 Câu hỏi ngắn thì máy phải tự soạn bài, nên kết quả tùy vào máy và mô hình. Muốn chắc ăn, bạn tự viết kịch bản rồi dán vào ô đề bài. MediaLab dựng thẳng ra video, không qua bước AI soạn bài, có Ollama hay không cũng được.
 
-Bấm **Chèn kịch bản mẫu** trên thẻ Video giải bài để xem mẫu, hoặc mở `examples/kich-ban-mau.txt`. Nút **Mẫu hook hài, nhịp nhanh** chèn bài Ma trận chuyển cơ sở viết theo kiểu mở bằng một câu đùa rồi mới vào bài (`examples/hook-hai-nhip-nhanh.txt`). Bài có đồ thị 3D thì xem `examples/tich-phan-kep.txt`. Quy ước rất ít:
+Bấm **Chèn kịch bản mẫu** trên thẻ Video giải bài để xem mẫu, hoặc mở `examples/kich-ban-mau.txt`. Nút **Mẫu hook hài, nhịp nhanh** chèn bài Ma trận chuyển cơ sở viết theo kiểu mở bằng một câu đùa rồi mới vào bài (`examples/hook-hai-nhip-nhanh.txt`). Bài có đồ thị 3D thì xem `examples/tich-phan-kep.txt`. Nút **Mẫu code và ô nhớ** chèn bài struct và union của Nhập môn lập trình, có khung code sáng từng dòng và ô nhớ xếp từng khối (`examples/struct-x-quang-ram.txt`). Quy ước rất ít:
 
-- Dòng đầu `# Tên video`. Dòng `Môn: Hệ điều hành` ngay dưới là tùy chọn.
+- Dòng đầu `# Tên video`. Dòng `Môn: Hệ điều hành` và `Tập: Tập 1/2 · X-quang RAM` ngay dưới là tùy chọn; tên tập hiện thành nhãn vàng ở cảnh mở đầu.
 - Mỗi phần bắt đầu bằng `## Tên phần`. Các dòng thường bên dưới là lời đọc.
 - Dòng bắt đầu bằng `- ` là ý hiện trên màn hình, tối đa 8 ý mỗi phần.
 - Dòng `Hình: so-do.png` cho phần đó hiện ảnh của bạn. Nhớ đính kèm file ảnh cùng tên.
@@ -71,9 +71,13 @@ Bấm **Chèn kịch bản mẫu** trên thẻ Video giải bài để xem mẫu
 - Dòng `Hook: Tích phân kép thật ra chỉ là đổ nước vào khuôn?` ở phần đầu cho cảnh mở đầu hiện to câu đó, tên video thu nhỏ bên dưới. Hook chỉ hiện chữ, lời đọc vẫn là các dòng thường; phần đầu không có lời đọc thì MediaLab đọc luôn câu hook.
 - Phần đầu có `Hook:` mà thêm dòng `- ` thì thành cảnh kể chuyện cười: câu hook hét to trước, mỗi câu đọc tiếp theo hiện thêm một dòng. Dòng dạng `- Ai: lời nói` thành bong bóng chat, hai người hai bên. Dòng `Dấu: TOANG!` đóng một con dấu đỏ ở câu cuối, màn hình rung một cái.
 - Dòng `Bẫy: chỗ hay sai => cách đúng` thêm nhãn BẪY đỏ: chỗ sai bị gạch ngang kèm dấu ✗, cách đúng hiện sau với dấu ✓. Bỏ phần `=> ...` nếu chỉ muốn cảnh báo.
-- Dòng `Đố nhanh: câu hỏi` thêm một cảnh đố cuối phần, kèm lời nhắc ghi đáp án ở bình luận. Cảnh này ăn câu đọc cuối cùng của phần, nên câu đó nên là câu đố.
+- Dòng `Đố nhanh: câu hỏi` thêm một cảnh đố cuối phần, kèm lời nhắc ghi đáp án ở bình luận. Cảnh này ăn câu đọc cuối cùng của phần, nên câu đó nên là câu đố. Thêm đáp án sau dấu `|`, ví dụ `Đố nhanh: Tốn mấy byte? | A. 7 byte | B. 8 byte | C. 12 byte`, thì đáp án hiện thành nút bấm kèm ô bình luận mẫu.
+- Khung code đặt giữa hai dòng ` ``` `. Dòng mở ghi ngôn ngữ, tên file và dấu ✓ hoặc ✗ nếu muốn chấm đúng sai, ví dụ ` ```cpp B.cpp ✗`. Thụt lề giữ nguyên. Đặt dấu `>` ở đầu dòng nào thì dòng đó sáng lên lần lượt theo từng câu đọc. Mỗi phần tối đa hai khung để so sánh, mỗi khung 10 dòng, mỗi dòng dưới 48 ký tự.
+- Dòng `Ô nhớ: int a 4 | đệm 4 | double b 8` vẽ dãy ô byte, hàng 8 ô. Mỗi câu đọc thả thêm một khối; khối tên bắt đầu bằng "đệm" có sọc vàng. Khi phần có cả khung code đánh dấu `>`, dòng của biến sáng cùng lúc với khối của biến đó.
+- Dòng `Số: sizeof(B) = 24 byte ✗` hiện con số chốt thật to, xanh khi có ✓, đỏ khi có ✗.
+- Dòng `Tập sau: Thực chiến | Lỗi cú pháp hay quên | Truyền struct vào hàm` thêm thẻ giới thiệu tập sau ở cuối, ăn câu đọc cuối cùng của phần.
 
-Hình đổi theo từng câu đọc: mỗi câu hiện thêm một ý, khung hình nảy nhẹ khi sang câu mới, thanh tiến độ trên đầu cho biết đang ở phần mấy. Muốn video có nhịp thì viết câu ngắn, mỗi câu một ý.
+Hình đổi theo từng câu đọc: mỗi câu hiện thêm một ý, khung hình nảy và nghiêng nhẹ khi sang câu mới, thanh tiến độ trên đầu cho biết đang ở phần mấy. Giữa hai cảnh có một vệt màu quét ngang che chỗ cắt, cảnh mới phóng vào. Câu hook bung từng chữ. Linh vật giơ bảng BẪY! khi có bẫy và cầm máy ảnh ở phần tóm tắt cuối. Muốn video có nhịp thì viết câu ngắn, mỗi câu một ý.
 
 Phần đầu hiện thành màn tiêu đề, phần cuối có ý thì thành phần tóm tắt. Bạn cũng có thể lưu kịch bản ra file `.txt` rồi đính kèm thay vì dán. Ai quen JSON thì đính kèm file `.lesson.json` theo `schemas/artifacts/bht-lesson.schema.json`, xem mẫu trong `examples/lessons/`.
 

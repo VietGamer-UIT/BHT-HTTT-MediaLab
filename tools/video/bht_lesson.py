@@ -12,6 +12,7 @@ import argparse
 import json
 import math
 import re
+import unicodedata
 import subprocess
 import time
 from pathlib import Path
@@ -375,7 +376,16 @@ def _cue_cut(
 
     items = [str(item) for item in cue.get("items") or []]
     if cue_type == "quiz":
-        return {**base, "type": "bht_scene", "bhtKind": "quiz", "title": "Đố nhanh", "text": cue.get("quiz") or description}
+        return {**base, "type": "bht_scene", "bhtKind": "quiz", "title": "Đố nhanh", "text": cue.get("quiz") or description,
+                **({"options": list(cue["options"])} if cue.get("options") else {})}
+    if cue_type == "teaser":
+        teaser = cue.get("teaser") or {"title": description}
+        return {**base, "type": "bht_scene", "bhtKind": "teaser", "title": teaser["title"], "items": list(teaser.get("items") or []) or None}
+    if cue_type == "code" and (cue.get("code") or cue.get("memory") or cue.get("result")):
+        # Code card, byte cells and the result: each sentence lights the next line and drops the next block.
+        return {**base, "type": "bht_scene", "bhtKind": "lab", "title": cue.get("hook") or section["label"],
+                "items": items or None, "code": cue.get("code") or None, "memory": cue.get("memory"),
+                "result": cue.get("result"), **({"hook": True} if cue.get("hook") else {})}
     if cue_type == "title":
         if cue.get("hook") and (items or cue.get("stamp")):
             # The joke told beat by beat: a shout, then chat bubbles or punchlines, then the stamp.
@@ -415,12 +425,19 @@ def _cue_cut(
     }
 
 
+def spoken_key(word: str) -> str:
+    """A word as the scenes match it: lower case, no tone marks, letters and digits only."""
+    plain = unicodedata.normalize("NFD", word.casefold().replace("đ", "d"))
+    return re.sub(r"[^a-z0-9]", "", "".join(ch for ch in plain if unicodedata.category(ch) != "Mn"))
+
+
 CAPTION_BREAK_BEFORE = {
     "và", "là", "của", "khi", "thì", "nhưng", "để", "với", "trong", "giữa", "các", "những", "một",
     "không", "được", "sẽ", "đã", "đang", "vì", "nên", "mà", "hoặc", "hay", "từ", "cho", "theo",
     "như", "rằng", "nếu", "bằng", "ở", "tại", "sau", "trước", "rồi", "cũng", "lại", "về",
 }
-CAPTION_WORDS = {"vertical_9_16": 11, "landscape_16_9": 17, "square_1_1": 12}
+# Short one-line chunks, the way short-video captions read: a few words, cut at natural breaks.
+CAPTION_WORDS = {"vertical_9_16": 6, "landscape_16_9": 10, "square_1_1": 7}
 
 
 def caption_pages(sentence: str, limit: int) -> list[list[str]]:
@@ -506,6 +523,7 @@ MASCOT_POSES = {
     "title": "think", "paging": "point", "working_set": "point", "bankers": "point",
     "network_delay": "point", "chart": "point", "flow": "explain", "step": "explain",
     "formula": "explain", "worked_example": "point", "recap": "cheer", "stat_card": "cheer", "quiz": "think",
+    "code": "point", "teaser": "wave",
 }
 # Sections about tips or common mistakes get the surprised face ("!").
 TIP_WORDS = re.compile(r"\b(mẹo|lưu ý|chú ý|dễ sai|hay sai|nhầm|bẫy|cẩn thận|tips?)\b", re.IGNORECASE)
@@ -521,6 +539,11 @@ def _mascot_poses(cue: dict[str, Any], section: dict[str, Any], section_index: i
     text = " ".join(str(section.get(key) or "") for key in ("label", "narration"))
     if section_index == 0 and cue_index == 0:
         return "wave", ("think" if "?" in text else "explain")
+    if cue.get("trap"):
+        # The mascot holds up the "BẪY!" sign while the trap card is on screen.
+        return MASCOT_POSES.get(cue["type"], "explain"), "trap"
+    if last_section and cue["type"] == "recap":
+        return "cheer", "snap"
     if last_section and cue["type"] in ("recap", "title", "flow", "stat_card"):
         if cue_index == 0 and TIP_WORDS.search(str(section.get("label") or "")):
             return "surprise", "cheer"
@@ -583,10 +606,14 @@ def build_render_inputs(
         cues = section["visual_cues"]
         count, sentences = len(cues), len(spans)
         splits = [(i * sentences // count, (i + 1) * sentences // count) for i in range(count)]
-        if count >= 2 and cues[-1]["type"] == "quiz" and sentences >= count:
-            # The quick quiz is the last line; everything before it belongs to the lesson card.
-            splits = [(i * (sentences - 1) // (count - 1), (i + 1) * (sentences - 1) // (count - 1))
-                      for i in range(count - 1)] + [(sentences - 1, sentences)]
+        tail = 0
+        while tail < count - 1 and cues[count - 1 - tail]["type"] in ("quiz", "teaser"):
+            tail += 1
+        if tail and sentences >= count:
+            # The quick quiz and the next-episode card take one closing sentence each; the rest is the lesson card.
+            head, body = count - tail, sentences - tail
+            splits = [(i * body // head, (i + 1) * body // head) for i in range(head)]
+            splits += [(body + j, body + j + 1) for j in range(tail)]
         for cue_index, cue in enumerate(cues):
             beats: list[float] = []
             if sentences >= count:
@@ -610,6 +637,10 @@ def build_render_inputs(
             cut["mascotPose"] = pose
             if then and then != pose:
                 cut["mascotThen"] = then
+            if section_index == len(sections) - 1 and cut.get("bhtKind") == "recap":
+                cut["snap"] = True
+            if section_index == 0 and cue_index == 0 and lesson.get("episode"):
+                cut["episode"] = str(lesson["episode"])[:60]
             if section_index == 0 and cue_index == 0 and cut.get("type") == "bht_scene" and cut.get("bhtKind") == "hero":
                 cut["opening"] = True
                 if cut.get("hook"):
@@ -631,6 +662,11 @@ def build_render_inputs(
 
     caption_cues = _caption_cues(lesson, timeline, CAPTION_WORDS[profile])
     captions = _caption_words(caption_cues)
+    for cut in cuts:
+        # The words spoken during this card, so a picture can land on the word that names it.
+        start, end = cut["in_seconds"], cut["out_seconds"]
+        cut["words"] = [{"w": spoken_key(word["word"]), "t": round(word["startMs"] / 1000 - start, 2)}
+                        for word in captions if start <= word["startMs"] / 1000 < end and spoken_key(word["word"])]
     if srt_path:
         _write_srt(caption_cues, Path(srt_path))
 
@@ -638,7 +674,7 @@ def build_render_inputs(
     vertical = profile == "vertical_9_16"
     caption_props = {
         "wordsPerPage": CAPTION_WORDS[profile] + 4,
-        "fontSize": 44 if vertical else 36,
+        "fontSize": 52 if vertical else 40,
         "color": "#F5F8FC",
         "highlightColor": "#FFB84D",
         "backgroundColor": "rgba(11,27,51,0.90)",

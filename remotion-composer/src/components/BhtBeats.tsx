@@ -140,7 +140,7 @@ export const MemeScene: React.FC<{ shout: string; lines: string[]; stamp?: strin
 };
 
 /** "Đố nhanh": one question to answer in the comments. */
-export const QuizCard: React.FC<{ question: string; kicker?: string; progress?: [number, number]; beats?: number[] }> = ({ question, kicker, progress, beats }) => {
+export const QuizCard: React.FC<{ question: string; kicker?: string; progress?: [number, number]; beats?: number[]; extra?: React.ReactNode }> = ({ question, kicker, progress, beats, extra }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
   const L = useBhtLayout();
@@ -152,19 +152,21 @@ export const QuizCard: React.FC<{ question: string; kicker?: string; progress?: 
     <BhtBoard kicker={kicker} title="Đố nhanh" progress={progress} beats={beats}>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 30 * L.unit }}>
         <div style={{
-          width: 150 * L.unit, height: 150 * L.unit, borderRadius: "50%", border: `5px solid ${BHT.accent}`, color: BHT.accent,
+          width: (extra ? 110 : 150) * L.unit, height: (extra ? 110 : 150) * L.unit, borderRadius: "50%", border: `5px solid ${BHT.accent}`, color: BHT.accent,
           display: "flex", alignItems: "center", justifyContent: "center", fontSize: 110 * L.unit, fontWeight: 900,
           transform: `translateY(${bob}px) scale(${q}) rotate(${interpolate(q, [0, 1], [-90, 0])}deg)`,
           boxShadow: `0 0 ${40 + 16 * Math.sin(frame / 6)}px rgba(255,184,77,0.35)`,
         }}>?</div>
         <div style={{
-          fontSize: (L.vertical ? 52 : 46) * L.unit, fontWeight: 800, textAlign: "center", lineHeight: 1.25, opacity: text,
+          fontSize: (extra ? 44 : L.vertical ? 52 : 46) * L.unit, fontWeight: 800, textAlign: "center", lineHeight: 1.25, opacity: text,
           transform: `translateY(${interpolate(text, [0, 1], [30, 0])}px)`,
         }}>{question}</div>
-        <div style={{
-          padding: `${10 * L.unit}px ${26 * L.unit}px`, borderRadius: 999, background: BHT.good, color: BHT.bg,
-          fontWeight: 900, fontSize: 32 * L.unit, transform: `scale(${ask})`,
-        }}>Ghi đáp án ở bình luận nha!</div>
+        {extra ?? (
+          <div style={{
+            padding: `${10 * L.unit}px ${26 * L.unit}px`, borderRadius: 999, background: BHT.good, color: BHT.bg,
+            fontWeight: 900, fontSize: 32 * L.unit, transform: `scale(${ask})`,
+          }}>Ghi đáp án ở bình luận nha!</div>
+        )}
       </div>
     </BhtBoard>
   );

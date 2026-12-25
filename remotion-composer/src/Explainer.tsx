@@ -36,6 +36,7 @@ import { ProviderChip } from "./components/ProviderChip";
 import { resolveAsset } from "./lib/resolveAsset";
 import { BhtScene } from "./components/BhtScenes";
 import { BhtMascotLayer } from "./components/BhtMascot";
+import { BhtTransitions } from "./components/BhtBoard";
 import type { ParticleType } from "./components/ParticleOverlay";
 import { resolveTheme, type ThemeConfig, DEFAULT_THEME } from "./Root";
 
@@ -745,7 +746,7 @@ const SceneRenderer: React.FC<{ cut: Cut; theme: ThemeConfig }> = ({ cut, theme 
 
   if (cut.type === "flow_scene" && cut.flowSteps && cut.flowSteps.length > 0) {
     return maybeWrapWithBg(<FlowScene title={cut.title} kicker={cut.kicker} steps={cut.flowSteps} caption={cut.caption} figure={cut.figure}
-      beats={(cut as any).beats} progress={(cut as any).progress} trap={(cut as any).trap} />);
+      beats={(cut as any).beats} progress={(cut as any).progress} trap={(cut as any).trap} words={(cut as any).words} />);
   }
 
   // --- Chart types — use theme.chartColors as default palette ---
@@ -972,6 +973,9 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
 
       {/* Layer 2b: BHT mascot, one figure for the whole video */}
       {(props as { mascot?: { enabled?: boolean } }).mascot?.enabled && <BhtMascotLayer cuts={cuts as any} />}
+
+      {/* Layer 2c: swipe transitions on every BHT cut */}
+      {cuts.some((c) => c.type === "bht_scene") && <BhtTransitions cuts={cuts} />}
 
       {/* Layer 3: Captions (word-by-word highlight) */}
       {captions && captions.length > 0 && (
