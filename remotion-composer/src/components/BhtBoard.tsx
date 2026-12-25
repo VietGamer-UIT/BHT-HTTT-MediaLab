@@ -260,11 +260,12 @@ export const BhtTransitions: React.FC<{ cuts: { in_seconds: number }[] }> = ({ c
       }} />
     );
   };
-  const flash = Math.max(0, 1 - Math.abs(frame - cut) / 3) * 0.35;
+  const flash = Math.max(0, 1 - Math.abs(frame - cut) / 3) * 0.12;
   return (
     <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
-      {band(0, BHT.primary, main)}
-      {band(-main * 0.62, BHT.accent, main * 0.12)}
+      {band(0, BHT.surface, main)}
+      {band(main * 0.5, BHT.primary, main * 0.05)}
+      {band(-main * 0.58, BHT.accent, main * 0.08)}
       <AbsoluteFill style={{ background: "#fff", opacity: flash }} />
     </AbsoluteFill>
   );

@@ -219,7 +219,7 @@ export const LabScene: React.FC<{ cut: LabCut }> = ({ cut }) => {
   const lines = Math.max(0, ...code.map((c) => c.lines.length));
   const longest = Math.max(10, ...code.flatMap((c) => c.lines.map((l) => l.length + 4)));
   const codeWidth = pair && vertical ? inner / 2 - 8 * L.unit : vertical ? inner : inner * (segments.length ? 0.5 : 0.8);
-  let font = Math.min((pair ? 22 : 28) * L.unit, (codeWidth / longest) * 1.62);
+  let font = Math.min((pair ? 24 : 34) * L.unit, (codeWidth / longest) * 1.62);
   const gridWidth = vertical ? inner * 0.96 : segments.length && code.length ? inner * 0.46 : inner * 0.7;
   const rows = Math.ceil(segments.reduce((n, s) => n + s.size, 0) / 8);
   const gridH = rows * Math.min((gridWidth / 8) * 0.62, 70 * L.unit);
@@ -262,7 +262,7 @@ export const LabScene: React.FC<{ cut: LabCut }> = ({ cut }) => {
             })}
           </div>
         )}
-        {cut.result && <ResultChip result={cut.result} at={resultAt} font={(vertical ? 46 : 42) * L.unit * Math.max(0.8, fit)} />}
+        {cut.result && <ResultChip result={cut.result} at={resultAt} font={(vertical ? 56 : 46) * L.unit * Math.max(0.8, fit)} />}
         {cut.trap && <TrapCard trap={cut.trap} font={30 * L.unit * Math.max(0.8, fit)} at={trapAt} />}
       </div>
     </BhtBoard>

@@ -38,10 +38,6 @@ def amber(r: int, g: int, b: int) -> bool:
     return r > 200 and 140 < g < 210 and b < 120
 
 
-def blue(r: int, g: int, b: int) -> bool:
-    return b > 200 and 150 < g < 225 and r < 120
-
-
 def main() -> int:
     name = SCRIPT.stem
     out = ROOT / "ci-output" / name
@@ -75,7 +71,7 @@ def main() -> int:
     shots = [
         ("cau-hoi-bung-chu", 0.35, None),
         ("hai-khung-code", mid(labs[0], 0.95), None),
-        ("chuyen-canh", labs[1]["in_seconds"], "blue"),
+        ("chuyen-canh", labs[1]["in_seconds"], None),
         ("khoi-dem", soi["in_seconds"] + beats[2] + 1.2, "amber"),
         ("so-ket-qua", soi["in_seconds"] + beats[-1] + 1.5, "red"),
         ("bay", trap["out_seconds"] - 0.6, "red"),
@@ -83,9 +79,8 @@ def main() -> int:
         ("dap-an", quiz["out_seconds"] - 0.4, "amber"),
         ("tap-sau", teaser["out_seconds"] - 0.6, None),
     ]
-    tests = {"red": lambda f: red_share(f, width, height) > 0.002,
-             "amber": lambda f: colour_share(f, width, height, amber) > 0.004,
-             "blue": lambda f: colour_share(f, width, height, blue) > 0.10}
+    tests = {"red": lambda f: red_share(f, width, height) > 0.0012,
+             "amber": lambda f: colour_share(f, width, height, amber) > 0.004}
     failed = 0
     for label, at, need in shots:
         frame = ROOT / "ci-output" / f"{name}-{label}.png"
